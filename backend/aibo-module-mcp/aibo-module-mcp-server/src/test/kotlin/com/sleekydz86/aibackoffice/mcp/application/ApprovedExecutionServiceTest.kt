@@ -6,8 +6,10 @@ import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.RiskLevel
 import com.sleekydz86.aibackoffice.governance.api.ApprovalExecuteRequest
 import com.sleekydz86.aibackoffice.mcp.support.McpFixtures
+import com.sleekydz86.aibackoffice.mcp.support.McpFixtures.FakeRevertibleTool
 import com.sleekydz86.aibackoffice.mcp.support.McpFixtures.FakeTool
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -21,17 +23,21 @@ class ApprovedExecutionServiceTest {
 
     private val publishTool = FakeTool("schedule_publish_slot", channelArgument = true)
     private val listTool = FakeTool("schedule_list_slots")
+    private val revertibleTool = FakeRevertibleTool("exposure_hide_content")
+    private val changeRecords = McpFixtures.MemoryChangeRecords()
     private val policies = McpFixtures.policies(
         McpFixtures.policy("schedule_publish_slot", RiskLevel.WRITE_HIGH, Permissions.SCHEDULE_PUBLISH),
         McpFixtures.policy("schedule_list_slots", RiskLevel.READ, Permissions.SCHEDULE_READ),
+        McpFixtures.policy("exposure_hide_content", RiskLevel.WRITE_HIGH, Permissions.EXPOSURE_WRITE, domain = "issue"),
     )
     private val ledger = MemoryLedger()
     private val auditor = mock<ToolAuditor>()
     private val service = ApprovedExecutionService(
-        ToolCatalog(listOf(publishTool, listTool)),
+        ToolCatalog(listOf(publishTool, listTool, revertibleTool)),
         policies,
         ledger,
         auditor,
+        ChangeRecorder(changeRecords),
         McpFixtures.jsonMapper,
     )
 
@@ -179,5 +185,44 @@ class ApprovedExecutionServiceTest {
         assertEquals(ErrorCode.UPSTREAM_FAILED.name, result.code)
         assertTrue(publishTool.calls.isEmpty())
         assertEquals(AuditResult.FAILED, ToolFailures.auditResult(auditedResult()))
+    }
+
+    @Test
+    @DisplayName("되돌릴 수 있는 툴을 실행하면 바꾸기 전 값과 바꾼 뒤 값을 승인 번호와 함께 남긴다")
+    fun recordsChangeForRevertibleTool() {
+        // given
+        val hider = McpFixtures.delegated(perms = setOf(Permissions.EXPOSURE_WRITE), scopes = setOf("TVN"))
+
+        // when
+        val result = service.execute(hider, 55, request.copy(toolName = "exposure_hide_content"))
+
+        // then
+        assertTrue(result.ok)
+        assertEquals(1L, result.changeId)
+        val record = changeRecords.rows.getValue(1L)
+        assertEquals(55L, record.approvalId)
+        assertEquals("exposure_hide_content", record.toolName)
+        assertEquals(Permissions.EXPOSURE_WRITE, record.requiredPermission)
+        assertEquals("TVN", record.scopeChannel)
+        assertEquals("7", record.changedBy)
+        assertEquals("DRAFT", record.beforeValue?.get("status"))
+        assertEquals("PUBLISHED", record.afterValue["status"])
+    }
+
+    @Test
+    @DisplayName("변경 기록을 남기지 못해도 이미 끝난 변경은 성공으로 돌려준다")
+    fun recordingFailureKeepsSuccess() {
+        // given
+        changeRecords.broken = true
+        val hider = McpFixtures.delegated(perms = setOf(Permissions.EXPOSURE_WRITE), scopes = setOf("TVN"))
+
+        // when
+        val result = service.execute(hider, 55, request.copy(toolName = "exposure_hide_content"))
+
+        // then
+        assertTrue(result.ok)
+        assertNull(result.changeId)
+        assertEquals("PUBLISHED", revertibleTool.value)
+        assertEquals(AuditResult.SUCCESS, ToolFailures.auditResult(auditedResult()))
     }
 }

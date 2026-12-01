@@ -64,6 +64,14 @@ class ScheduleSlot(
         this.approvalId = approvalId
     }
 
+    fun unpublish(approvalId: Long) {
+        if (status != SlotStatus.PUBLISHED) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "게시된 편성만 초안으로 되돌릴 수 있습니다. 지금 상태는 ${status.name} 입니다.")
+        }
+        status = SlotStatus.DRAFT
+        this.approvalId = approvalId
+    }
+
     fun cancel(approvalId: Long) {
         if (status == SlotStatus.CANCELED) {
             throw BusinessException(ErrorCode.INVALID_STATE, "이미 취소된 편성입니다.")

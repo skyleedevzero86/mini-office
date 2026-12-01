@@ -2,6 +2,10 @@ package com.sleekydz86.aibackoffice.mcp.infrastructure.tool
 
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
+import com.sleekydz86.aibackoffice.mcp.application.ChangeRecord
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeSnapshot
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeValues
+import com.sleekydz86.aibackoffice.mcp.application.tool.RevertibleTool
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolCall
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolList
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolOutput
@@ -140,7 +144,7 @@ class SchedulePublishSlotTool(clients: DownstreamClients) : SlotApprovalTool(
     "편성 게시",
     "편성 초안을 게시한다. 승인을 거친 뒤에만 실행되고, 실행 직전에 충돌을 다시 본다.",
     clients,
-) {
+), RevertibleTool {
     override fun precheck(call: ToolCall) {
         val slot = slot(call)
         if (status(slot) != "DRAFT") {
@@ -163,6 +167,30 @@ class SchedulePublishSlotTool(clients: DownstreamClients) : SlotApprovalTool(
         val slotId = call.arguments.requireLong("slotId")
         val slot = clients.operation(call.user).publish(slotId, call.approvalId, call.idempotencyKey)
         return ToolOutput(data = slot, message = "편성 ${slotId}번을 게시했습니다.")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot {
+        val slotId = call.arguments.requireLong("slotId")
+        return ChangeSnapshot(TARGET_TYPE, slotId.toString(), compared(clients.operation(call.user).slot(slotId)))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(compared(clients.operation(call.user).slot(slotId(record))), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val slotId = slotId(record)
+        val slot = clients.operation(call.user).unpublish(slotId, call.approvalId, call.idempotencyKey)
+        return ToolOutput(data = slot, message = "편성 ${slotId}번 게시를 되돌려 초안으로 바꿨습니다.")
+    }
+
+    private fun slotId(record: ChangeRecord): Long = ChangeValues.long(record.afterValue, "id")
+
+    private fun compared(slot: Map<String, Any?>): Map<String, Any?> =
+        ToolResponses.pick(slot, "id", "channelCode", "contentId", "status", "startAt", "endAt", "approvalId", "version")
+
+    companion object {
+        const val TARGET_TYPE = "SLOT"
     }
 }
 

@@ -182,7 +182,9 @@ class ApprovalService(
         if (!policy.needsApproval) {
             throw BusinessException(ErrorCode.VALIDATION_FAILED, "승인을 거치지 않아도 되는 툴입니다: $toolName")
         }
-        SecurityFrameworkUtils.requirePermission(user, policy.requiredPermission)
+        if (!policy.permits(user.perms)) {
+            throw BusinessException(ErrorCode.PERMISSION_DENIED, "이 작업에는 ${policy.requiredPermission} 권한이 필요합니다.")
+        }
         source.scopeChannel?.let { SecurityFrameworkUtils.requireChannel(user, it) }
         val trimmedReason = reason?.trim()?.takeIf { it.isNotEmpty() }?.also {
             if (it.length > MAX_TEXT) throw BusinessException(ErrorCode.VALIDATION_FAILED, "이유는 ${MAX_TEXT}자를 넘을 수 없습니다.")
@@ -284,7 +286,7 @@ class ApprovalService(
     }
 
     private fun requireStillAllowed(policy: ToolPolicy, request: ApprovalRequest, perms: List<String>, scopes: List<String>) {
-        if (policy.requiredPermission !in perms) {
+        if (!policy.permits(perms)) {
             throw BusinessException(ErrorCode.PERMISSION_DENIED, "요청자에게 지금은 ${policy.requiredPermission} 권한이 없습니다.")
         }
         request.scopeChannel?.let {

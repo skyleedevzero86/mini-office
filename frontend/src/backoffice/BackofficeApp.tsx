@@ -1,6 +1,6 @@
 import '@ant-design/v5-patch-for-react-19'
 import {
-  AuditOutlined, CheckSquareOutlined, DashboardOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
+  AuditOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
 import { ErrorComponent, useNotificationProvider } from '@refinedev/antd'
 import { Authenticated, Refine } from '@refinedev/core'
@@ -9,6 +9,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { App as AntdApp, ConfigProvider } from 'antd'
 import koKR from 'antd/locale/ko_KR'
 import { Outlet, Route, Routes } from 'react-router'
+import { ACCESS_RULES } from './accessRules'
 import { AppLayout } from './layout/AppLayout'
 import { ApiError, authProvider, createAccessControlProvider, gatewayDataProvider } from './platform'
 import { boPath } from './routes'
@@ -19,9 +20,12 @@ import { AutomationPage } from './views/automation/AutomationPage'
 import { ContentDetailPage } from './views/content/ContentDetailPage'
 import { ContentListPage } from './views/content/ContentListPage'
 import { DashboardPage } from './views/dashboard/DashboardPage'
+import { InboxPage } from './views/inbox/InboxPage'
 import { IssueDetailPage } from './views/issues/IssueDetailPage'
 import { IssueListPage } from './views/issues/IssueListPage'
 import { LoginPage } from './views/login/LoginPage'
+import { SignupPage } from './views/login/SignupPage'
+import { MemberPage } from './views/members/MemberPage'
 import { ToolPolicyPage } from './views/policies/ToolPolicyPage'
 import { SchedulePage } from './views/schedule/SchedulePage'
 
@@ -35,18 +39,12 @@ const queryClient = new QueryClient({
   },
 })
 
-const accessControlProvider = createAccessControlProvider({
-  contents: { list: 'content:read', show: 'content:read' },
-  schedule: { list: 'schedule:read' },
-  issues: { list: 'issue:read', show: 'issue:read' },
-  approvals: { list: null, show: null },
-  audit: { list: 'audit:read' },
-  automation: { list: 'audit:read' },
-  policies: { list: 'policy:write' },
-})
+const accessControlProvider = createAccessControlProvider(ACCESS_RULES)
 
 const resources = [
   { name: 'dashboard', list: boPath('/'), meta: { label: '대시보드', icon: <DashboardOutlined /> } },
+  { name: 'members', list: boPath('/members'), meta: { label: '회원 관리', icon: <TeamOutlined /> } },
+  { name: 'inbox', list: boPath('/inbox'), meta: { label: '메시지와 알림', icon: <MailOutlined /> } },
   { name: 'contents', list: boPath('/contents'), show: boPath('/contents/:id'), meta: { label: '콘텐츠', icon: <VideoCameraOutlined /> } },
   { name: 'schedule', list: boPath('/schedule'), meta: { label: '편성표', icon: <ScheduleOutlined /> } },
   { name: 'issues', list: boPath('/issues'), show: boPath('/issues/:id'), meta: { label: '이슈', icon: <ExclamationCircleOutlined /> } },
@@ -88,6 +86,8 @@ export default function BackofficeApp() {
               <Route path="audit" element={<AuditLogPage />} />
               <Route path="automation" element={<AutomationPage />} />
               <Route path="policies" element={<ToolPolicyPage />} />
+              <Route path="members" element={<MemberPage />} />
+              <Route path="inbox" element={<InboxPage />} />
               <Route path="*" element={<ErrorComponent />} />
             </Route>
             <Route
@@ -98,6 +98,7 @@ export default function BackofficeApp() {
               }
             >
               <Route path="login" element={<LoginPage />} />
+              <Route path="signup" element={<SignupPage />} />
             </Route>
           </Routes>
         </Refine>

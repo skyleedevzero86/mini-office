@@ -50,6 +50,13 @@ interface OperationApi {
         @RequestHeader(Headers.IDEMPOTENCY_KEY, required = false) idempotencyKey: String?,
     ): Map<String, Any?>
 
+    @PostExchange("/schedule-slots/{slotId}/unpublish")
+    fun unpublish(
+        @PathVariable slotId: Long,
+        @RequestHeader(Headers.APPROVAL_ID, required = false) approvalId: Long?,
+        @RequestHeader(Headers.IDEMPOTENCY_KEY, required = false) idempotencyKey: String?,
+    ): Map<String, Any?>
+
     @PostExchange("/schedule-slots/{slotId}/cancel")
     fun cancel(
         @PathVariable slotId: Long,

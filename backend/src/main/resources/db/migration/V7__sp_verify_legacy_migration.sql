@@ -1,16 +1,16 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 원본·신규 대조 프로시저
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V7
 -- 작성일: 2026-11-22
--- 설명: 레거시 원본을 지금 상태로 다시 검증하고, 적재 대상(ERROR 아님)과 신규 작품을 건수·내용 지문(CRC32)으로 대조한다.
---       읽기 전환은 세 원본 테이블 모두 누락·불일치·고아가 0일 때만 한다 (전환 판단은 서비스가 migration_verify를 보고 한다)
+-- 설명: 레거시 원본을 지금 상태로 다시 검증하고, ERROR가 아닌 적재 대상과 신규 작품을 건수·내용 지문으로 대조한다.
+--       읽기 전환은 세 원본 테이블 모두 누락·불일치·고아가 0일 때만 한다. 전환 판단은 서비스가 migration_verify를 보고 한다
 -- =====================================================================================
 
 DELIMITER $$
 
 -- =====================================================================================
--- 1. 원본·신규 대조 (sp_verify_legacy_migration)
+-- 1. 원본·신규 대조
 -- 설명: mode=VERIFY 작업으로 호출한다. 데이터는 바꾸지 않고 migration_issue·migration_verify만 남긴다
 -- =====================================================================================
 CREATE PROCEDURE sp_verify_legacy_migration(
@@ -32,7 +32,7 @@ BEGIN
     UPDATE migration_run SET status = 'RUNNING', started_at = CURRENT_TIMESTAMP(3), attempt_count = attempt_count + 1
      WHERE run_id = p_run_id;
 
-    -- 지금 원본 상태로 다시 검증 (적재 대상 판정 기준)
+    -- 지금 원본 상태로 다시 검증한다. 적재 대상을 가르는 기준이다
     DELETE FROM migration_work_key WHERE run_id = p_run_id;
     INSERT INTO migration_work_key (run_id, source_table, source_seq)
     SELECT p_run_id, 'movies', movie_seq FROM movies
@@ -93,7 +93,7 @@ BEGIN
            0, 0, 0
       FROM (SELECT 'LEGACY_MOVIES' AS origin_system UNION ALL SELECT 'LEGACY_TV' UNION ALL SELECT 'LEGACY_CARTOON') k;
 
-    -- 누락: 원본(적재 대상)에는 있는데 신규에 없음
+    -- 누락: 원본 적재 대상에는 있는데 신규에 없음
     UPDATE migration_verify v
       JOIN (SELECT s.origin_system, COUNT(*) AS cnt
               FROM tmp_verify_source s
@@ -115,7 +115,7 @@ BEGIN
        SET v.mismatch_count = x.cnt
      WHERE v.run_id = p_run_id;
 
-    -- 고아: 신규에는 살아 있는데 원본(적재 대상)에는 없음 (원본 삭제를 못 따라갔거나 지금 ERROR가 된 행)
+    -- 고아: 신규에는 살아 있는데 원본 적재 대상에는 없음. 원본 삭제를 못 따라갔거나 지금 ERROR가 된 행이다
     UPDATE migration_verify v
       JOIN (SELECT t.origin_system, COUNT(*) AS cnt
               FROM tmp_verify_target t

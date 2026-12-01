@@ -16,6 +16,7 @@ class ApprovedExecutionService(
     private val policies: ToolPolicySource,
     private val ledger: ExecutionLedger,
     private val auditor: ToolAuditor,
+    private val changes: ChangeRecorder,
     private val jsonMapper: JsonMapper,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -91,8 +92,10 @@ class ApprovedExecutionService(
             return ToolResult.fail(ErrorCode.SCOPE_DENIED, "요청자가 지금은 $channel 채널을 맡고 있지 않습니다.")
         }
         handler.precheck(call)
+        val before = changes.capture(handler, call)
         val output = handler.execute(call)
-        return ToolResult.ok(output.data, output.untrusted, output.message).copy(approvalId = approvalId)
+        val changeId = changes.record(handler, call, before, policy.requiredPermission, channel)
+        return ToolResult.ok(output.data, output.untrusted, output.message).copy(approvalId = approvalId, changeId = changeId)
     }
 
     companion object {

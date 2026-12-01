@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Alert, Card, Input, Select, Space, Table, Tag, Typography } from 'antd'
+import { Card, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router'
 import { contentApi } from '@/backoffice/api/content'
 import type { TitleListItem } from '@/backoffice/api/types'
-import { errorMessage } from '@/backoffice/platform'
 import { label, titleTypeLabel } from '@/backoffice/utils/labels'
 import { fmtDate } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
+import { ContentErrorAlert } from './ContentErrorAlert'
 
 export function ContentListPage() {
   const navigate = useNavigate()
@@ -54,7 +54,7 @@ export function ContentListPage() {
           ]}
         />
       </Space>
-      {list.error && <Alert type="error" message={errorMessage(list.error)} style={{ marginBottom: 16 }} />}
+      {list.error && <ContentErrorAlert error={list.error} style={{ marginBottom: 16 }} />}
       <Table<TitleListItem>
         rowKey="titleId"
         loading={list.isFetching}

@@ -1,15 +1,15 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 배치 실행·SLA·데이터 품질 운영 체계
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V8
 -- 작성일: 2026-11-22
--- 설명: 배치 작업마다 SLA(허용 시간·최대 지연)를 정하고 실행 기록에 위반 여부를 남긴다.
+-- 설명: 배치 작업마다 허용 시간과 최대 지연을 SLA로 정하고 실행 기록에 위반 여부를 남긴다.
 --       데이터 품질 규칙을 테이블로 관리하고, 규칙별 위반 건수와 예시 키를 결과로 남긴다.
---       규칙의 임계값을 넘으면 실패(FAIL)로 판정해 운영자가 보게 한다
+--       규칙의 임계값을 넘으면 실패로 판정해 운영자가 보게 한다
 -- =====================================================================================
 
 -- =====================================================================================
--- 1. 배치 작업 정의 (batch_job)
+-- 1. 배치 작업 정의
 -- 설명: 작업별 SLA. max_minutes를 넘기면 실행 SLA 위반, 마지막 성공이 max_gap_minutes보다 오래되면 신선도 위반
 -- =====================================================================================
 CREATE TABLE batch_job (
@@ -27,7 +27,7 @@ INSERT INTO batch_job (job_name, description, max_minutes, max_gap_minutes) VALU
  ('QUALITY_CHECK', '데이터 품질 점검 (매일 새벽)',               30,   1500);
 
 -- =====================================================================================
--- 2. 배치 실행 기록 (batch_job_run)
+-- 2. 배치 실행 기록
 -- 설명: 실행 한 번의 시작·종료·처리 건수·실패 사유·SLA 위반 여부
 -- =====================================================================================
 CREATE TABLE batch_job_run (
@@ -47,7 +47,7 @@ CREATE TABLE batch_job_run (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='배치 실행 기록';
 
 -- =====================================================================================
--- 3. 데이터 품질 규칙 (dq_rule)
+-- 3. 데이터 품질 규칙
 -- 설명: threshold는 허용하는 위반 건수. 위반 건수가 threshold보다 크면 FAIL
 -- =====================================================================================
 CREATE TABLE dq_rule (
@@ -73,8 +73,8 @@ INSERT INTO dq_rule (rule_code, rule_name, description, severity, threshold) VAL
  ('DQ009', '미반영 레거시 변경',    '10분 넘게 반영되지 않은 레거시 변경분. 동기화가 멈췄을 수 있다', 'HIGH', 0);
 
 -- =====================================================================================
--- 4. 데이터 품질 결과 (dq_result)
--- 설명: 점검 실행(batch_job_run) 하나에 규칙별 한 행
+-- 4. 데이터 품질 결과
+-- 설명: 점검 실행 하나에 규칙별 한 행
 -- =====================================================================================
 CREATE TABLE dq_result (
     job_run_id        BIGINT       NOT NULL                               COMMENT '점검 실행 ID',
@@ -92,7 +92,7 @@ CREATE TABLE dq_result (
 DELIMITER $$
 
 -- =====================================================================================
--- 5. 배치 실행 시작 (sp_batch_run_start)
+-- 5. 배치 실행 시작
 -- 설명: 같은 작업이 이미 RUNNING이면 겹쳐 돌지 않게 거절한다. 단 허용 시간의 3배를 넘긴 RUNNING은 멈춘 것으로 보고 FAILED로 정리한다
 -- =====================================================================================
 CREATE PROCEDURE sp_batch_run_start(
@@ -116,7 +116,7 @@ BEGIN
         SET o_err_msg = CONCAT('중지된 배치 작업입니다: ', p_job_name);
     ELSE
         START TRANSACTION;
-        -- 멈춘 실행 정리 (서버가 죽어 RUNNING으로 남은 기록)
+        -- 멈춘 실행 정리. 서버가 죽어 RUNNING으로 남은 기록이다
         UPDATE batch_job_run
            SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP(3), sla_breached = 1,
                error_message = '허용 시간의 3배를 넘겨 멈춘 실행으로 정리했습니다.'
@@ -138,7 +138,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 6. 배치 실행 종료 (sp_batch_run_finish)
+-- 6. 배치 실행 종료
 -- 설명: 성공·실패와 처리 건수를 남기고 실행 SLA 위반을 판정한다
 -- =====================================================================================
 CREATE PROCEDURE sp_batch_run_finish(
@@ -163,7 +163,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 7. 데이터 품질 점검 (sp_run_quality_checks)
+-- 7. 데이터 품질 점검
 -- 설명: 사용 중인 규칙을 모두 돌려 dq_result에 남긴다. 규칙이 늘면 이 프로시저에 블록 하나를 더한다
 -- =====================================================================================
 CREATE PROCEDURE sp_run_quality_checks(
@@ -213,7 +213,7 @@ BEGIN
      WHERE ct.title_type = 'SERIES' AND ct.status <> 'DELETED'
        AND NOT EXISTS (SELECT 1 FROM content_season s WHERE s.title_id = ct.title_id);
 
-    -- DQ006 에피소드 번호 빠짐 (최대 번호 ≠ 개수이거나 1부터 시작하지 않음)
+    -- DQ006 에피소드 번호 빠짐. 최대 번호 ≠ 개수이거나 1부터 시작하지 않음
     INSERT INTO tmp_dq_violation
     SELECT 'DQ006', CONCAT('season:', e.season_id)
       FROM content_episode e
@@ -233,14 +233,14 @@ BEGIN
      WHERE ct.title_type = 'MOVIE' AND ct.status <> 'DELETED'
        AND NOT EXISTS (SELECT 1 FROM content_credit c WHERE c.title_id = ct.title_id);
 
-    -- DQ009 미반영 레거시 변경 (10분 초과)
+    -- DQ009 미반영 레거시 변경. 10분 초과
     INSERT INTO tmp_dq_violation
     SELECT 'DQ009', CONCAT(l.source_table, ':', l.source_seq)
       FROM legacy_change_log l
      WHERE l.applied_run_id IS NULL
        AND l.changed_at < CURRENT_TIMESTAMP(3) - INTERVAL 10 MINUTE;
 
-    -- 규칙별 결과 (위반이 없는 규칙도 PASS로 남긴다)
+    -- 규칙별 결과. 위반이 없는 규칙도 PASS로 남긴다
     DELETE FROM dq_result WHERE job_run_id = p_job_run_id;
     INSERT INTO dq_result (job_run_id, rule_code, violation_count, threshold, result, sample_keys)
     SELECT p_job_run_id, r.rule_code, COALESCE(v.cnt, 0), r.threshold,
@@ -257,7 +257,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 8. SLA 신선도 점검 (sp_check_sla_freshness)
+-- 8. SLA 신선도 점검
 -- 설명: 작업별 마지막 성공이 max_gap_minutes보다 오래되었는지 본다. 모니터링·알림이 이 결과를 읽는다
 -- =====================================================================================
 CREATE PROCEDURE sp_check_sla_freshness()

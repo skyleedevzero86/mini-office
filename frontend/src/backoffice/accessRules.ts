@@ -1,0 +1,13 @@
+import type { AccessRules } from './platform'
+
+export const ACCESS_RULES: AccessRules = {
+  contents: { list: 'content:read', show: 'content:read' },
+  schedule: { list: 'schedule:read' },
+  issues: { list: 'issue:read', show: 'issue:read' },
+  approvals: { list: null, show: null },
+  audit: { list: 'audit:read' },
+  automation: { list: 'audit:read' },
+  policies: { list: 'policy:write' },
+  members: { list: 'policy:write' },
+  inbox: { list: null },
+}

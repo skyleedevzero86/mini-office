@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 레거시 변경분 기록 트리거와 동기화 프로시저
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V6
 -- 작성일: 2026-11-22
 -- 설명: 레거시 화면은 그대로 movies·MergedTVShow·cartoon_video에 쓰고, 트리거가 변경된 키만 legacy_change_log에 남긴다.
@@ -12,7 +12,7 @@
 DELIMITER $$
 
 -- =====================================================================================
--- 1. 변경분 기록 트리거 (영화)
+-- 1. 영화 변경분 기록 트리거
 -- =====================================================================================
 CREATE TRIGGER trg_movies_ai AFTER INSERT ON movies FOR EACH ROW
 BEGIN
@@ -21,7 +21,7 @@ END$$
 
 CREATE TRIGGER trg_movies_au AFTER UPDATE ON movies FOR EACH ROW
 BEGIN
-    -- 조회수(movie_cnt)만 바뀐 경우는 메타가 아니므로 남기지 않는다
+    -- 조회수만 바뀐 경우는 메타가 아니므로 남기지 않는다
     IF NOT (OLD.movie_title <=> NEW.movie_title AND OLD.movie_content <=> NEW.movie_content
             AND OLD.movie_img <=> NEW.movie_img AND OLD.movie_type <=> NEW.movie_type
             AND OLD.movie_open_date <=> NEW.movie_open_date AND OLD.movie_rating <=> NEW.movie_rating
@@ -38,7 +38,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 2. 변경분 기록 트리거 (TV)
+-- 2. 변경분 기록 트리거
 -- =====================================================================================
 CREATE TRIGGER trg_tvshow_ai AFTER INSERT ON MergedTVShow FOR EACH ROW
 BEGIN
@@ -47,7 +47,7 @@ END$$
 
 CREATE TRIGGER trg_tvshow_au AFTER UPDATE ON MergedTVShow FOR EACH ROW
 BEGIN
-    -- 상세 조회 때마다 vote_count를 1 올리는 레거시 동작(updateHit)은 메타 변경이 아니므로 남기지 않는다
+    -- 상세 조회 때마다 vote_count를 1 올리는 레거시 동작은 메타 변경이 아니므로 남기지 않는다
     IF NOT (OLD.tvNumber <=> NEW.tvNumber AND OLD.tvName <=> NEW.tvName AND OLD.overview <=> NEW.overview
             AND OLD.first_air_date <=> NEW.first_air_date AND OLD.poster_path <=> NEW.poster_path
             AND OLD.genreIds <=> NEW.genreIds AND OLD.originCountry <=> NEW.originCountry
@@ -63,7 +63,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 3. 변경분 기록 트리거 (애니)
+-- 3. 애니 변경분 기록 트리거
 -- =====================================================================================
 CREATE TRIGGER trg_cartoon_ai AFTER INSERT ON cartoon_video FOR EACH ROW
 BEGIN
@@ -81,10 +81,10 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 4. 변경분 동기화 (sp_sync_legacy_changes)
--- 설명: 아직 반영하지 않은 변경을 change_id 순서로 p_batch_size개 꺼낸다 (SKIP LOCKED라 동시에 두 개가 돌아도 겹치지 않는다).
+-- 4. 변경분 동기화
+-- 설명: 아직 반영하지 않은 변경을 change_id 순서로 p_batch_size개 꺼낸다. SKIP LOCKED라 동시에 두 개가 돌아도 겹치지 않는다.
 --       같은 키가 여러 번 바뀌었어도 지금 원본 상태 하나로 반영한다: 원본 행이 있으면 업서트, 없으면 작품을 DELETED로 바꾼다.
---       묶음마다 커밋한다. 실패하면 롤백하고 작업을 FAILED로 남긴 뒤 오류를 다시 던진다 (다음 호출에서 같은 변경을 다시 집는다)
+--       묶음마다 커밋한다. 실패하면 롤백하고 작업을 FAILED로 남긴 뒤 오류를 다시 던진다. 다음 호출에서 같은 변경을 다시 집는다
 -- =====================================================================================
 CREATE PROCEDURE sp_sync_legacy_changes(
     IN  p_run_id     BIGINT,                                          -- 동기화 작업 ID (mode=SYNC)
@@ -117,7 +117,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '동기화 작업이 아니거나 찾을 수 없습니다.';
     END IF;
 
-    -- 상태·실행 횟수는 묶음 트랜잭션 밖에서 커밋한다 (이 묶음이 실패해도 횟수는 남긴다)
+    -- 상태·실행 횟수는 묶음 트랜잭션 밖에서 커밋한다. 이 묶음이 실패해도 횟수는 남긴다
     START TRANSACTION;
     UPDATE migration_run
        SET attempt_count = attempt_count + IF(status IN ('CREATED', 'FAILED'), 1, 0),
@@ -127,7 +127,7 @@ BEGIN
 
     START TRANSACTION;
 
-    -- 이번에 처리할 변경 (다른 세션이 잡고 있는 행은 건너뛴다)
+    -- 이번에 처리할 변경. 다른 세션이 잡고 있는 행은 건너뛴다
     DROP TEMPORARY TABLE IF EXISTS tmp_sync_change;
     CREATE TEMPORARY TABLE tmp_sync_change (change_id BIGINT NOT NULL PRIMARY KEY);
     INSERT INTO tmp_sync_change (change_id)
@@ -159,7 +159,7 @@ BEGIN
             SET v_infos = 0, v_credits = 0, v_episodes = 0;
         END IF;
 
-        -- 원본 행이 없어진 키는 신규 작품을 DELETED로 바꾼다 (자식 데이터는 남겨 되돌릴 수 있게 한다)
+        -- 원본 행이 없어진 키는 신규 작품을 DELETED로 바꾼다. 자식 데이터는 남겨 되돌릴 수 있게 한다
         UPDATE content_title ct
           JOIN (SELECT DISTINCT l.source_table, l.source_seq
                   FROM legacy_change_log l

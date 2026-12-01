@@ -71,6 +71,7 @@ class AuditLogService(
     private val rules: FileRules,
     private val audit: AuditRecorder,
     private val clock: Clock,
+    private val notificationFactory: NotificationFactory,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -93,6 +94,7 @@ class AuditLogService(
                 .getOrNull()
         }
         logs.insertAll(rows)
+        notificationFactory.fromAuditLogs(rows)
         return rows.size
     }
 

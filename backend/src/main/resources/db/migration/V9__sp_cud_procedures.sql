@@ -1,15 +1,15 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 등록·수정·삭제 프로시저
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V9
 -- 작성일: 2026-11-22
 -- 설명: 운영자 화면의 외부 식별자 연결·현지화 편집을 sp_*_cud 프로시저로 처리한다.
---       모든 프로시저는 작업 구분, 작업자, 작업 IP를 받고 rtn_cod(1:성공, 0:실패)와 err_msg(한국어)를 돌려준다.
+--       모든 프로시저는 작업 구분, 작업자, 작업 IP를 받고 rtn_cod와 err_msg를 돌려준다. rtn_cod는 1이면 성공, 0이면 실패, err_msg는 한국어 오류 문구다.
 --       커밋·롤백은 호출한 서비스 트랜잭션이 맡는다
 -- =====================================================================================
 
 -- =====================================================================================
--- 1. 작업 로그 (work_log)
+-- 1. 작업 로그
 -- 설명: 프로시저가 처리한 등록·수정·삭제를 누가, 어디서, 언제 했는지 남기는 테이블
 -- =====================================================================================
 CREATE TABLE work_log (
@@ -29,7 +29,7 @@ CREATE TABLE work_log (
 DELIMITER $$
 
 -- =====================================================================================
--- 2. 작업 로그 기록 (sp_write_work_log)
+-- 2. 작업 로그 기록
 -- 설명: 각 sp_*_cud 프로시저가 처리 끝에 호출한다
 -- =====================================================================================
 CREATE PROCEDURE sp_write_work_log(
@@ -48,7 +48,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 3. 외부 식별자 형식 검사 (fn_external_id_format_ok)
+-- 3. 외부 식별자 형식 검사
 -- 설명: 제공처·대상 유형별 ID 형식. DQ001·DQ002 품질 규칙과 같은 기준이다
 -- =====================================================================================
 CREATE FUNCTION fn_external_id_format_ok(
@@ -70,10 +70,10 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 4. 외부 식별자 등록·수정·삭제 (sp_external_id_cud)
+-- 4. 외부 식별자 등록·수정·삭제
 -- 설명: C는 연결, U는 같은 대상·제공처의 ID를 바꾼다, D는 연결을 끊는다.
 --       운영자가 직접 처리한 연결은 match_method=MANUAL, verified=1로 남는다.
---       인물에 외부 ID가 붙으면 이름만 있는 인물 표시(name_only)를 끈다
+--       인물에 외부 ID가 붙으면 이름만 있는 인물 표시를 끈다
 -- =====================================================================================
 CREATE PROCEDURE sp_external_id_cud(
     IN    in_operation   CHAR(1),                                     -- 작업 구분 (C, U, D)
@@ -117,7 +117,7 @@ proc: BEGIN
         IF NOT fn_external_id_format_ok(in_provider, in_entity_type, v_value) THEN
             SET err_msg = CONCAT(in_provider, ' ID 형식이 맞지 않습니다. (', COALESCE(v_value, '-'), ')'); LEAVE proc;
         END IF;
-        -- 같은 외부 ID가 다른 대상에 붙어 있으면 거절 (어느 쪽이 맞는지 사람이 정해야 한다)
+        -- 같은 외부 ID가 다른 대상에 붙어 있으면 거절한다. 어느 쪽이 맞는지 사람이 정해야 한다
         SELECT CONCAT(entity_type, ' ', entity_id) INTO v_owner
           FROM content_external_id
          WHERE provider = in_provider AND external_id = v_value
@@ -142,7 +142,7 @@ proc: BEGIN
          WHERE entity_type = in_entity_type AND entity_id = in_entity_id AND provider = in_provider;
         IF ROW_COUNT() = 0 THEN SET err_msg = CONCAT('수정할 외부 ID가 없습니다. (', v_key, ')'); LEAVE proc; END IF;
     ELSEIF in_operation = 'D' THEN
-        -- 삭제: 연결을 끊는다 (작업 로그에 이전 값이 남는다)
+        -- 삭제: 연결을 끊는다. 작업 로그에 이전 값이 남는다
         SELECT external_id INTO v_value FROM content_external_id
          WHERE entity_type = in_entity_type AND entity_id = in_entity_id AND provider = in_provider;
         DELETE FROM content_external_id
@@ -152,7 +152,7 @@ proc: BEGIN
         SET err_msg = CONCAT('작업 구분은 C, U, D 중 하나여야 합니다. (입력값: ', in_operation, ')'); LEAVE proc;
     END IF;
 
-    -- 인물이 외부 ID로 확인되면 이름만 있는 인물 표시를 끈다 (모든 외부 ID가 끊기면 다시 켠다)
+    -- 인물이 외부 ID로 확인되면 이름만 있는 인물 표시를 끈다. 모든 외부 ID가 끊기면 다시 켠다
     IF in_entity_type = 'PERSON' THEN
         UPDATE content_person
            SET name_only = IF(EXISTS (SELECT 1 FROM content_external_id e WHERE e.entity_type = 'PERSON' AND e.entity_id = in_entity_id), 0, 1)
@@ -165,8 +165,8 @@ proc: BEGIN
 END$$
 
 -- =====================================================================================
--- 5. 현지화 등록·수정·삭제 (sp_localization_cud)
--- 설명: 한국어(ko)는 한국 서비스 노출 필수라서 지울 수 없다 (DQ004)
+-- 5. 현지화 등록·수정·삭제
+-- 설명: 한국어는 한국 서비스 노출 필수라서 지울 수 없다
 -- =====================================================================================
 CREATE PROCEDURE sp_localization_cud(
     IN    in_operation   CHAR(1),                                     -- 작업 구분 (C, U, D)
@@ -219,7 +219,7 @@ proc: BEGIN
         SET err_msg = CONCAT('작업 구분은 C, U, D 중 하나여야 합니다. (입력값: ', in_operation, ')'); LEAVE proc;
     END IF;
 
-    -- 메타 버전을 올린다. source=MANUAL로 남겨서 레거시 동기화(V5)가 이 현지화를 덮지 않는다
+    -- 메타 버전을 올린다. source=MANUAL로 남겨서 레거시 동기화가 이 현지화를 덮지 않는다
     UPDATE content_title SET meta_version = meta_version + 1 WHERE title_id = in_title_id;
 
     -- 작업 로그 기록

@@ -1,5 +1,7 @@
 package com.sleekydz86.aibackoffice.auth.domain
 
+import com.sleekydz86.aibackoffice.common.BusinessException
+import com.sleekydz86.aibackoffice.common.ErrorCode
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -62,7 +64,7 @@ class Role(
     var permissions: MutableSet<Permission> = mutableSetOf()
 }
 
-enum class UserStatus { ACTIVE, LOCKED }
+enum class UserStatus { PENDING, ACTIVE, SUSPENDED, LOCKED, WITHDRAWN }
 
 @Entity
 @Table(name = "users")
@@ -87,6 +89,21 @@ class User(
 
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: LocalDateTime = LocalDateTime.now()
+
+    @Column(name = "employee_no", length = 30)
+    var employeeNo: String? = null
+
+    @Column(length = 20)
+    var phone: String? = null
+
+    @Column(length = 50)
+    var position: String? = null
+
+    @Column(name = "approved_at")
+    var approvedAt: LocalDateTime? = null
+
+    @Column(name = "withdrawn_at")
+    var withdrawnAt: LocalDateTime? = null
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
@@ -116,6 +133,34 @@ class User(
     fun replaceChannels(channels: Collection<String>) {
         scopes.removeIf { it.scopeType == UserScope.CHANNEL }
         channels.distinct().forEach { scopes.add(UserScope(this, UserScope.CHANNEL, it)) }
+    }
+
+    fun approve(now: LocalDateTime) {
+        if (status != UserStatus.PENDING) throw BusinessException(ErrorCode.INVALID_STATE, "승인 대기 중인 계정만 승인할 수 있습니다.")
+        status = UserStatus.ACTIVE
+        approvedAt = now
+    }
+
+    fun suspend() {
+        if (status != UserStatus.ACTIVE && status != UserStatus.LOCKED) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "사용 중인 계정만 정지할 수 있습니다.")
+        }
+        status = UserStatus.SUSPENDED
+    }
+
+    fun reactivate() {
+        if (status != UserStatus.SUSPENDED && status != UserStatus.LOCKED) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "정지되거나 잠긴 계정만 다시 쓰게 할 수 있습니다.")
+        }
+        status = UserStatus.ACTIVE
+    }
+
+    fun withdraw(now: LocalDateTime) {
+        if (status == UserStatus.WITHDRAWN) throw BusinessException(ErrorCode.INVALID_STATE, "이미 탈퇴한 계정입니다.")
+        status = UserStatus.WITHDRAWN
+        withdrawnAt = now
+        roles.clear()
+        scopes.clear()
     }
 
     fun requireId(): Long = id ?: throw IllegalStateException("저장되지 않은 사용자입니다.")

@@ -2,6 +2,7 @@ package com.sleekydz86.aibackoffice.auth.application
 
 import com.sleekydz86.aibackoffice.auth.domain.RefreshToken
 import com.sleekydz86.aibackoffice.auth.domain.User
+import com.sleekydz86.aibackoffice.auth.domain.UserStatus
 import com.sleekydz86.aibackoffice.auth.infrastructure.config.AuthProperties
 import com.sleekydz86.aibackoffice.auth.infrastructure.persistence.RefreshTokenRepository
 import com.sleekydz86.aibackoffice.auth.infrastructure.persistence.UserRepository
@@ -50,7 +51,7 @@ class AuthService(
             loginGuard.recordFailure(normalized)
             throw BusinessException(ErrorCode.BAD_CREDENTIALS)
         }
-        if (!user.active) throw BusinessException(ErrorCode.ACCOUNT_LOCKED, "관리자가 잠근 계정입니다.")
+        if (!user.active) throw BusinessException(ErrorCode.ACCOUNT_LOCKED, inactiveMessage(user.status))
         loginGuard.clear(normalized)
         log.info("로그인했습니다. 사용자={}", user.id)
         return issueTokens(user)
@@ -97,6 +98,13 @@ class AuthService(
         val refresh = newRefreshToken()
         refreshTokens.save(RefreshToken(user.requireId(), sha256(refresh), LocalDateTime.now().plus(properties.refreshTokenTtl)))
         return TokenResponse(access.value, refresh, access.expiresIn.seconds, UserView.from(user))
+    }
+
+    private fun inactiveMessage(status: UserStatus): String = when (status) {
+        UserStatus.PENDING -> "관리자 승인을 기다리는 계정입니다. 승인된 뒤 로그인하세요."
+        UserStatus.SUSPENDED -> "정지된 계정입니다. 관리자에게 문의하세요."
+        UserStatus.WITHDRAWN -> "탈퇴한 계정입니다."
+        else -> "관리자가 잠근 계정입니다."
     }
 
     private fun requireUser(userId: String): User =

@@ -1,5 +1,9 @@
 package com.sleekydz86.aibackoffice.mcp.infrastructure.tool
 
+import com.sleekydz86.aibackoffice.mcp.application.ChangeRecord
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeSnapshot
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeValues
+import com.sleekydz86.aibackoffice.mcp.application.tool.RevertibleTool
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolCall
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolList
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolOutput
@@ -176,7 +180,7 @@ class ExposureHideContentTool(private val clients: DownstreamClients) : BaseTool
         "reason" to ToolSchemas.string("숨기는 이유. 승인자에게도 보인다", 2000),
         required = listOf("contentId", "issueId", "reason"),
     ),
-) {
+), RevertibleTool {
     override fun precheck(call: ToolCall) {
         call.arguments.requireLong("contentId")
         call.arguments.requireText("reason", 2000)
@@ -193,6 +197,32 @@ class ExposureHideContentTool(private val clients: DownstreamClients) : BaseTool
             call.idempotencyKey,
         )
         return ToolOutput(data = exposure, message = "작품 ${contentId}번을 숨겼습니다.")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot {
+        val contentId = call.arguments.requireLong("contentId")
+        return ChangeSnapshot(TARGET_TYPE, contentId.toString(), compared(clients.operation(call.user).exposure(contentId)))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(compared(clients.operation(call.user).exposure(contentId(record))), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val contentId = contentId(record)
+        val reason = "승인 ${record.approvalId}번으로 숨긴 것을 되돌립니다. ${call.arguments.requireText("reason", 2000)}".take(MAX_RESTORE_REASON)
+        val exposure = clients.operation(call.user).restore(contentId, ExposureRestoreRequest(reason), call.approvalId, call.idempotencyKey)
+        return ToolOutput(data = exposure, message = "작품 ${contentId}번 숨김을 되돌려 다시 보이게 했습니다.")
+    }
+
+    private fun contentId(record: ChangeRecord): Long = ChangeValues.long(record.afterValue, "contentId")
+
+    private fun compared(exposure: Map<String, Any?>): Map<String, Any?> =
+        ToolResponses.pick(exposure, "contentId", "exposed", "issueId", "approvalId", "reason")
+
+    companion object {
+        const val TARGET_TYPE = "EXPOSURE"
+        private const val MAX_RESTORE_REASON = 500
     }
 }
 

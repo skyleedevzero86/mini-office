@@ -1,17 +1,17 @@
 -- =====================================================================================
--- Flyway 반복 마이그레이션: 데모용 구시스템 카탈로그 (demo 프로필에서만 적용)
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- Flyway 반복 마이그레이션: 데모용 구시스템 카탈로그. demo 프로필에서만 적용
+-- 프로젝트: Content Meta Migration
 -- 작성일: 2026-11-22
--- 설명: 화면 시연용으로 구시스템(movies, MergedTVShow, cartoon_video)에 작품을 더 넣고 샘플 줄거리를 길게 채운다.
---       - 줄거리는 이 프로젝트에서 직접 쓴 짧은 소개다 (외부 사이트 문구를 옮기지 않았다)
+-- 설명: 화면 시연용으로 구시스템 테이블에 작품을 더 넣고 샘플 줄거리를 길게 채운다.
+--       - 줄거리는 이 프로젝트에서 직접 쓴 짧은 소개다. 외부 사이트 문구를 옮기지 않았다
 --       - 포스터 경로는 넣지 않는다. 포스터는 TMDB 키를 넣고 상세 화면의 "TMDB 반영"으로 채운다
---       - TV의 tvNumber는 TMDB TV ID다. 영화(movies)는 구시스템에 TMDB 칸이 없어서 화면의 "TMDB 연결 후보 검색"으로 연결한다
+--       - TV의 tvNumber는 TMDB TV ID다. 영화는 구시스템에 TMDB 칸이 없어서 화면의 "TMDB 연결 후보 검색"으로 연결한다
 --       - 같은 제목·공개일이 이미 있으면 넣지 않으므로 몇 번 적용해도 늘어나지 않는다
---       테스트(test 프로필)는 이 파일을 쓰지 않는다
+--       테스트는 이 파일을 쓰지 않는다
 -- =====================================================================================
 
 -- -------------------------------------------------------------------------------------
--- 1. 기존 샘플 줄거리 보강 (오류 검증용 행은 건드리지 않는다)
+-- 1. 기존 샘플 줄거리 보강. 오류 검증용 행은 건드리지 않는다
 -- -------------------------------------------------------------------------------------
 UPDATE movies SET movie_content = '2차 세계대전 말 독일, 히틀러를 상상 속 친구로 둔 열 살 소년 조조는 집 다락에 숨어 지내던 유대인 소녀를 발견하고, 믿어 온 모든 것을 다시 보게 된다.'
  WHERE movie_title = '조조 래빗' AND movie_open_date = '2020-02-05';
@@ -35,7 +35,7 @@ UPDATE cartoon_video SET synopsis = '정체를 숨긴 스파이, 비밀 암살�
  WHERE englishTitle = 'SPY x FAMILY';
 
 -- -------------------------------------------------------------------------------------
--- 2. 영화 추가 (movies)
+-- 2. 영화 추가
 -- -------------------------------------------------------------------------------------
 INSERT INTO movies (movie_title, movie_content, movie_type, movie_open_date, movie_rating, movie_runtime, movie_actor, movie_country, movie_director, movie_age)
 SELECT * FROM (
@@ -52,8 +52,8 @@ SELECT * FROM (
 WHERE NOT EXISTS (SELECT 1 FROM movies m WHERE m.movie_title = s.t AND m.movie_open_date = s.d);
 
 -- -------------------------------------------------------------------------------------
--- 3. TV 추가 (MergedTVShow, tvNumber = TMDB TV ID)
---    genreIds는 TMDB TV 장르 ID (18 드라마, 80 범죄, 35 코미디, 16 애니메이션, 9648 미스터리, 10759 액션·모험, 10765 SF·판타지)
+-- 3. TV 추가
+--    genreIds는 TMDB TV 장르 ID다. 18 드라마, 80 범죄, 35 코미디, 16 애니메이션, 9648 미스터리, 10759 액션·모험, 10765 SF·판타지
 --    tvStatus: CD 완결, OA 방영 중
 -- -------------------------------------------------------------------------------------
 INSERT INTO MergedTVShow (tvNumber, tvName, overview, first_air_date, popularity, vote_average, vote_count, genreIds, originCountry, originalLanguage, originalName, tvStatus)

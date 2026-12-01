@@ -1,11 +1,11 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 구시스템 샘플 데이터
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V0.2
 -- 작성일: 2026-11-22
 -- 설명: 실존 데이터처럼 보이는 공개 작품 정보로 만든 샘플이다. 검증이 걸러내야 할 행을 일부러 섞었다:
---       제목 없음(movies 5), 날짜 2020/13/45(movies 6), 제목·개봉일 중복(movies 7), 대응 없는 나라·상영시간(movies 8),
---       TMDB ID 중복(MergedTVShow 4), 상태 코드 XX·TMDB ID 없음(MergedTVShow 5), 화수 범위 12~3(cartoon_video 3)
+--       제목 없음, 날짜 2020/13/45, 제목·개봉일 중복, 대응 없는 나라·상영시간,
+--       TMDB ID 중복, 상태 코드 XX·TMDB ID 없음, 화수 범위 12~3
 -- =====================================================================================
 
 INSERT INTO movies (movie_title, movie_content, movie_type, movie_open_date, movie_rating, movie_runtime, movie_actor, movie_country, movie_director, movie_age) VALUES

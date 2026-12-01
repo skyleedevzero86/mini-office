@@ -265,6 +265,31 @@ class ApprovalServiceTest {
     }
 
     @Test
+    @DisplayName("되돌리기 툴은 정책의 권한 코드가 실제 권한이 아니어서 그 권한 없이도 요청하고 실행한다")
+    fun revertPolicyNeedsNoRealPermission() {
+        // given
+        val revertPolicy = ToolPolicy("revert_change", "governance", RiskLevel.WRITE_HIGH, Permissions.APPROVAL_READ_SELF, true, 1440, now)
+        val revert = pending().copy(toolName = "revert_change", argumentsJson = "{\"changeId\":3}")
+        whenever(policies.find("revert_change")).thenReturn(revertPolicy)
+        whenever(approvals.findByIdempotencyKey(any())).thenReturn(null)
+        whenever(approvals.insert(any())).thenReturn(55)
+        whenever(approvals.find(55)).thenReturn(revert, revert, revert.copy(status = ApprovalStatus.EXECUTED))
+        whenever(approvals.decide(eq(55), eq(ApprovalStatus.PENDING), eq(ApprovalStatus.APPROVED), eq("4"), anyOrNull(), any())).thenReturn(true)
+        whenever(tokens.issueFor("7", 55)).thenReturn(token())
+        whenever(executor.execute(eq("svc-token"), any())).thenReturn(mapOf("ok" to true))
+        whenever(approvals.finish(eq(55), eq(ApprovalStatus.EXECUTED), any())).thenReturn(true)
+
+        // when
+        service.submitByHuman(requester, ApprovalSubmitCommand("revert_change", mapOf("changeId" to 3), "되돌리기"), null)
+        val view = service.approve(approver, 55, ApprovalDecisionCommand())
+
+        // then
+        verify(approvals).insert(any())
+        assertEquals("EXECUTED", view.status)
+        verify(executor).execute(eq("svc-token"), any())
+    }
+
+    @Test
     @DisplayName("승인 권한이 없으면 목록에서 내 요청만 본다")
     fun listShowsOnlyMineWithoutDecide() {
         // given

@@ -164,6 +164,36 @@ class ScheduleService(
         }
 
     @Transactional
+    fun unpublish(user: LoginUser, slotId: Long, approvalId: Long?, idempotencyKey: String?): ScheduleSlotView =
+        idempotency.execute(user, idempotencyKey, "schedule.unpublish", mapOf("slotId" to slotId, "approvalId" to approvalId), ScheduleSlotView::class.java) {
+            SecurityFrameworkUtils.requirePermission(user, Permissions.SCHEDULE_PUBLISH)
+            val approved = ApprovedExecution.require(user, approvalId, "편성 게시 되돌리기는 승인을 거친 실행으로만 할 수 있습니다.")
+            val slot = requireSlot(slotId)
+            val channel = requireChannelById(slot.channelId)
+            SecurityFrameworkUtils.requireChannel(user, channel.code)
+            if (slot.alreadyDone(SlotStatus.DRAFT, approved)) {
+                log.info("같은 승인 번호로 이미 초안으로 되돌린 편성이라 그대로 돌려줍니다. 편성={} 승인={}", slotId, approved)
+                return@execute ScheduleSlotView.from(slot, channel.code)
+            }
+            val before = ScheduleSlotView.from(slot, channel.code)
+            slot.unpublish(approved)
+            slots.flush()
+            val after = ScheduleSlotView.from(slot, channel.code)
+            audit.record(
+                user,
+                action = "schedule.unpublish",
+                result = AuditResult.SUCCESS,
+                resourceType = RESOURCE_TYPE,
+                resourceId = slotId.toString(),
+                beforeValue = before,
+                afterValue = after,
+                approvalId = approved,
+            )
+            log.info("게시한 편성을 초안으로 되돌렸습니다. 편성={} 승인={}", slotId, approved)
+            after
+        }
+
+    @Transactional
     fun cancel(user: LoginUser, slotId: Long, approvalId: Long?, idempotencyKey: String?): ScheduleSlotView =
         idempotency.execute(user, idempotencyKey, "schedule.cancel", mapOf("slotId" to slotId, "approvalId" to approvalId), ScheduleSlotView::class.java) {
             SecurityFrameworkUtils.requirePermission(user, Permissions.SCHEDULE_PUBLISH)

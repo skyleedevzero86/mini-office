@@ -48,12 +48,13 @@ class AuditLogServiceTest {
     private val store = mock<AuditLogStore>()
     private val files = mock<FileStorage>()
     private val audit = mock<AuditRecorder>()
+    private val notificationFactory = mock<NotificationFactory>()
     private val jsonMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
 
     private fun service(storage: FileStorage? = files): AuditLogService {
         val provider = mock<ObjectProvider<FileStorage>>()
         whenever(provider.ifAvailable).thenReturn(storage)
-        return AuditLogService(store, jsonMapper, provider, FileRules(AiboFileProperties()), audit, clock)
+        return AuditLogService(store, jsonMapper, provider, FileRules(AiboFileProperties()), audit, clock, notificationFactory)
     }
 
     private fun user(perms: Set<String> = setOf(Permissions.AUDIT_READ)) =

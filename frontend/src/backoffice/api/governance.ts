@@ -1,5 +1,8 @@
 import { http, withQuery } from '@/backoffice/platform'
-import type { Approval, ApprovalCreateCommand, ApprovalStatus, AuditExport, AuditFilter, AuditLog, AutomationCandidate, ToolPolicy, ToolPolicyCommand } from './types'
+import type {
+  Approval, ApprovalCreateCommand, ApprovalStatus, AuditExport, AuditFilter, AuditLog, AutomationCandidate, MessageBox, MessageView,
+  NotificationView, ToolPolicy, ToolPolicyCommand, UnreadCount,
+} from './types'
 
 const G = '/api/governance'
 
@@ -24,4 +27,12 @@ export const governanceApi = {
   recentAgentRuns: async () =>
     (await http.list<AuditLog>(`${G}/audit-logs`, { actorType: 'AGENT', _start: 0, _end: 5, _sort: 'createdAt', _order: 'desc' })).data,
   automationCandidates: (days = 7, limit = 10) => http.get<AutomationCandidate[]>(`${G}/automation-candidates`, { days, limit }),
+
+  messages: (q: { box: MessageBox; unread?: boolean; _start: number; _end: number }) => http.list<MessageView>(`${G}/messages`, q),
+  sendMessage: (recipientId: number, body: string) => http.post<MessageView>(`${G}/messages`, { recipientId, body }),
+  readMessage: (id: number) => http.post<MessageView>(`${G}/messages/${id}/read`),
+  notifications: (q: { unread?: boolean; _start: number; _end: number }) => http.list<NotificationView>(`${G}/notifications`, q),
+  readNotification: (id: number) => http.post<null>(`${G}/notifications/${id}/read`),
+  readAllNotifications: () => http.post<{ read: number }>(`${G}/notifications/read-all`),
+  unreadCount: () => http.get<UnreadCount>(`${G}/inbox/unread-count`),
 }

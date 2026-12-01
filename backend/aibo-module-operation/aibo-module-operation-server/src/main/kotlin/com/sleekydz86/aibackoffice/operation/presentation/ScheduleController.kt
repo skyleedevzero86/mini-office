@@ -87,6 +87,14 @@ class ScheduleController(private val scheduleService: ScheduleService) {
         @RequestHeader(Headers.IDEMPOTENCY_KEY, required = false) idempotencyKey: String?,
     ): ScheduleSlotView = scheduleService.publish(SecurityFrameworkUtils.loginUser(), slotId, approvalId, idempotencyKey)
 
+    @PostMapping("/schedule-slots/{slotId}/unpublish")
+    @PreAuthorize("@ss.hasPermission('schedule:publish')")
+    fun unpublish(
+        @PathVariable slotId: Long,
+        @RequestHeader(Headers.APPROVAL_ID, required = false) approvalId: Long?,
+        @RequestHeader(Headers.IDEMPOTENCY_KEY, required = false) idempotencyKey: String?,
+    ): ScheduleSlotView = scheduleService.unpublish(SecurityFrameworkUtils.loginUser(), slotId, approvalId, idempotencyKey)
+
     @PostMapping("/schedule-slots/{slotId}/cancel")
     @PreAuthorize("@ss.hasPermission('schedule:publish')")
     fun cancel(

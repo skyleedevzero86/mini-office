@@ -1,6 +1,7 @@
 package com.sleekydz86.aibackoffice.governance.domain
 
 import com.sleekydz86.aibackoffice.common.ActorType
+import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.RiskLevel
 import java.time.LocalDateTime
 
@@ -16,6 +17,9 @@ data class ToolPolicy(
     val updatedAt: LocalDateTime,
 ) {
     val needsApproval: Boolean get() = riskLevel == RiskLevel.WRITE_HIGH
+
+    fun permits(perms: Collection<String>): Boolean =
+        requiredPermission == Permissions.APPROVAL_READ_SELF || requiredPermission in perms
 }
 
 data class ApprovalRequest(

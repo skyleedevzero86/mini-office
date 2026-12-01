@@ -20,6 +20,7 @@ class ToolInvocationService(
     private val policies: ToolPolicySource,
     private val approvals: ApprovalGateway,
     private val auditor: ToolAuditor,
+    private val changes: ChangeRecorder,
     private val jsonMapper: JsonMapper,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -52,8 +53,10 @@ class ToolInvocationService(
         }
         if (policy.needsApproval) return requestApproval(user, handler, policy, call, channel, meta)
         handler.precheck(call)
+        val before = changes.capture(handler, call)
         val output = handler.execute(call)
-        return ToolResult.ok(output.data, output.untrusted, output.message)
+        val changeId = changes.record(handler, call, before, policy.requiredPermission, channel)
+        return ToolResult.ok(output.data, output.untrusted, output.message).copy(changeId = changeId)
     }
 
     private fun requestApproval(

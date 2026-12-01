@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 적재 전 검증 프로시저
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V4
 -- 작성일: 2026-11-22
 -- 설명: 레거시 movies, MergedTVShow, cartoon_video 행의 필수값 누락, 형식 오류, 중복, 코드 대응 실패,
@@ -10,7 +10,7 @@
 DELIMITER $$
 
 -- =====================================================================================
--- 1. 오류 행 여부 (fn_row_has_error)
+-- 1. 오류 행 여부
 -- 설명: 적재 프로시저가 ERROR 행을 건너뛸 때 쓴다
 -- =====================================================================================
 CREATE FUNCTION fn_row_has_error(
@@ -29,7 +29,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 2. 처리 대상 키 검증 (sp_validate_legacy_keys)
+-- 2. 처리 대상 키 검증
 -- 설명: migration_work_key에 담긴 이번 묶음의 키만 검사한다. 같은 키를 다시 검사하면 이전 결과를 지우고 새로 남긴다
 -- =====================================================================================
 CREATE PROCEDURE sp_validate_legacy_keys(
@@ -38,12 +38,12 @@ CREATE PROCEDURE sp_validate_legacy_keys(
     OUT o_info_count  INT                                             -- 반환: 이번 검사의 안내(INFO) 건수
 )
 BEGIN
-    -- 이전 검증 결과 삭제 (같은 키 재검사)
+    -- 이전 검증 결과 삭제. 같은 키를 다시 검사한다
     DELETE i FROM migration_issue i
       JOIN migration_work_key w ON w.run_id = i.run_id AND w.source_table = i.source_table AND CAST(w.source_seq AS CHAR) = i.source_key
      WHERE i.run_id = p_run_id;
 
-    -- 영화: 필수값(제목) 누락
+    -- 영화: 필수값인 제목 누락
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'movies', m.movie_seq, 'REQUIRED_MISSING', 'ERROR', '필수값 누락: 영화 제목'
       FROM migration_work_key w
@@ -60,7 +60,7 @@ BEGIN
        AND NULLIF(TRIM(m.movie_open_date), '') IS NOT NULL
        AND fn_try_date(m.movie_open_date) IS NULL;
 
-    -- 영화: 같은 제목 + 같은 개봉일 중복 (가장 작은 순번만 남기고 나머지는 담당자 확인)
+    -- 영화: 같은 제목 + 같은 개봉일 중복. 가장 작은 순번만 남기고 나머지는 담당자가 확인한다
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'movies', m.movie_seq, 'DUPLICATE_SOURCE_KEY', 'ERROR',
            CONCAT('제목·개봉일 중복: movie_seq ', f.first_seq, '와 같은 작품으로 보입니다. 어느 행이 맞는지 확인이 필요합니다.')
@@ -75,7 +75,7 @@ BEGIN
      WHERE w.run_id = p_run_id AND w.source_table = 'movies'
        AND m.movie_seq <> f.first_seq;
 
-    -- 영화: 제작 국가 대응 실패 (작품은 적재하고 국가만 비운다)
+    -- 영화: 제작 국가 대응 실패. 작품은 적재하고 국가만 비운다
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'movies', m.movie_seq, 'CODE_MAPPING_FAILED', 'INFO',
            CONCAT('제작 국가 ''', TRIM(m.movie_country), '''에 대응하는 ISO 코드가 없어 국가를 비워 둡니다.')
@@ -95,7 +95,7 @@ BEGIN
        AND NULLIF(TRIM(m.movie_runtime), '') IS NOT NULL
        AND fn_try_runtime(m.movie_runtime) IS NULL;
 
-    -- 영화: 외부 표준 ID 없음 (레거시 movies에는 TMDB·KOBIS ID 칸이 없다)
+    -- 영화: 외부 표준 ID 없음. 레거시 movies에는 TMDB·KOBIS ID 칸이 없다
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'movies', m.movie_seq, 'EXTERNAL_ID_MISSING', 'INFO',
            '레거시에 TMDB·KOBIS ID가 없습니다. 외부 ID 매칭 대기로 적재합니다.'
@@ -103,7 +103,7 @@ BEGIN
       JOIN movies m ON m.movie_seq = w.source_seq
      WHERE w.run_id = p_run_id AND w.source_table = 'movies';
 
-    -- TV: 필수값(제목) 누락
+    -- TV: 필수값인 제목 누락
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'MergedTVShow', t.mgSeq, 'REQUIRED_MISSING', 'ERROR', '필수값 누락: TV 제목'
       FROM migration_work_key w
@@ -111,7 +111,7 @@ BEGIN
      WHERE w.run_id = p_run_id AND w.source_table = 'MergedTVShow'
        AND NULLIF(TRIM(t.tvName), '') IS NULL;
 
-    -- TV: 같은 TMDB TV ID가 여러 행 (가장 작은 순번만 남긴다)
+    -- TV: 같은 TMDB TV ID가 여러 행. 가장 작은 순번만 남긴다
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'MergedTVShow', t.mgSeq, 'DUPLICATE_EXTERNAL_ID', 'ERROR',
            CONCAT('TMDB TV ID ', TRIM(t.tvNumber), '가 mgSeq ', f.first_seq, '와 겹칩니다.')
@@ -153,7 +153,7 @@ BEGIN
      WHERE w.run_id = p_run_id AND w.source_table = 'MergedTVShow'
        AND COALESCE(TRIM(t.tvNumber), '') NOT REGEXP '^[0-9]+$';
 
-    -- 애니: 필수값(제목) 누락
+    -- 애니: 필수값인 제목 누락
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'cartoon_video', c.ctSeq, 'REQUIRED_MISSING', 'ERROR', '필수값 누락: 애니 제목'
       FROM migration_work_key w
@@ -179,7 +179,7 @@ BEGIN
        AND NULLIF(TRIM(c.airing_date), '') IS NOT NULL
        AND fn_try_date(c.airing_date) IS NULL;
 
-    -- 애니: 화수 범위 오류 (작품은 적재하고 에피소드만 만들지 않는다)
+    -- 애니: 화수 범위 오류. 작품은 적재하고 에피소드만 만들지 않는다
     INSERT INTO migration_issue (run_id, source_table, source_key, issue_type, severity, message)
     SELECT p_run_id, 'cartoon_video', c.ctSeq, 'EPISODE_RANGE_INVALID', 'INFO',
            CONCAT('화수 범위 ', COALESCE(c.episode_start, '-'), '~', COALESCE(c.episode_end, '-'), '를 해석할 수 없어 에피소드를 만들지 않습니다.')
@@ -199,7 +199,7 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 3. 전체 사전 검증 (sp_validate_legacy_migration)
+-- 3. 전체 사전 검증
 -- 설명: 적재 전에 레거시 전체를 한 번 검사해 보고서를 만든다. 데이터는 바꾸지 않는다
 -- =====================================================================================
 CREATE PROCEDURE sp_validate_legacy_migration(
@@ -221,7 +221,7 @@ BEGIN
 
     CALL sp_validate_legacy_keys(p_run_id, o_error_count, o_info_count);
 
-    -- 처리 대상 비우기 (사전 검증은 적재하지 않는다)
+    -- 처리 대상 비우기. 사전 검증은 적재하지 않는다
     DELETE FROM migration_work_key WHERE run_id = p_run_id;
 
     UPDATE migration_run

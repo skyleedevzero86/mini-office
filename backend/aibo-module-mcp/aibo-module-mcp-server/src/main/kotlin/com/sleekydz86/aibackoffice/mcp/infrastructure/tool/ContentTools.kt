@@ -1,5 +1,11 @@
 package com.sleekydz86.aibackoffice.mcp.infrastructure.tool
 
+import com.sleekydz86.aibackoffice.common.BusinessException
+import com.sleekydz86.aibackoffice.common.ErrorCode
+import com.sleekydz86.aibackoffice.mcp.application.ChangeRecord
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeSnapshot
+import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeValues
+import com.sleekydz86.aibackoffice.mcp.application.tool.RevertibleTool
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolCall
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolList
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolOutput
@@ -123,7 +129,7 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
         ToolSchemas.reason(),
         required = listOf("entityType", "entityId", "provider", "externalId"),
     ),
-) {
+), RevertibleTool {
     override fun precheck(call: ToolCall) {
         request(call)
     }
@@ -137,6 +143,47 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
         )
     }
 
+    override fun snapshot(call: ToolCall): ChangeSnapshot? {
+        val request = request(call)
+        if (request.entityType != TITLE) return null
+        return ChangeSnapshot(TARGET_TYPE, "${request.entityId}:${request.provider}", link(request.entityId, request.provider))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(link(ChangeValues.long(record.afterValue, "entityId"), ChangeValues.string(record.afterValue, "provider")), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val after = record.afterValue
+        if (ChangeValues.present(record.beforeValue) || !ChangeValues.present(after)) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "연결하기 전에도 같은 제공처 ID가 있었거나 연결된 ID가 없어서 끊을 연결이 없습니다.")
+        }
+        val request = ExternalIdRequest(
+            operation = "D",
+            entityType = TITLE,
+            entityId = ChangeValues.long(after, "entityId"),
+            provider = ChangeValues.string(after, "provider"),
+            externalId = ChangeValues.string(after, "externalId"),
+        )
+        clients.contentMeta().externalId(clients.worker(call.user), request)
+        return ToolOutput(
+            data = mapOf("entityType" to request.entityType, "entityId" to request.entityId, "provider" to request.provider, "externalId" to request.externalId),
+            message = "작품 ${request.entityId}번에 연결한 ${request.provider} ${request.externalId} 를 끊었습니다.",
+        )
+    }
+
+    private fun link(titleId: Long, provider: String): Map<String, Any?> {
+        val found = ChangeValues.rows(clients.contentMeta().title(titleId), "externalIds")
+            .firstOrNull { it["provider"]?.toString()?.uppercase() == provider }
+        return mapOf(
+            "entityType" to TITLE,
+            "entityId" to titleId,
+            "provider" to provider,
+            ChangeValues.PRESENT to (found != null),
+            "externalId" to found?.get("externalId"),
+        )
+    }
+
     private fun request(call: ToolCall): ExternalIdRequest {
         val args = call.arguments
         return ExternalIdRequest(
@@ -146,6 +193,11 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
             provider = args.requireChoice("provider", ContentValues.PROVIDERS),
             externalId = args.requireText("externalId", 40),
         )
+    }
+
+    companion object {
+        const val TARGET_TYPE = "EXTERNAL_ID"
+        private const val TITLE = "TITLE"
     }
 }
 
@@ -162,7 +214,7 @@ class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : Ba
         "overview" to ToolSchemas.string("그 언어의 줄거리", ContentValues.MAX_TEXT),
         required = listOf("operation", "titleId", "langCode"),
     ),
-) {
+), RevertibleTool {
     override fun execute(call: ToolCall): ToolOutput {
         val args = call.arguments
         val request = LocalizationRequest(
@@ -177,6 +229,55 @@ class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : Ba
             data = mapOf("operation" to request.operation, "titleId" to request.titleId, "langCode" to request.langCode),
             message = "작품 ${request.titleId}번 ${request.langCode} 현지화를 반영했습니다.",
         )
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot {
+        val titleId = call.arguments.requireLong("titleId")
+        val langCode = call.arguments.requireText("langCode", 10).lowercase()
+        return ChangeSnapshot(TARGET_TYPE, "$titleId:$langCode", localization(titleId, langCode))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(localization(ChangeValues.long(record.afterValue, "titleId"), ChangeValues.string(record.afterValue, "langCode")), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val before = record.beforeValue
+            ?: throw BusinessException(ErrorCode.INVALID_STATE, "바꾸기 전 값이 남아 있지 않아 되돌릴 수 없습니다.")
+        val operation = when {
+            !ChangeValues.present(before) -> "D"
+            ChangeValues.present(record.afterValue) -> "U"
+            else -> "C"
+        }
+        val restored = operation != "D"
+        val request = LocalizationRequest(
+            operation = operation,
+            titleId = ChangeValues.long(record.afterValue, "titleId"),
+            langCode = ChangeValues.string(record.afterValue, "langCode"),
+            localTitle = if (restored) before["localTitle"]?.toString() else null,
+            overview = if (restored) before["overview"]?.toString() else null,
+        )
+        clients.contentMeta().localization(clients.worker(call.user), request)
+        return ToolOutput(
+            data = mapOf("operation" to request.operation, "titleId" to request.titleId, "langCode" to request.langCode),
+            message = "작품 ${request.titleId}번 ${request.langCode} 현지화를 바꾸기 전 값으로 되돌렸습니다.",
+        )
+    }
+
+    private fun localization(titleId: Long, langCode: String): Map<String, Any?> {
+        val found = ChangeValues.rows(clients.contentMeta().title(titleId), "localizations")
+            .firstOrNull { it["langCode"]?.toString()?.lowercase() == langCode }
+        return mapOf(
+            "titleId" to titleId,
+            "langCode" to langCode,
+            ChangeValues.PRESENT to (found != null),
+            "localTitle" to found?.get("localTitle"),
+            "overview" to found?.get("overview"),
+        )
+    }
+
+    companion object {
+        const val TARGET_TYPE = "LOCALIZATION"
     }
 }
 

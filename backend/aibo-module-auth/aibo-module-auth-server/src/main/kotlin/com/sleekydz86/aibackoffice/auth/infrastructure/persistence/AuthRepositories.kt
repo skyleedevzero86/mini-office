@@ -5,6 +5,7 @@ import com.sleekydz86.aibackoffice.auth.domain.RefreshToken
 import com.sleekydz86.aibackoffice.auth.domain.Role
 import com.sleekydz86.aibackoffice.auth.domain.Team
 import com.sleekydz86.aibackoffice.auth.domain.User
+import com.sleekydz86.aibackoffice.auth.domain.UserStatus
 import jakarta.persistence.LockModeType
 import java.time.LocalDateTime
 import org.springframework.data.jpa.repository.JpaRepository
@@ -14,6 +15,12 @@ import org.springframework.data.jpa.repository.Query
 
 interface UserRepository : JpaRepository<User, Long> {
     fun findByEmail(email: String): User?
+
+    fun existsByEmail(email: String): Boolean
+
+    fun existsByEmployeeNo(employeeNo: String): Boolean
+
+    fun findByStatusOrderByNameAsc(status: UserStatus): List<User>
 }
 
 interface TeamRepository : JpaRepository<Team, Long> {

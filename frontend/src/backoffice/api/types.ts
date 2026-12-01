@@ -4,10 +4,86 @@ export interface UserView {
   email: string
   name: string
   team: string | null
-  status: 'ACTIVE' | 'LOCKED'
+  status: UserStatus
   roles: string[]
   perms: string[]
   scopes: string[]
+  employeeNo: string | null
+  phone: string | null
+  position: string | null
+  createdAt: string | null
+  approvedAt: string | null
+  withdrawnAt: string | null
+}
+
+export type UserStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'LOCKED' | 'WITHDRAWN'
+
+export interface TeamView {
+  id: number
+  name: string
+}
+
+export interface DirectoryEntry {
+  id: number
+  name: string
+  team: string | null
+  position: string | null
+}
+
+export interface SignupCommand {
+  email: string
+  password: string
+  name: string
+  employeeNo: string
+  phone: string
+  position: string
+  teamId: number
+}
+
+export interface SignupView {
+  id: number
+  email: string
+  name: string
+  status: UserStatus
+}
+
+export type MessageBox = 'inbox' | 'sent'
+
+export interface MessageView {
+  id: number
+  senderId: string
+  senderName: string
+  recipientId: string
+  body: string
+  read: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export type NotificationKind =
+  | 'APPROVAL_REQUEST'
+  | 'APPROVAL_APPROVED'
+  | 'APPROVAL_REJECTED'
+  | 'APPROVAL_EXPIRED'
+  | 'APPROVAL_EXECUTED'
+  | 'APPROVAL_FAILED'
+  | 'ISSUE_ASSIGNED'
+  | 'ISSUE_RESOLVED'
+
+export interface NotificationView {
+  id: number
+  kind: NotificationKind
+  title: string
+  resourceType: string | null
+  resourceId: string | null
+  read: boolean
+  createdAt: string
+}
+
+export interface UnreadCount {
+  messages: number
+  notifications: number
+  total: number
 }
 
 export interface TokenResponse {

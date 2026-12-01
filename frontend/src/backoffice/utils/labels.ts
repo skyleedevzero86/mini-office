@@ -82,3 +82,31 @@ export function label(map: Record<string, string>, code: string | null | undefin
   if (!code) return '-'
   return map[code] ?? code
 }
+
+export const userStatusLabel: Record<string, string> = {
+  PENDING: '승인 대기', ACTIVE: '사용 중', SUSPENDED: '정지', LOCKED: '잠김', WITHDRAWN: '탈퇴',
+}
+export const userStatusColor: Record<string, string> = {
+  PENDING: 'gold', ACTIVE: 'green', SUSPENDED: 'red', LOCKED: 'orange', WITHDRAWN: 'default',
+}
+
+export const notificationKindLabel: Record<string, string> = {
+  APPROVAL_REQUEST: '승인 요청',
+  APPROVAL_APPROVED: '승인',
+  APPROVAL_REJECTED: '반려',
+  APPROVAL_EXPIRED: '만료',
+  APPROVAL_EXECUTED: '실행 결과',
+  APPROVAL_FAILED: '실행 실패',
+  ISSUE_ASSIGNED: '이슈 배정',
+  ISSUE_RESOLVED: '이슈 해결',
+}
+export const notificationKindColor: Record<string, string> = {
+  APPROVAL_REQUEST: 'gold',
+  APPROVAL_APPROVED: 'blue',
+  APPROVAL_REJECTED: 'default',
+  APPROVAL_EXPIRED: 'default',
+  APPROVAL_EXECUTED: 'green',
+  APPROVAL_FAILED: 'red',
+  ISSUE_ASSIGNED: 'purple',
+  ISSUE_RESOLVED: 'green',
+}

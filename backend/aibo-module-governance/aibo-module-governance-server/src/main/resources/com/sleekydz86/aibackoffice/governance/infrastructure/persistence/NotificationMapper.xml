@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.governance.infrastructure.persistence.NotificationMapper">
+
+    <resultMap id="notification" type="com.sleekydz86.aibackoffice.governance.domain.Notification">
+        <constructor>
+            <arg name="id" column="id" javaType="java.lang.Long"/>
+            <arg name="kind" column="kind" javaType="com.sleekydz86.aibackoffice.governance.domain.NotificationKind"/>
+            <arg name="title" column="title" javaType="java.lang.String"/>
+            <arg name="recipientId" column="recipient_id" javaType="java.lang.String"/>
+            <arg name="targetPermission" column="target_permission" javaType="java.lang.String"/>
+            <arg name="targetChannel" column="target_channel" javaType="java.lang.String"/>
+            <arg name="excludeUserId" column="exclude_user_id" javaType="java.lang.String"/>
+            <arg name="resourceType" column="resource_type" javaType="java.lang.String"/>
+            <arg name="resourceId" column="resource_id" javaType="java.lang.String"/>
+            <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+            <arg name="read" column="read_flag" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="readJoin">
+        LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = #{userId}
+    </sql>
+
+    <sql id="unread">
+        <if test="unreadOnly">AND r.notification_id IS NULL</if>
+    </sql>
+
+    <sql id="visible">
+        <choose>
+            <when test="perms.isEmpty()">
+                n.recipient_id = #{userId}
+            </when>
+            <otherwise>
+                (n.recipient_id = #{userId}
+                 OR (n.recipient_id IS NULL
+                     AND n.target_permission IN
+                     <foreach collection="perms" item="perm" open="(" separator=", " close=")">#{perm}</foreach>
+                     AND
+                     <choose>
+                         <when test="scopes.isEmpty()">n.target_channel IS NULL</when>
+                         <otherwise>
+                             (n.target_channel IS NULL OR n.target_channel IN
+                             <foreach collection="scopes" item="scope" open="(" separator=", " close=")">#{scope}</foreach>)
+                         </otherwise>
+                     </choose>
+                     AND (n.exclude_user_id IS NULL OR n.exclude_user_id &lt;&gt; #{userId})))
+            </otherwise>
+        </choose>
+    </sql>
+
+    <insert id="insertAll">
+        INSERT INTO notifications (kind, title, recipient_id, target_permission, target_channel, exclude_user_id,
+                                   resource_type, resource_id, created_at)
+        VALUES
+        <foreach collection="notifications" item="item" separator=",">
+            (#{item.kind}, #{item.title}, #{item.recipientId}, #{item.targetPermission}, #{item.targetChannel},
+             #{item.excludeUserId}, #{item.resourceType}, #{item.resourceId}, #{item.createdAt})
+        </foreach>
+    </insert>
+
+    <select id="selectList" resultMap="notification">
+        SELECT n.id, n.kind, n.title, n.recipient_id, n.target_permission, n.target_channel, n.exclude_user_id,
+               n.resource_type, n.resource_id, n.created_at, r.notification_id IS NOT NULL AS read_flag
+          FROM notifications n
+        <include refid="readJoin"/>
+         WHERE <include refid="visible"/>
+        <include refid="unread"/>
+         ORDER BY n.created_at DESC, n.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM notifications n
+        <include refid="readJoin"/>
+         WHERE <include refid="visible"/>
+        <include refid="unread"/>
+    </select>
+
+    <select id="countVisible" resultType="long">
+        SELECT COUNT(*)
+          FROM notifications n
+         WHERE n.id = #{id}
+           AND <include refid="visible"/>
+    </select>
+
+    <insert id="markRead">
+        INSERT IGNORE INTO notification_reads (notification_id, user_id, read_at)
+        SELECT n.id, #{userId}, #{at}
+          FROM notifications n
+         WHERE n.id = #{id}
+           AND <include refid="visible"/>
+    </insert>
+
+    <insert id="markAllRead">
+        INSERT IGNORE INTO notification_reads (notification_id, user_id, read_at)
+        SELECT n.id, #{userId}, #{at}
+          FROM notifications n
+         WHERE <include refid="visible"/>
+    </insert>
+
+</mapper>

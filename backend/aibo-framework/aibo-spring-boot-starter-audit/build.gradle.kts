@@ -5,5 +5,5 @@ plugins {
 
 dependencies {
     api(project(":aibo-framework:aibo-spring-boot-starter-security"))
-    api("org.springframework.boot:spring-boot-starter-jdbc")
+    api("org.mybatis.spring.boot:mybatis-spring-boot-starter")
 }

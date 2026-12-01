@@ -163,6 +163,79 @@ class ScheduleServiceTest {
     }
 
     @Test
+    @DisplayName("승인된 실행이면 게시한 편성을 초안으로 되돌리고 감사 기록을 남긴다")
+    fun unpublishesApprovedSlot() {
+        // given
+        stubChannel()
+        whenever(slots.findById(10)).thenReturn(Optional.of(draftSlot(SlotStatus.PUBLISHED, 55)))
+
+        // when
+        val view = service.unpublish(user(service = true), 10, 77, null)
+
+        // then
+        assertEquals(SlotStatus.DRAFT, view.status)
+        assertEquals(77L, view.approvalId)
+        verify(audit).record(any(), eq("schedule.unpublish"), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), eq(77L))
+    }
+
+    @Test
+    @DisplayName("같은 승인 번호로 다시 되돌리면 바꾸지 않고 처음 결과를 돌려준다")
+    fun unpublishIsIdempotentByApprovalId() {
+        // given
+        stubChannel()
+        whenever(slots.findById(10)).thenReturn(Optional.of(draftSlot(SlotStatus.DRAFT, 77)))
+
+        // when
+        val view = service.unpublish(user(service = true), 10, 77, null)
+
+        // then
+        assertEquals(SlotStatus.DRAFT, view.status)
+        verify(audit, never()).record(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    @DisplayName("게시되지 않은 편성은 초안으로 되돌리지 않는다")
+    fun unpublishRejectsNonPublished() {
+        // given
+        stubChannel()
+        whenever(slots.findById(10)).thenReturn(Optional.of(draftSlot(SlotStatus.CANCELED, 55)))
+
+        // when
+        val error = assertThrows<BusinessException> { service.unpublish(user(service = true), 10, 77, null) }
+
+        // then
+        assertEquals(ErrorCode.INVALID_STATE, error.code)
+        verify(audit, never()).record(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    @DisplayName("사람 토큰이나 승인 번호 없이는 게시를 되돌릴 수 없다")
+    fun unpublishNeedsApprovedExecution() {
+        // when
+        val byHuman = assertThrows<BusinessException> { service.unpublish(user(), 10, 77, null) }
+        val noApproval = assertThrows<BusinessException> { service.unpublish(user(service = true), 10, null, null) }
+
+        // then
+        assertEquals(ErrorCode.APPROVAL_REQUIRED, byHuman.code)
+        assertEquals(ErrorCode.APPROVAL_REQUIRED, noApproval.code)
+        verify(slots, never()).findById(any())
+    }
+
+    @Test
+    @DisplayName("담당하지 않는 채널의 편성은 되돌릴 수 없다")
+    fun unpublishChecksChannelScope() {
+        // given
+        stubChannel()
+        whenever(slots.findById(10)).thenReturn(Optional.of(draftSlot(SlotStatus.PUBLISHED, 55)))
+
+        // when
+        val error = assertThrows<BusinessException> { service.unpublish(user(service = true, scopes = setOf("OCN")), 10, 77, null) }
+
+        // then
+        assertEquals(ErrorCode.SCOPE_DENIED, error.code)
+    }
+
+    @Test
     @DisplayName("시작까지 두 시간이 안 남은 초안은 승인을 거쳐야 한다")
     fun draftCloseToStartNeedsApproval() {
         // given

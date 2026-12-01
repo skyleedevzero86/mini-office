@@ -8,7 +8,7 @@ import { operationApi } from '@/backoffice/api/operation'
 import type { Attachment, IssueComment } from '@/backoffice/api/types'
 import { RequestApprovalModal } from '@/backoffice/components/RequestApprovalModal'
 import { StatusTag } from '@/backoffice/components/StatusTag'
-import { errorMessage, usePermission } from '@/backoffice/platform'
+import { ApiError, errorMessage, usePermission } from '@/backoffice/platform'
 import { boPath } from '@/backoffice/routes'
 import { issueStatusColor, issueStatusLabel, issueTypeLabel, severityColor, severityLabel } from '@/backoffice/utils/labels'
 import { fmtDateTime } from '@/backoffice/utils/time'
@@ -84,6 +84,8 @@ export function IssueDetailPage() {
     },
     onError,
   })
+
+  const storageOff = attachments.error instanceof ApiError && attachments.error.code === 'SERVICE_NOT_CONFIGURED'
 
   if (issue.error) return <Alert type="error" message={errorMessage(issue.error)} />
   const d = issue.data
@@ -182,7 +184,7 @@ export function IssueDetailPage() {
       <Card
         title="첨부"
         extra={
-          canWrite && (
+          canWrite && !storageOff && (
             <Upload
               showUploadList={false}
               beforeUpload={(file) => {
@@ -201,7 +203,15 @@ export function IssueDetailPage() {
           )
         }
       >
-        {attachments.error && <Alert type="error" message={errorMessage(attachments.error)} />}
+        {storageOff && (
+          <Alert
+            type="info"
+            showIcon
+            message="파일 저장소가 설정되지 않아 첨부를 쓸 수 없습니다."
+            description="운영자가 FILE_ENDPOINT, FILE_ACCESS_KEY, FILE_SECRET_KEY, FILE_BUCKET 환경변수를 넣고 operation 서버를 다시 띄우면 쓸 수 있습니다."
+          />
+        )}
+        {attachments.error && !storageOff && <Alert type="error" message={errorMessage(attachments.error)} />}
         <List<Attachment>
           loading={attachments.isLoading}
           dataSource={attachments.data ?? []}

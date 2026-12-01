@@ -1,15 +1,15 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 콘텐츠 메타 핵심 스키마
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V1
 -- 작성일: 2026-11-22
 -- 설명: 작품 → 시즌 → 에피소드, 인물·출연, 언어별 현지화, 지역별 공개 정보, 장르,
---       외부 표준 식별자(TMDB·IMDB·KOBIS) 매핑 테이블을 만든다.
---       레거시 테이블(movies, MergedTVShow, cartoon_video)은 건드리지 않고 옆에 새로 만든다 (확장 단계)
+--       외부 표준 식별자 매핑 테이블을 만든다.
+--       레거시 테이블은 건드리지 않고 옆에 새로 만든다. 확장 단계다
 -- =====================================================================================
 
 -- =====================================================================================
--- 1. 작품 (content_title)
+-- 1. 작품
 -- 설명: 영화·시리즈의 대표 단위. 원본 시스템 + 원본 키 유니크 제약으로 같은 레거시 행이 두 번 들어오지 않는다
 -- =====================================================================================
 CREATE TABLE content_title (
@@ -39,7 +39,7 @@ CREATE TABLE content_title (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='작품 (영화·시리즈)';
 
 -- =====================================================================================
--- 2. 시즌 (content_season)
+-- 2. 시즌
 -- 설명: 시리즈의 시즌. 영화는 시즌이 없다
 -- =====================================================================================
 CREATE TABLE content_season (
@@ -56,7 +56,7 @@ CREATE TABLE content_season (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='시즌';
 
 -- =====================================================================================
--- 3. 에피소드 (content_episode)
+-- 3. 에피소드
 -- 설명: 시즌의 회차. 시즌 안에서 회차 번호가 겹치지 않는다
 -- =====================================================================================
 CREATE TABLE content_episode (
@@ -73,9 +73,9 @@ CREATE TABLE content_episode (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='에피소드';
 
 -- =====================================================================================
--- 4. 인물 (content_person)
+-- 4. 인물
 -- 설명: 배우·감독 등. 레거시는 이름 문자열만 있어 동명이인을 가를 수 없으므로 name_only=1로 표시하고
---       외부 인물 ID(TMDB·IMDB)가 붙으면 0으로 바꾼다
+--       외부 인물 ID가 붙으면 0으로 바꾼다
 -- =====================================================================================
 CREATE TABLE content_person (
     person_id      BIGINT       NOT NULL AUTO_INCREMENT                   COMMENT '인물 ID (자동증가)',
@@ -90,8 +90,8 @@ CREATE TABLE content_person (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='인물';
 
 -- =====================================================================================
--- 5. 출연·제작진 (content_credit)
--- 설명: 작품(또는 에피소드)과 인물의 연결. 역할과 배역 이름을 남긴다
+-- 5. 출연·제작진
+-- 설명: 작품이나 에피소드와 인물의 연결. 역할과 배역 이름을 남긴다
 -- =====================================================================================
 CREATE TABLE content_credit (
     credit_id      BIGINT       NOT NULL AUTO_INCREMENT                   COMMENT '출연 ID (자동증가)',
@@ -110,8 +110,8 @@ CREATE TABLE content_credit (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='출연·제작진';
 
 -- =====================================================================================
--- 6. 언어별 현지화 (content_localization)
--- 설명: 작품의 언어별 제목·줄거리. 언어 코드는 BCP 47 (ko, en, ja, zh-TW)
+-- 6. 언어별 현지화
+-- 설명: 작품의 언어별 제목·줄거리. 언어 코드는 BCP 47 형식이다
 -- =====================================================================================
 CREATE TABLE content_localization (
     title_id       BIGINT       NOT NULL                                  COMMENT '작품 ID',
@@ -125,7 +125,7 @@ CREATE TABLE content_localization (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='언어별 현지화';
 
 -- =====================================================================================
--- 7. 지역별 공개 정보 (content_title_region)
+-- 7. 지역별 공개 정보
 -- 설명: 나라마다 다른 공개일·관람 등급. 지역 코드는 ISO 3166-1 alpha-2
 -- =====================================================================================
 CREATE TABLE content_title_region (
@@ -139,7 +139,7 @@ CREATE TABLE content_title_region (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='지역별 공개 정보';
 
 -- =====================================================================================
--- 8. 제작 국가 (content_title_country)
+-- 8. 제작 국가
 -- 설명: 작품을 만든 나라. 공동 제작이면 여러 행
 -- =====================================================================================
 CREATE TABLE content_title_country (
@@ -150,8 +150,8 @@ CREATE TABLE content_title_country (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='제작 국가';
 
 -- =====================================================================================
--- 9. 장르 (content_genre, content_title_genre)
--- 설명: 내부 장르 코드 하나에 TMDB 영화·TV 장르 ID를 대응시킨다 (TMDB는 영화와 TV의 장르 ID 체계가 다르다)
+-- 9. 장르
+-- 설명: 내부 장르 코드 하나에 TMDB 영화·TV 장르 ID를 대응시킨다. TMDB는 영화와 TV의 장르 ID 체계가 다르다
 -- =====================================================================================
 CREATE TABLE content_genre (
     genre_code     VARCHAR(20)  NOT NULL                                  COMMENT '내부 장르 코드',
@@ -171,10 +171,10 @@ CREATE TABLE content_title_genre (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='작품별 장르';
 
 -- =====================================================================================
--- 10. 외부 표준 식별자 (content_external_id)
+-- 10. 외부 표준 식별자
 -- 설명: 작품·시즌·에피소드·인물을 TMDB·IMDB·KOBIS ID에 연결한다.
 --       TMDB는 영화와 TV의 ID 공간이 따로라서 제공처를 TMDB_MOVIE, TMDB_TV, TMDB_PERSON으로 나눈다.
---       같은 외부 ID가 두 내부 대상에 붙지 않고(uq_external_id_value), 한 대상에 같은 제공처 ID가 둘 붙지 않는다(uq_external_id_owner)
+--       같은 외부 ID가 두 내부 대상에 붙지 않고, 한 대상에 같은 제공처 ID가 둘 붙지 않는다
 -- =====================================================================================
 CREATE TABLE content_external_id (
     external_id_seq BIGINT      NOT NULL AUTO_INCREMENT                   COMMENT '외부 식별자 순번 (자동증가)',

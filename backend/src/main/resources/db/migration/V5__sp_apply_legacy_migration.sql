@@ -1,20 +1,20 @@
 -- =====================================================================================
 -- Flyway 마이그레이션: 레거시 → 신규 적재 프로시저
--- 프로젝트: Content Meta Migration (content-meta-migration)
+-- 프로젝트: Content Meta Migration
 -- 마이그레이션 버전: V5
 -- 작성일: 2026-11-22
 -- 설명: migration_work_key의 레거시 행을 작품·현지화·지역·국가·장르·인물·출연·시즌·에피소드·외부 ID로 나눠 넣는다.
---       원본 키 유니크 제약 + ON DUPLICATE KEY UPDATE로 같은 행을 다시 돌려도 중복이 생기지 않는다 (백필과 동기화가 같은 프로시저를 쓴다).
---       하위 목록(장르·국가·출연)은 대상 작품 기준으로 지우고 다시 넣어 레거시에서 빠진 값도 따라간다.
+--       원본 키 유니크 제약 + ON DUPLICATE KEY UPDATE로 같은 행을 다시 돌려도 중복이 생기지 않는다. 백필과 동기화가 같은 프로시저를 쓴다.
+--       장르·국가·출연 같은 하위 목록은 대상 작품 기준으로 지우고 다시 넣어 레거시에서 빠진 값도 따라간다.
 --       외부 ID는 덮어쓰지 않는다: 이미 다른 값이 붙어 있으면 그대로 두고 운영자 확인으로 넘긴다.
---       운영자가 고친 현지화(source=MANUAL)도 레거시 값으로 덮지 않는다
+--       운영자가 고친 현지화도 레거시 값으로 덮지 않는다
 -- =====================================================================================
 
 DELIMITER $$
 
 -- =====================================================================================
--- 1. 처리 대상 키 반영 (sp_upsert_legacy_keys)
--- 설명: ERROR 행은 건너뛴다. 커밋·롤백은 호출한 쪽(sp_backfill_legacy_chunk, sp_sync_legacy_changes)이 맡는다
+-- 1. 처리 대상 키 반영
+-- 설명: ERROR 행은 건너뛴다. 커밋·롤백은 호출한 쪽이 맡는다
 -- =====================================================================================
 CREATE PROCEDURE sp_upsert_legacy_keys(
     IN  p_run_id   BIGINT,                                            -- 이관 작업 ID
@@ -24,7 +24,7 @@ CREATE PROCEDURE sp_upsert_legacy_keys(
 )
 BEGIN
     -- ---------------------------------------------------------------------------------
-    -- 1-1. 영화 (movies → content_title)
+    -- 1-1. 영화
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_title (title_type, original_title, original_language, release_date, runtime_min, status,
                                is_animation, vote_average, poster_path, origin_system, origin_key, migration_run_id)
@@ -41,8 +41,8 @@ BEGIN
            AND NOT fn_row_has_error(p_run_id, 'movies', m.movie_seq)
     ) s
     ON DUPLICATE KEY UPDATE
-        -- 내용이 바뀐 경우에만 메타 버전을 올린다 (먼저 계산해야 이전 값과 비교된다)
-        -- 포스터는 레거시 값이 비어 있으면 기존 값(TMDB 반영분)을 지우지 않는다
+        -- 내용이 바뀐 경우에만 메타 버전을 올린다. 먼저 계산해야 이전 값과 비교된다
+        -- 포스터는 레거시 값이 비어 있으면 TMDB에서 반영한 기존 값을 지우지 않는다
         meta_version = content_title.meta_version + IF(content_title.original_title <=> s.original_title
                                                        AND content_title.release_date <=> s.release_date
                                                        AND content_title.runtime_min <=> s.runtime_min
@@ -54,7 +54,7 @@ BEGIN
         migration_run_id = s.migration_run_id;
 
     -- ---------------------------------------------------------------------------------
-    -- 1-2. TV (MergedTVShow → content_title)
+    -- 1-2. TV
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_title (title_type, original_title, original_language, release_date, status, is_animation,
                                popularity, vote_average, vote_count, poster_path, origin_system, origin_key, migration_run_id)
@@ -79,7 +79,7 @@ BEGIN
         poster_path = COALESCE(s.poster_path, content_title.poster_path), migration_run_id = s.migration_run_id;
 
     -- ---------------------------------------------------------------------------------
-    -- 1-3. 애니 (cartoon_video → content_title, 애니메이션 시리즈)
+    -- 1-3. 애니메이션 시리즈
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_title (title_type, original_title, release_date, status, is_animation, vote_average,
                                poster_path, origin_system, origin_key, migration_run_id)
@@ -101,7 +101,7 @@ BEGIN
         original_title = s.original_title, release_date = s.release_date, status = s.status,
         vote_average = s.vote_average, poster_path = COALESCE(s.poster_path, content_title.poster_path), migration_run_id = s.migration_run_id;
 
-    -- 이번에 반영한 작품 목록 (레거시 테이블 + 순번 → title_id)
+    -- 이번에 반영한 작품 목록. 레거시 테이블 + 순번 → title_id
     DROP TEMPORARY TABLE IF EXISTS tmp_work_title;
     CREATE TEMPORARY TABLE tmp_work_title (
         title_id     BIGINT      NOT NULL PRIMARY KEY,
@@ -123,7 +123,7 @@ BEGIN
     -- ---------------------------------------------------------------------------------
     -- 2. 언어별 현지화
     -- ---------------------------------------------------------------------------------
-    -- 한국어 제목·줄거리 (세 원본 모두)
+    -- 한국어 제목·줄거리. 세 원본 모두 넣는다
     INSERT INTO content_localization (title_id, lang_code, local_title, overview, source)
     SELECT * FROM (
         SELECT x.title_id, 'ko' AS lang_code,
@@ -139,12 +139,12 @@ BEGIN
           LEFT JOIN MergedTVShow t ON x.source_table = 'MergedTVShow' AND t.mgSeq = x.source_seq
           LEFT JOIN cartoon_video c ON x.source_table = 'cartoon_video' AND c.ctSeq = x.source_seq
     ) s
-    -- 운영자가 고친 현지화(source=MANUAL)는 레거시 값으로 덮지 않는다
+    -- 운영자가 고친 현지화는 레거시 값으로 덮지 않는다
     ON DUPLICATE KEY UPDATE local_title = IF(content_localization.source = 'MANUAL', content_localization.local_title, s.local_title),
                             overview = IF(content_localization.source = 'MANUAL', content_localization.overview, s.overview),
                             source = IF(content_localization.source = 'MANUAL', 'MANUAL', s.source);
 
-    -- TV 원어 제목 (원어가 한국어가 아닐 때)
+    -- TV 원어 제목. 원어가 한국어가 아닐 때만 넣는다
     INSERT INTO content_localization (title_id, lang_code, local_title, overview, source)
     SELECT * FROM (
         SELECT x.title_id, LOWER(TRIM(t.originalLanguage)) AS lang_code, TRIM(t.originalName) AS local_title,
@@ -170,7 +170,7 @@ BEGIN
                             source = IF(content_localization.source = 'MANUAL', 'MANUAL', s.source);
 
     -- ---------------------------------------------------------------------------------
-    -- 3. 지역별 공개 정보 (레거시는 한국 서비스라 KR 공개일·등급으로 넣는다)
+    -- 3. 지역별 공개 정보. 레거시는 한국 서비스라 KR 공개일·등급으로 넣는다
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_title_region (title_id, region_code, release_date, age_rating, source)
     SELECT * FROM (
@@ -182,7 +182,7 @@ BEGIN
     ON DUPLICATE KEY UPDATE release_date = s.release_date, age_rating = s.age_rating, source = s.source;
 
     -- ---------------------------------------------------------------------------------
-    -- 4. 제작 국가 (지우고 다시 넣기)
+    -- 4. 제작 국가. 지우고 다시 넣는다
     -- ---------------------------------------------------------------------------------
     DELETE cc FROM content_title_country cc JOIN tmp_work_title x ON x.title_id = cc.title_id;
 
@@ -202,7 +202,7 @@ BEGIN
      WHERE UPPER(TRIM(j.code)) REGEXP '^[A-Z]{2}$';
 
     -- ---------------------------------------------------------------------------------
-    -- 5. 장르 (지우고 다시 넣기)
+    -- 5. 장르. 지우고 다시 넣는다
     -- ---------------------------------------------------------------------------------
     DELETE tg FROM content_title_genre tg JOIN tmp_work_title x ON x.title_id = tg.title_id;
 
@@ -231,7 +231,7 @@ BEGIN
       JOIN content_genre g ON g.tmdb_tv_id = j.tmdb_id;
 
     -- ---------------------------------------------------------------------------------
-    -- 6. 인물·출연 (영화의 배우·감독 문자열을 나눠 넣는다. 이름만 있으므로 name_only=1)
+    -- 6. 인물·출연. 영화의 배우·감독 문자열을 나눠 넣는다. 이름만 있으므로 name_only=1
     -- ---------------------------------------------------------------------------------
     DROP TEMPORARY TABLE IF EXISTS tmp_work_credit;
     CREATE TEMPORARY TABLE tmp_work_credit (
@@ -271,7 +271,7 @@ BEGIN
     SELECT COUNT(*) INTO o_credits FROM content_credit cr JOIN tmp_work_title x ON x.title_id = cr.title_id;
 
     -- ---------------------------------------------------------------------------------
-    -- 7. 시즌·에피소드 (애니의 화수 범위로 시즌 1과 회차를 만든다)
+    -- 7. 시즌·에피소드. 애니의 화수 범위로 시즌 1과 회차를 만든다
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_season (title_id, season_no, season_name, air_date, episode_count)
     SELECT * FROM (
@@ -313,7 +313,7 @@ BEGIN
       JOIN tmp_work_title x ON x.title_id = cs.title_id;
 
     -- ---------------------------------------------------------------------------------
-    -- 8. 외부 표준 ID (TV의 TMDB TV ID). 이미 다른 값이 붙은 대상·다른 대상이 가진 값은 건드리지 않는다
+    -- 8. 외부 표준 ID. TV의 TMDB TV ID를 넣는다. 이미 다른 값이 붙은 대상·다른 대상이 가진 값은 건드리지 않는다
     -- ---------------------------------------------------------------------------------
     INSERT INTO content_external_id (entity_type, entity_id, provider, external_id, match_method)
     SELECT 'TITLE', x.title_id, 'TMDB_TV', TRIM(t.tvNumber), 'LEGACY'
@@ -329,10 +329,10 @@ BEGIN
 END$$
 
 -- =====================================================================================
--- 2. 백필 한 묶음 (sp_backfill_legacy_chunk)
+-- 2. 백필 한 묶음
 -- 설명: 체크포인트 다음 원본 행을 테이블마다 batch_size개씩 꺼내 검증 → 반영하고 체크포인트를 옮긴다.
 --       묶음마다 커밋해서 잠금을 짧게 잡는다. 실패하면 이 묶음만 롤백하고 작업을 FAILED로 남긴 뒤 오류를 다시 던진다.
---       다시 호출하면 체크포인트에서 이어 간다 (이미 반영한 행은 업서트라 중복이 생기지 않는다)
+--       다시 호출하면 체크포인트에서 이어 간다. 이미 반영한 행은 업서트라 중복이 생기지 않는다
 -- =====================================================================================
 CREATE PROCEDURE sp_backfill_legacy_chunk(
     IN  p_run_id   BIGINT,                                            -- 이관 작업 ID (mode=BACKFILL)
@@ -369,8 +369,8 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '백필 작업이 아닙니다.';
     END IF;
 
-    -- 처음 실행이거나 실패 뒤 다시 실행하면 실행 횟수를 올린다 (묶음 트랜잭션 밖에서 커밋해서 이 묶음이 실패해도 횟수는 남긴다).
-    -- 처음 실행이면 검증 건수를 0부터 센다 (같은 작업으로 사전 검증을 먼저 했어도 묶음 검증과 두 번 더하지 않는다)
+    -- 처음 실행이거나 실패 뒤 다시 실행하면 실행 횟수를 올린다. 묶음 트랜잭션 밖에서 커밋해서 이 묶음이 실패해도 횟수는 남긴다.
+    -- 처음 실행이면 검증 건수를 0부터 센다. 같은 작업으로 사전 검증을 먼저 했어도 묶음 검증과 두 번 더하지 않는다
     IF v_status IN ('CREATED', 'FAILED') THEN
         START TRANSACTION;
         UPDATE migration_run
@@ -383,7 +383,7 @@ BEGIN
 
     START TRANSACTION;
 
-    -- 다음 묶음 키 담기 (테이블마다 체크포인트 다음부터 batch_size개)
+    -- 다음 묶음 키 담기. 테이블마다 체크포인트 다음부터 batch_size개
     DELETE FROM migration_work_key WHERE run_id = p_run_id;
     INSERT INTO migration_work_key (run_id, source_table, source_seq)
     SELECT p_run_id, 'movies', m.movie_seq

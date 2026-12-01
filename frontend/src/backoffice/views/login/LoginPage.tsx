@@ -1,6 +1,8 @@
 import { RobotOutlined } from '@ant-design/icons'
 import { useLogin } from '@refinedev/core'
 import { Alert, Button, Card, Form, Input, Typography } from 'antd'
+import { Link } from 'react-router'
+import { boPath } from '@/backoffice/routes'
 
 interface LoginForm {
   email: string
@@ -30,6 +32,9 @@ export function LoginPage() {
             로그인
           </Button>
         </Form>
+        <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' }}>
+          계정이 없으면 <Link to={boPath('/signup')}>회원가입</Link>
+        </Typography.Paragraph>
       </Card>
     </div>
   )

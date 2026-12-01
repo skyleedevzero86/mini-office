@@ -1,12 +1,17 @@
-import { RobotOutlined } from '@ant-design/icons'
+import { BellOutlined, RobotOutlined } from '@ant-design/icons'
 import { ThemedLayout } from '@refinedev/antd'
 import { useLogout } from '@refinedev/core'
-import { Button, Drawer, Layout, Space, Tag, Typography, theme } from 'antd'
-import { Link, Outlet } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Badge, Button, Drawer, Layout, Tooltip, Typography, theme } from 'antd'
+import { useEffect } from 'react'
+import { Link, Outlet, useNavigate } from 'react-router'
+import { governanceApi } from '@/backoffice/api/governance'
 import { ChatPanel } from '@/backoffice/components/chat/ChatPanel'
-import { usePermission } from '@/backoffice/platform'
+import { ApiError, usePermission } from '@/backoffice/platform'
 import { boPath } from '@/backoffice/routes'
 import { ChatDrawerProvider, useChatDrawer } from '@/backoffice/store/chatDrawer'
+import { INBOX_POLL_MS, UNREAD_KEY } from '@/backoffice/views/inbox/InboxPage'
+import { AppSider } from './AppSider'
 
 function Title({ collapsed }: { collapsed: boolean }) {
   const { token } = theme.useToken()
@@ -22,9 +27,30 @@ function Title({ collapsed }: { collapsed: boolean }) {
   )
 }
 
+function InboxBell() {
+  const navigate = useNavigate()
+  const { mutate: logout } = useLogout()
+  const unread = useQuery({ queryKey: UNREAD_KEY, queryFn: governanceApi.unreadCount, refetchInterval: INBOX_POLL_MS, retry: false })
+  const signedOut = unread.error instanceof ApiError && unread.error.statusCode === 401
+
+  useEffect(() => {
+    if (signedOut) logout()
+  }, [signedOut, logout])
+
+  const total = unread.data?.total ?? 0
+  const tab = total > 0 && (unread.data?.messages ?? 0) === 0 ? '?tab=notifications' : ''
+  return (
+    <Tooltip title={total > 0 ? `안 읽은 메시지 ${unread.data?.messages ?? 0}건, 알림 ${unread.data?.notifications ?? 0}건` : '메시지와 알림'}>
+      <Badge count={total} overflowCount={99} size="small">
+        <Button type="text" shape="circle" aria-label="메시지와 알림" icon={<BellOutlined style={{ fontSize: 18 }} />} onClick={() => navigate(`${boPath('/inbox')}${tab}`)} />
+      </Badge>
+    </Tooltip>
+  )
+}
+
 function Header() {
   const { token } = theme.useToken()
-  const { user, roles } = usePermission()
+  const { user } = usePermission()
   const { toggle } = useChatDrawer()
   const { mutate: logout } = useLogout()
   return (
@@ -41,11 +67,7 @@ function Header() {
         zIndex: 10,
       }}
     >
-      <Space size={4} wrap>
-        {roles.map((r) => (
-          <Tag key={r}>{r}</Tag>
-        ))}
-      </Space>
+      <InboxBell />
       <Typography.Text strong>{user?.name ?? ''}</Typography.Text>
       <Button type="primary" icon={<RobotOutlined />} onClick={toggle}>
         AI 채팅
@@ -78,6 +100,7 @@ export function AppLayout() {
       <ThemedLayout
         Header={Header}
         Title={Title}
+        Sider={AppSider}
       >
         <Outlet />
       </ThemedLayout>

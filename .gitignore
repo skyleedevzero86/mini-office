@@ -15,3 +15,10 @@ backups/
 Samples/
 !.github/
 !.github/workflows/*.yml
+/org.*
+target/
+*.log
+bin/
+logs/
+tmp/
+.vscode/

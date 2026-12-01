@@ -8,6 +8,7 @@ import type { ExternalIdRow, LocalizationRow, Provider, TmdbCandidate } from '@/
 import { RequestApprovalModal } from '@/backoffice/components/RequestApprovalModal'
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { label, titleTypeLabel } from '@/backoffice/utils/labels'
+import { ContentErrorAlert } from './ContentErrorAlert'
 import { fmtDate } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
 
@@ -39,7 +40,7 @@ export function ContentDetailPage() {
     enabled: search !== null && search.query !== '',
   })
 
-  if (detail.error) return <Alert type="error" message={errorMessage(detail.error)} />
+  if (detail.error) return <ContentErrorAlert error={detail.error} />
   const d = detail.data
   const existing = (p: Provider) => d?.externalIds.find((x) => x.provider === p)
   const openProviders = providers.filter((p) => !existing(p))

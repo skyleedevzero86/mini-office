@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.governance.infrastructure.persistence.ApprovalMapper">
+
+    <resultMap id="approvalRequest" type="com.sleekydz86.aibackoffice.governance.domain.ApprovalRequest">
+        <constructor>
+            <arg name="id" column="id" javaType="java.lang.Long"/>
+            <arg name="toolName" column="tool_name" javaType="java.lang.String"/>
+            <arg name="argumentsJson" column="arguments" javaType="java.lang.String"/>
+            <arg name="riskLevel" column="risk_level" javaType="com.sleekydz86.aibackoffice.common.RiskLevel"/>
+            <arg name="requesterId" column="requester_id" javaType="java.lang.String"/>
+            <arg name="requesterName" column="requester_name" javaType="java.lang.String"/>
+            <arg name="requesterType" column="requester_type" javaType="com.sleekydz86.aibackoffice.common.ActorType"/>
+            <arg name="conversationId" column="conversation_id" javaType="java.lang.String"/>
+            <arg name="scopeChannel" column="scope_channel" javaType="java.lang.String"/>
+            <arg name="reason" column="reason" javaType="java.lang.String"/>
+            <arg name="status" column="status" javaType="com.sleekydz86.aibackoffice.governance.domain.ApprovalStatus"/>
+            <arg name="approverId" column="approver_id" javaType="java.lang.String"/>
+            <arg name="decisionComment" column="decision_comment" javaType="java.lang.String"/>
+            <arg name="decidedAt" column="decided_at" javaType="java.time.LocalDateTime"/>
+            <arg name="expiresAt" column="expires_at" javaType="java.time.LocalDateTime"/>
+            <arg name="idempotencyKey" column="idempotency_key" javaType="java.lang.String"/>
+            <arg name="resultJson" column="result" javaType="java.lang.String"/>
+            <arg name="traceId" column="trace_id" javaType="java.lang.String"/>
+            <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="columns">
+        id, tool_name, arguments, risk_level, requester_id, requester_name, requester_type, conversation_id, scope_channel,
+        reason, status, approver_id, decision_comment, decided_at, expires_at, idempotency_key, result, trace_id, created_at
+    </sql>
+
+    <sql id="filter">
+        <where>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="requesterId != null">AND requester_id = #{requesterId}</if>
+        </where>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO approval_requests (tool_name, arguments, risk_level, requester_id, requester_name, requester_type,
+                                       conversation_id, scope_channel, reason, status, expires_at, idempotency_key, trace_id, created_at)
+        VALUES (#{row.toolName}, #{row.argumentsJson}, #{row.riskLevel}, #{row.requesterId}, #{row.requesterName}, #{row.requesterType},
+                #{row.conversationId}, #{row.scopeChannel}, #{row.reason}, #{row.status}, #{row.expiresAt}, #{row.idempotencyKey},
+                #{row.traceId}, #{row.createdAt})
+    </insert>
+
+    <select id="selectById" resultMap="approvalRequest">
+        SELECT <include refid="columns"/>
+          FROM approval_requests
+         WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdempotencyKey" resultMap="approvalRequest">
+        SELECT <include refid="columns"/>
+          FROM approval_requests
+         WHERE idempotency_key = #{key}
+    </select>
+
+    <select id="selectList" resultMap="approvalRequest">
+        SELECT <include refid="columns"/>
+          FROM approval_requests
+        <include refid="filter"/>
+        <choose>
+            <when test="ascending">ORDER BY created_at ASC, id ASC</when>
+            <otherwise>ORDER BY created_at DESC, id DESC</otherwise>
+        </choose>
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM approval_requests
+        <include refid="filter"/>
+    </select>
+
+    <update id="decide">
+        UPDATE approval_requests
+           SET status = #{to},
+               approver_id = #{approverId},
+               decision_comment = #{comment},
+               decided_at = #{at}
+         WHERE id = #{id}
+           AND status = #{from}
+    </update>
+
+    <update id="finish">
+        UPDATE approval_requests
+           SET status = #{to},
+               result = #{result}
+         WHERE id = #{id}
+           AND status = #{from}
+    </update>
+
+    <select id="selectExpiredIds" resultType="long">
+        SELECT id
+          FROM approval_requests
+         WHERE status = #{status}
+           AND expires_at &lt;= #{now}
+         ORDER BY expires_at
+         LIMIT #{limit}
+    </select>
+
+</mapper>

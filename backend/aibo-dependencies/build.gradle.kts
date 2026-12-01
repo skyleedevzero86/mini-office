@@ -9,5 +9,6 @@ dependencies {
     api(platform("software.amazon.awssdk:bom:2.57.12"))
     constraints {
         api("io.modelcontextprotocol.sdk:mcp:2.0.0")
+        api("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
     }
 }
