@@ -3,6 +3,7 @@ set -u
 
 INTERVAL="${STATUS_INTERVAL_SECONDS:-60}"
 TITLE="${STATUS_TITLE:-aibo 서버 상태}"
+SENDER="${STATUS_USERNAME:-aibo 상태판}"
 TARGETS="${STATUS_TARGETS:-gateway=http://gateway:8080/actuator/health auth=http://auth:8081/actuator/health operation=http://operation:8082/actuator/health governance=http://governance:8083/actuator/health agent=http://agent:8084/actuator/health mcp=http://mcp:8085/actuator/health content-meta=http://content-meta:8086/api/catalog/tmdb/status}"
 PROJECT="${COMPOSE_PROJECT:-aibo}"
 STATE=/tmp/status-board
@@ -16,7 +17,7 @@ fi
 BASE="${DISCORD_WEBHOOK_URL%%\?*}"
 
 post_alert() {
-  jq -n --arg c "$1" '{content: $c}' \
+  jq -n --arg c "$1" --arg u "$SENDER" '{username: $u, content: $c}' \
     | curl -fsS -H 'Content-Type: application/json' -d @- "$BASE" >/dev/null \
     || echo "디스코드로 알림을 보내지 못했습니다: $1" >&2
 }
@@ -72,8 +73,8 @@ while true; do
 
   if [ "$up" -eq "$total" ]; then color=5763719; else color=15548997; fi
   now=$(TZ=UTC-9 date '+%Y-%m-%d %H:%M:%S')
-  payload=$(jq -n --arg t "$TITLE" --arg d "$lines" --arg f "정상 $up / 전체 $total · 마지막 확인 $now · ${INTERVAL}초마다 고침" --argjson c "$color" \
-    '{embeds: [{title: $t, description: $d, color: $c, footer: {text: $f}}]}')
+  payload=$(jq -n --arg u "$SENDER" --arg t "$TITLE" --arg d "$lines" --arg f "정상 $up / 전체 $total · 마지막 확인 $now · ${INTERVAL}초마다 고침" --argjson c "$color" \
+    '{username: $u, embeds: [{title: $t, description: $d, color: $c, footer: {text: $f}}]}')
 
   message_id=$(cat "$STATE/message-id" 2>/dev/null || true)
   if [ -n "$message_id" ]; then

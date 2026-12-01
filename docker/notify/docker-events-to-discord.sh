@@ -3,6 +3,7 @@ set -u
 
 PROJECT="${COMPOSE_PROJECT:-aibo}"
 QUIET="${ALERT_QUIET_SECONDS:-300}"
+SENDER="${ALERT_USERNAME:-aibo 도커 알림}"
 STATE=/tmp/docker-alerts
 mkdir -p "$STATE"
 
@@ -12,7 +13,7 @@ if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
 fi
 
 send() {
-  jq -n --arg c "$1" '{content: $c}' \
+  jq -n --arg c "$1" --arg u "$SENDER" '{username: $u, content: $c}' \
     | curl -fsS -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL" >/dev/null \
     || echo "디스코드로 알림을 보내지 못했습니다: $1" >&2
 }
