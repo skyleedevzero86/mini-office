@@ -1,8 +1,10 @@
 package com.sleekydz86.aibackoffice.gateway.security
 
+import com.sleekydz86.aibackoffice.common.ApiDocs
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.common.Permissions
+import com.sleekydz86.aibackoffice.gateway.apidocs.GatewayApiDocsProperties
 import com.sleekydz86.aibackoffice.gateway.config.GatewayProperties
 import com.sleekydz86.aibackoffice.gateway.error.GatewayErrors
 import org.springframework.context.annotation.Bean
@@ -42,6 +44,7 @@ class GatewaySecurityConfiguration {
     fun securityWebFilterChain(
         http: ServerHttpSecurity,
         properties: GatewayProperties,
+        apiDocs: GatewayApiDocsProperties,
         decoder: ReactiveJwtDecoder,
         jsonMapper: JsonMapper,
     ): SecurityWebFilterChain = http
@@ -51,6 +54,7 @@ class GatewaySecurityConfiguration {
         .authorizeExchange { exchanges ->
             exchanges.pathMatchers(HttpMethod.OPTIONS).permitAll()
             exchanges.pathMatchers(*properties.publicPaths.toTypedArray()).permitAll()
+            if (apiDocs.enabled) exchanges.pathMatchers(*ApiDocs.PUBLIC_PATHS.toTypedArray()).permitAll()
             exchanges.pathMatchers(HttpMethod.GET, "/api/content/**").hasAuthority(Permissions.CONTENT_READ)
             exchanges.pathMatchers("/api/content/**").hasAuthority(Permissions.CONTENT_WRITE)
             exchanges.anyExchange().authenticated()

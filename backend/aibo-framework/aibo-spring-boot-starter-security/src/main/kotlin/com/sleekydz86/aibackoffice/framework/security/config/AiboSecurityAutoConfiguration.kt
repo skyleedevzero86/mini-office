@@ -1,5 +1,6 @@
 package com.sleekydz86.aibackoffice.framework.security.config
 
+import com.sleekydz86.aibackoffice.common.ApiDocs
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.framework.security.core.JsonAccessDeniedHandler
@@ -14,10 +15,12 @@ import com.sleekydz86.aibackoffice.framework.security.core.rpc.AuthorizationForw
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.restclient.RestClientCustomizer
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
@@ -90,4 +93,13 @@ class AiboSecurityAutoConfiguration {
     @Bean
     fun authorizationForwardingCustomizer(): RestClientCustomizer =
         RestClientCustomizer { builder -> builder.requestInterceptor(AuthorizationForwardingInterceptor()) }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = [ApiDocs.ENABLED_PROPERTY], havingValue = "true", matchIfMissing = true)
+    class ApiDocsPermitConfiguration {
+        @Bean
+        fun apiDocsPublicPaths(): AuthorizeRequestsCustomizer = AuthorizeRequestsCustomizer { registry ->
+            registry.requestMatchers(*ApiDocs.PUBLIC_PATHS.toTypedArray()).permitAll()
+        }
+    }
 }

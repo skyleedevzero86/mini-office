@@ -10,5 +10,7 @@ dependencies {
     constraints {
         api("io.modelcontextprotocol.sdk:mcp:2.0.0")
         api("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
+        api("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+        api("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.0")
     }
 }
