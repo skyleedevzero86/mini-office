@@ -29,4 +29,11 @@ interface AuditLogMapper {
         @Param("since") since: LocalDateTime,
         @Param("limit") limit: Int,
     ): List<ActionCount>
+
+    fun actionsByPrefix(
+        @Param("actorType") actorType: ActorType,
+        @Param("prefix") prefix: String,
+        @Param("since") since: LocalDateTime,
+        @Param("limit") limit: Int,
+    ): List<ActionCount>
 }

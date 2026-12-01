@@ -11,6 +11,13 @@
         </constructor>
     </resultMap>
 
+    <resultMap id="findingState" type="com.sleekydz86.aibackoffice.operation.support.FindingState">
+        <constructor>
+            <arg name="issueId" column="issue_id" javaType="java.lang.Long"/>
+            <arg name="foundCount" column="found_count" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
     <delete id="deleteAuditOutbox">
         DELETE FROM audit_outbox
     </delete>
@@ -68,5 +75,45 @@
         INSERT INTO content_exposure (content_id, exposed, reason, issue_id, version)
         VALUES (#{contentId}, 0, #{reason}, #{issueId}, 0)
     </insert>
+
+    <insert id="insertSlot" useGeneratedKeys="true" keyProperty="key.id">
+        INSERT INTO schedule_slots (channel_id, content_id, content_rating, start_at, end_at, status, created_by, version)
+        SELECT id, #{contentId}, 'ALL', #{startAt}, #{endAt}, #{status}, '7', 0
+          FROM channels
+         WHERE code = #{channelCode}
+    </insert>
+
+    <select id="countIssues" resultType="long">
+        SELECT COUNT(*)
+          FROM issues
+         WHERE type = #{type}
+           AND content_id = #{contentId}
+    </select>
+
+    <select id="selectFinding" resultMap="findingState">
+        SELECT issue_id, found_count
+          FROM consistency_findings
+         WHERE check_code = #{checkCode}
+           AND target_key = #{targetKey}
+    </select>
+
+    <select id="countOutboxByAction" resultType="long">
+        SELECT COUNT(*)
+          FROM audit_outbox
+         WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.action')) = #{action}
+           AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.resourceId')) = #{resourceId}
+    </select>
+
+    <select id="selectSlotRows" resultType="java.lang.String">
+        SELECT CONCAT_WS('|', id, channel_id, content_id, start_at, end_at, status, IFNULL(approval_id, ''), version)
+          FROM schedule_slots
+         ORDER BY id
+    </select>
+
+    <select id="selectExposureRows" resultType="java.lang.String">
+        SELECT CONCAT_WS('|', content_id, exposed, IFNULL(reason, ''), IFNULL(issue_id, ''), IFNULL(approval_id, ''), updated_at, version)
+          FROM content_exposure
+         ORDER BY content_id
+    </select>
 
 </mapper>

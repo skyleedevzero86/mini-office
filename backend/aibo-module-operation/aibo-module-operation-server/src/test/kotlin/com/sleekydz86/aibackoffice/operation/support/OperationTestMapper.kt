@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Param
 
 data class OutboxState(val status: String, val retryCount: Int, val nextRetryAt: LocalDateTime)
 
+data class FindingState(val issueId: Long?, val foundCount: Int)
+
+class TestKey {
+    var id: Long? = null
+}
+
 @Mapper
 interface OperationTestMapper {
 
@@ -32,4 +38,23 @@ interface OperationTestMapper {
         @Param("reason") reason: String,
         @Param("issueId") issueId: Long,
     ): Int
+
+    fun insertSlot(
+        @Param("key") key: TestKey,
+        @Param("channelCode") channelCode: String,
+        @Param("contentId") contentId: Long,
+        @Param("startAt") startAt: LocalDateTime,
+        @Param("endAt") endAt: LocalDateTime,
+        @Param("status") status: String,
+    ): Int
+
+    fun countIssues(@Param("type") type: String, @Param("contentId") contentId: Long): Long
+
+    fun selectFinding(@Param("checkCode") checkCode: String, @Param("targetKey") targetKey: String): FindingState?
+
+    fun countOutboxByAction(@Param("action") action: String, @Param("resourceId") resourceId: String): Long
+
+    fun selectSlotRows(): List<String>
+
+    fun selectExposureRows(): List<String>
 }

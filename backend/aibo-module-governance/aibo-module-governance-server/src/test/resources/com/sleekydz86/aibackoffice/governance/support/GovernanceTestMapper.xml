@@ -3,6 +3,13 @@
 
 <mapper namespace="com.sleekydz86.aibackoffice.governance.support.GovernanceTestMapper">
 
+    <resultMap id="findingState" type="com.sleekydz86.aibackoffice.governance.support.FindingState">
+        <constructor>
+            <arg name="issueId" column="issue_id" javaType="java.lang.Long"/>
+            <arg name="foundCount" column="found_count" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
     <select id="selectApprovalStatus" resultType="java.lang.String">
         SELECT status
           FROM approval_requests
@@ -26,6 +33,37 @@
           FROM audit_outbox
          WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.action')) = #{action}
            AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.resourceId')) = #{resourceId}
+    </select>
+
+    <insert id="insertApproval" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO approval_requests (tool_name, arguments, risk_level, requester_id, requester_type, scope_channel, status,
+                                       approver_id, decided_at, expires_at, idempotency_key)
+        VALUES ('schedule_publish_slot', '{"slotId":10}', 'WRITE_HIGH', #{requesterId}, 'HUMAN', 'TVN', #{status},
+                '31', #{decidedAt}, #{expiresAt}, #{idempotencyKey})
+    </insert>
+
+    <insert id="insertNotification">
+        INSERT INTO notifications (kind, title, recipient_id, resource_type, resource_id)
+        VALUES (#{kind}, '테스트 알림', #{recipientId}, 'approval', #{resourceId})
+    </insert>
+
+    <select id="selectFinding" resultMap="findingState">
+        SELECT issue_id, found_count
+          FROM consistency_findings
+         WHERE check_code = #{checkCode}
+           AND target_key = #{targetKey}
+    </select>
+
+    <select id="selectApprovalRows" resultType="java.lang.String">
+        SELECT CONCAT_WS('|', id, status, IFNULL(approver_id, ''), IFNULL(decided_at, ''), expires_at, IFNULL(result, ''))
+          FROM approval_requests
+         ORDER BY id
+    </select>
+
+    <select id="selectNotificationRows" resultType="java.lang.String">
+        SELECT CONCAT_WS('|', id, kind, IFNULL(recipient_id, ''), IFNULL(resource_type, ''), IFNULL(resource_id, ''), created_at)
+          FROM notifications
+         ORDER BY id
     </select>
 
 </mapper>

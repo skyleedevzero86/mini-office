@@ -1,6 +1,7 @@
 package com.sleekydz86.aibackoffice.operation.application
 
 import com.sleekydz86.aibackoffice.common.ActorType
+import com.sleekydz86.aibackoffice.common.AuditEvent
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.common.Permissions
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -48,6 +50,8 @@ class IssueServiceTest {
         audit,
         clock,
     )
+
+    private fun serviceUser() = user(perms = emptySet()).copy(userId = "svc:governance", tokenType = TokenType.SERVICE)
 
     private fun user(actorType: ActorType = ActorType.HUMAN, perms: Set<String> = setOf(Permissions.ISSUE_READ, Permissions.ISSUE_WRITE)) =
         LoginUser(
@@ -186,5 +190,38 @@ class IssueServiceTest {
 
         // then
         assertEquals(ErrorCode.NOT_FOUND, error.code)
+    }
+
+    @Test
+    @DisplayName("서비스 토큰은 권한 없이도 상태 어긋남 이슈를 등록하고 시스템 감사 기록을 남긴다")
+    fun serviceCreatesConsistencyIssue() {
+        // given
+        whenever(issues.save(any<Issue>())).thenAnswer { (it.arguments[0] as Issue).apply { id = 21 } }
+
+        // when
+        val view = service.createByService(serviceUser(), IssueCreateCommand("CONSISTENCY", "MEDIUM", null, "승인 실행이 멈췄습니다", "본문"), "consistency:APPROVAL_STUCK:5")
+
+        // then
+        assertEquals(21L, view.id)
+        assertEquals(IssueType.CONSISTENCY, view.type)
+        assertEquals("svc:governance", view.reporter)
+        verify(audit).record(argThat<AuditEvent> { action == "issue.create" && actorType == ActorType.SYSTEM && resourceId == "21" })
+    }
+
+    @Test
+    @DisplayName("서비스 토큰이라도 상태 어긋남이 아닌 유형은 거절하고 사용자 토큰은 이 주소를 쓸 수 없다")
+    fun serviceCreateIsLimited() {
+        // when
+        val otherType = assertThrows<BusinessException> {
+            service.createByService(serviceUser(), IssueCreateCommand("RIGHTS", "LOW", null, "제목", "본문"), null)
+        }
+        val humanCall = assertThrows<BusinessException> {
+            service.createByService(user(), IssueCreateCommand("CONSISTENCY", "LOW", null, "제목", "본문"), null)
+        }
+
+        // then
+        assertEquals(ErrorCode.VALIDATION_FAILED, otherType.code)
+        assertEquals(ErrorCode.PERMISSION_DENIED, humanCall.code)
+        verify(issues, never()).save(any<Issue>())
     }
 }

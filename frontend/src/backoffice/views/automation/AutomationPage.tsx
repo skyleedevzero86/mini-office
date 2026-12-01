@@ -25,7 +25,7 @@ export function AutomationPage() {
       }
     >
       <Space direction="vertical" style={{ width: '100%' }}>
-        <Typography.Text type="secondary">사람이 같은 작업을 여러 번 되풀이한 것을 감사 로그에서 모았습니다. 자주 하는 작업일수록 위에 있습니다.</Typography.Text>
+        <Typography.Text type="secondary">사람이 같은 작업을 여러 번 되풀이한 것과 하루 한 번 점검에서 찾은 상태 어긋남을 감사 로그에서 모았습니다. 되풀이한 작업이 먼저, 상태 어긋남이 뒤에 나오고 각각 횟수가 많을수록 위에 있습니다.</Typography.Text>
         {candidates.error && <Alert type="error" message={errorMessage(candidates.error)} />}
         <Table<AutomationCandidate>
           rowKey="action"
@@ -34,7 +34,7 @@ export function AutomationPage() {
           pagination={false}
           locale={{ emptyText: '되풀이한 작업이 없습니다' }}
           columns={[
-            { title: '작업', dataIndex: 'action', render: (v: string) => <Link to={boPath(`/audit?action=${encodeURIComponent(v)}&actorType=HUMAN`)}><code>{v}</code></Link> },
+            { title: '작업', dataIndex: 'action', render: (v: string) => <Link to={boPath(`/audit?action=${encodeURIComponent(v)}&actorType=${v.startsWith('consistency.') ? 'SYSTEM' : 'HUMAN'}`)}><code>{v}</code></Link> },
             { title: '횟수', dataIndex: 'count', width: 90, align: 'right' },
             { title: '사람 수', dataIndex: 'actorCount', width: 90, align: 'right' },
             { title: '마지막', dataIndex: 'lastAt', width: 150, render: (v: string) => fmtDateTime(v) },

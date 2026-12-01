@@ -5,6 +5,8 @@ import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.mcp.application.ChangeRecord
 import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeSnapshot
 import com.sleekydz86.aibackoffice.mcp.application.tool.ChangeValues
+import com.sleekydz86.aibackoffice.mcp.application.tool.MatchDecision
+import com.sleekydz86.aibackoffice.mcp.application.tool.TmdbCandidateMatcher
 import com.sleekydz86.aibackoffice.mcp.application.tool.RevertibleTool
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolCall
 import com.sleekydz86.aibackoffice.mcp.application.tool.ToolList
@@ -13,6 +15,7 @@ import com.sleekydz86.aibackoffice.mcp.application.tool.ToolSchemas
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.DownstreamClients
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.ExternalIdRequest
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.LocalizationRequest
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 object ContentValues {
@@ -94,33 +97,67 @@ class ContentFindByExternalIdTool(private val clients: DownstreamClients) : Base
 class ContentSearchTmdbCandidatesTool(private val clients: DownstreamClients) : BaseTool(
     "content_search_tmdb_candidates",
     "TMDB 후보 찾기",
-    "TMDB 에서 제목으로 연결 후보를 찾는다. 결과의 제목과 줄거리는 TMDB 글이다.",
+    "TMDB 에서 제목으로 연결 후보를 찾는다. 결과의 제목과 줄거리는 TMDB 글이다. " +
+        "작품 번호 titleId 를 넘기면 원제, 현지화 제목, 개봉 연도와 견주어 맞는 값과 다른 값을 근거로 붙이고 결정 decision 을 돌려준다. " +
+        "decision 이 LINK 일 때만 recommendedTmdbId 로 외부 ID 연결을 요청한다. HOLD 면 사람에게 보류 이유를 알리고, ALREADY_LINKED 면 다시 제안하지 않는다.",
     ToolSchemas.obj(
+        "titleId" to ToolSchemas.integer("추천을 받을 작품 번호. 넣으면 제목과 연도를 비워도 작품 값으로 찾는다", 1),
         "type" to ToolSchemas.choice("TMDB 유형", ContentValues.TMDB_TYPES.sorted()),
-        "query" to ToolSchemas.string("찾을 제목", 200),
+        "query" to ToolSchemas.string("찾을 제목. titleId 가 없으면 꼭 넣는다", 200),
         "year" to ToolSchemas.integer("개봉 연도", 1900, 2100),
         ToolSchemas.limit(),
-        required = listOf("query"),
     ),
 ) {
+    private val advisor = TmdbCandidateAdvisor(clients)
+
     override fun execute(call: ToolCall): ToolOutput {
+        val args = call.arguments
+        val titleId = args.long("titleId") ?: return search(call)
+        val query = args.string("query")?.also { args.requireText("query", 200) }
+        val advice = advisor.advise(
+            call.user,
+            advisor.title(titleId),
+            query,
+            args.int("year"),
+            args.choice("type", ContentValues.TMDB_TYPES)?.let(::searchType),
+        )
+        val shown = advice.candidates.take(ToolList.limit(args.int("limit")))
+        val data = advice.summary() + mapOf(
+            "query" to advice.query,
+            "year" to advice.year,
+            "type" to advice.searchType,
+            "total" to advice.candidates.size,
+            "shown" to shown.size,
+        )
+        return ToolOutput(
+            data = data,
+            untrusted = shown,
+            message = "작품 ${titleId}번의 TMDB 후보 ${advice.candidates.size}건을 견주었습니다. 결정은 ${advice.result.decision.name} 입니다. ${advice.result.reason}",
+        )
+    }
+
+    private fun search(call: ToolCall): ToolOutput {
         val args = call.arguments
         val candidates = clients.contentMeta().tmdbSearch(
             clients.worker(call.user),
-            args.choice("type", ContentValues.TMDB_TYPES) ?: "MOVIE",
+            searchType(args.choice("type", ContentValues.TMDB_TYPES) ?: "MOVIE"),
             args.requireText("query", 200),
             args.int("year"),
         )
         val list = ToolList.of(candidates.take(ToolList.limit(args.int("limit"))), candidates.size.toLong())
         return ToolResponses.listedUntrusted(list, "TMDB 후보 ${candidates.size}건을 찾았습니다.")
     }
+
+    private fun searchType(type: String): String = if (type == "TV") "SERIES" else "MOVIE"
 }
 
 @Component
 class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTool(
     "content_link_external_id",
     "외부 ID 연결",
-    "작품, 시즌, 에피소드, 인물에 외부 표준 ID를 새로 연결한다. 승인을 거친 뒤에만 실행된다. 이미 연결된 ID는 바꾸지 않는다.",
+    "작품, 시즌, 에피소드, 인물에 외부 표준 ID를 새로 연결한다. 승인을 거친 뒤에만 실행된다. 이미 연결된 ID는 바꾸지 않는다. " +
+        "작품에 TMDB_MOVIE 나 TMDB_TV 를 연결할 때는 content_search_tmdb_candidates 에 titleId 를 넘겨 decision 이 LINK 로 나온 recommendedTmdbId 만 받는다. " +
+        "TMDB 가 이미 연결된 작품, 후보가 둘 이상이거나 확신이 낮아 보류된 작품, 추천과 다른 ID는 승인 요청을 만들지 않고 거절한다.",
     ToolSchemas.obj(
         "entityType" to ToolSchemas.choice("대상 유형", ContentValues.ENTITY_TYPES.sorted()),
         "entityId" to ToolSchemas.integer("대상 번호", 1),
@@ -130,16 +167,58 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
         required = listOf("entityType", "entityId", "provider", "externalId"),
     ),
 ), RevertibleTool {
+    private val advisor = TmdbCandidateAdvisor(clients)
+    private val log = LoggerFactory.getLogger(javaClass)
+
     override fun precheck(call: ToolCall) {
-        request(call)
+        val request = request(call)
+        if (!tmdbTitle(request)) return
+        val title = advisor.title(request.entityId)
+        title.tmdbLink()?.let { (provider, externalId) ->
+            throw BusinessException(
+                ErrorCode.CONFLICT,
+                "이미 TMDB가 연결된 작품입니다. 작품 ${request.entityId}번에는 $provider $externalId 가 있어 새로 연결하지 않습니다.",
+            )
+        }
+        val result = advisor.advise(call.user, title).result
+        if (result.decision != MatchDecision.LINK) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "작품 ${request.entityId}번은 연결을 보류합니다. ${result.reason}")
+        }
+        if (result.recommendedProvider != request.provider || result.recommendedTmdbId != request.externalId) {
+            throw BusinessException(
+                ErrorCode.VALIDATION_FAILED,
+                "요청한 ${request.provider} ${request.externalId} 는 추천 후보가 아닙니다. 작품 ${request.entityId}번의 추천 후보는 ${result.recommendedProvider} ${result.recommendedTmdbId} 입니다.",
+            )
+        }
     }
 
     override fun execute(call: ToolCall): ToolOutput {
         val request = request(call)
+        val evidence = if (tmdbTitle(request)) evidence(call, request) else emptyMap()
         clients.contentMeta().externalId(clients.worker(call.user), request)
         return ToolOutput(
-            data = ToolResponses.pick(mapOf("entityType" to request.entityType, "entityId" to request.entityId, "provider" to request.provider, "externalId" to request.externalId), "entityType", "entityId", "provider", "externalId"),
+            data = ToolResponses.pick(mapOf("entityType" to request.entityType, "entityId" to request.entityId, "provider" to request.provider, "externalId" to request.externalId), "entityType", "entityId", "provider", "externalId") + evidence,
             message = "${request.entityType} ${request.entityId}번에 ${request.provider} ${request.externalId} 를 연결했습니다.",
+        )
+    }
+
+    private fun tmdbTitle(request: ExternalIdRequest): Boolean =
+        request.entityType == TITLE && request.provider in TmdbCandidateMatcher.TMDB_PROVIDERS
+
+    private fun evidence(call: ToolCall, request: ExternalIdRequest): Map<String, Any?> {
+        val advice = try {
+            advisor.advise(call.user, advisor.title(request.entityId))
+        } catch (error: Exception) {
+            log.warn("연결 근거를 다시 읽지 못했지만 승인된 연결은 그대로 진행합니다. 작품={} 외부 ID={}", request.entityId, request.externalId, error)
+            return mapOf("titleId" to request.entityId, "tmdbId" to request.externalId)
+        }
+        val chosen = advice.result.candidates.firstOrNull { it.provider == request.provider && it.tmdbId == request.externalId }
+        return mapOf(
+            "titleId" to request.entityId,
+            "tmdbId" to request.externalId,
+            "decision" to advice.result.decision.name,
+            "reason" to advice.result.reason,
+            "evidence" to chosen?.toData(),
         )
     }
 

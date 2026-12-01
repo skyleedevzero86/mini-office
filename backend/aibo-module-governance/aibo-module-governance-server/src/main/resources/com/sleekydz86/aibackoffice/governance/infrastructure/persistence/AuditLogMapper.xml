@@ -86,4 +86,15 @@
          LIMIT #{limit}
     </select>
 
+    <select id="actionsByPrefix" resultMap="actionCount">
+        SELECT action, COUNT(*) AS total, COUNT(DISTINCT actor_id) AS actors, MAX(created_at) AS last_at
+          FROM audit_logs
+         WHERE actor_type = #{actorType}
+           AND action LIKE CONCAT(#{prefix}, '%')
+           AND created_at &gt;= #{since}
+         GROUP BY action
+         ORDER BY total DESC, action
+         LIMIT #{limit}
+    </select>
+
 </mapper>

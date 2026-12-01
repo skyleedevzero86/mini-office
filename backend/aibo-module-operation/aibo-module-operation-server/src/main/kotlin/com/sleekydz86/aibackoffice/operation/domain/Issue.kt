@@ -12,7 +12,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.LocalDateTime
 
-enum class IssueType { PLAYBACK_ERROR, META_ERROR, RIGHTS }
+enum class IssueType { PLAYBACK_ERROR, META_ERROR, RIGHTS, CONSISTENCY }
 
 enum class Severity { LOW, MEDIUM, HIGH, CRITICAL }
 

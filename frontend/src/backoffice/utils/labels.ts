@@ -2,7 +2,7 @@
 export const severityLabel: Record<string, string> = { LOW: '낮음', MEDIUM: '보통', HIGH: '높음', CRITICAL: '긴급' }
 export const severityColor: Record<string, string> = { LOW: 'default', MEDIUM: 'blue', HIGH: 'orange', CRITICAL: 'red' }
 
-export const issueTypeLabel: Record<string, string> = { PLAYBACK_ERROR: '재생 오류', META_ERROR: '메타 오류', RIGHTS: '권리 문제' }
+export const issueTypeLabel: Record<string, string> = { PLAYBACK_ERROR: '재생 오류', META_ERROR: '메타 오류', RIGHTS: '권리 문제', CONSISTENCY: '상태 어긋남' }
 export const issueStatusLabel: Record<string, string> = { OPEN: '열림', ASSIGNED: '배정됨', RESOLVED: '해결' }
 export const issueStatusColor: Record<string, string> = { OPEN: 'red', ASSIGNED: 'blue', RESOLVED: 'green' }
 

@@ -130,6 +130,14 @@ data class IssueCreateCommand(
     val description: String? = null,
 )
 
+data class SystemIssueCommand(
+    val type: IssueType,
+    val severity: Severity,
+    val contentId: Long?,
+    val title: String,
+    val description: String,
+)
+
 data class IssueAssignCommand(val assigneeId: Long? = null)
 
 data class IssueCommentCommand(val body: String? = null)

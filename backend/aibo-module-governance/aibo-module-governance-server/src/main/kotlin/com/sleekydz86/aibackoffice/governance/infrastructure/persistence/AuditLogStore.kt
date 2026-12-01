@@ -23,4 +23,11 @@ class AuditLogStore(private val mapper: AuditLogMapper) {
 
     fun humanActions(since: LocalDateTime, limit: Int): List<ActionCount> =
         mapper.humanActions(ActorType.HUMAN, AuditResult.SUCCESS, since, limit)
+
+    fun consistencyActions(since: LocalDateTime, limit: Int): List<ActionCount> =
+        mapper.actionsByPrefix(ActorType.SYSTEM, CONSISTENCY_PREFIX, since, limit)
+
+    companion object {
+        private const val CONSISTENCY_PREFIX = "consistency."
+    }
 }

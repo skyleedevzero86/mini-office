@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper
 data class GovernanceProperties(
     val authUrl: String = "",
     val mcpUrl: String = "",
+    val operationUrl: String = "",
     val clientId: String = "governance",
     val clientSecret: String = "",
     val defaultApprovalTtlMinutes: Int = 1440,
@@ -28,8 +29,15 @@ data class GovernanceProperties(
     val readTimeout: Duration = Duration.ofSeconds(30),
 )
 
+@ConfigurationProperties("aibo.consistency")
+data class ConsistencyProperties(
+    val enabled: Boolean = true,
+    val lockLease: Duration = Duration.ofMinutes(30),
+    val stuckAfter: Duration = Duration.ofMinutes(10),
+)
+
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(GovernanceProperties::class)
+@EnableConfigurationProperties(GovernanceProperties::class, ConsistencyProperties::class)
 class GovernanceConfiguration {
 
     @Bean

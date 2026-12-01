@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.governance.infrastructure.persistence.ConsistencyMapper">
+
+    <resultMap id="inconsistentApproval" type="com.sleekydz86.aibackoffice.governance.domain.InconsistentApproval">
+        <constructor>
+            <arg name="id" column="id" javaType="_long"/>
+            <arg name="toolName" column="tool_name" javaType="java.lang.String"/>
+            <arg name="status" column="status" javaType="java.lang.String"/>
+            <arg name="requesterId" column="requester_id" javaType="java.lang.String"/>
+            <arg name="scopeChannel" column="scope_channel" javaType="java.lang.String"/>
+            <arg name="decidedAt" column="decided_at" javaType="java.time.LocalDateTime"/>
+            <arg name="expiresAt" column="expires_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="consistencyFinding" type="com.sleekydz86.aibackoffice.governance.domain.ConsistencyFinding">
+        <constructor>
+            <arg name="id" column="id" javaType="_long"/>
+            <arg name="checkCode" column="check_code" javaType="java.lang.String"/>
+            <arg name="targetKey" column="target_key" javaType="java.lang.String"/>
+            <arg name="issueId" column="issue_id" javaType="java.lang.Long"/>
+            <arg name="foundCount" column="found_count" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <select id="selectStuckApprovals" resultMap="inconsistentApproval">
+        SELECT id, tool_name, status, requester_id, scope_channel, decided_at, expires_at
+          FROM approval_requests
+         WHERE status = 'FAILED'
+            OR (status = 'APPROVED' AND decided_at &lt; #{before})
+         ORDER BY id
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectUnnotifiedExpired" resultMap="inconsistentApproval">
+        SELECT a.id, a.tool_name, a.status, a.requester_id, a.scope_channel, a.decided_at, a.expires_at
+          FROM approval_requests a
+         WHERE a.status = 'EXPIRED'
+           AND COALESCE(a.decided_at, a.expires_at) &lt; #{before}
+           AND NOT EXISTS (
+                SELECT 1
+                  FROM notifications n
+                 WHERE n.kind = #{kind}
+                   AND n.resource_type = #{resourceType}
+                   AND n.resource_id = CAST(a.id AS CHAR)
+                   AND n.recipient_id = a.requester_id
+           )
+         ORDER BY a.id
+         LIMIT #{limit}
+    </select>
+
+    <insert id="upsertFinding">
+        INSERT INTO consistency_findings (check_code, target_key, first_found_at, last_found_at, found_count)
+        VALUES (#{checkCode}, #{targetKey}, #{now}, #{now}, 1)
+        ON DUPLICATE KEY UPDATE last_found_at = #{now},
+                                found_count = found_count + 1
+    </insert>
+
+    <select id="selectFinding" resultMap="consistencyFinding">
+        SELECT id, check_code, target_key, issue_id, found_count
+          FROM consistency_findings
+         WHERE check_code = #{checkCode}
+           AND target_key = #{targetKey}
+    </select>
+
+    <update id="updateFindingIssue">
+        UPDATE consistency_findings
+           SET issue_id = #{issueId}
+         WHERE id = #{id}
+           AND issue_id IS NULL
+    </update>
+
+</mapper>

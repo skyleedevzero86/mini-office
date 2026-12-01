@@ -53,7 +53,13 @@ data class AutomationCandidateView(
     val actorCount: Long,
     val lastAt: OffsetDateTime,
     val suggestion: String,
-)
+    val kind: String = KIND_REPEATED_WORK,
+) {
+    companion object {
+        const val KIND_REPEATED_WORK = "REPEATED_WORK"
+        const val KIND_CONSISTENCY = "CONSISTENCY"
+    }
+}
 
 data class AuditExportView(
     val fileName: String,
@@ -139,7 +145,7 @@ class AuditLogService(
             throw BusinessException(ErrorCode.VALIDATION_FAILED, "개수는 1부터 ${MAX_CANDIDATES}까지 고를 수 있습니다.")
         }
         val since = LocalDateTime.now(clock).minusDays(days.toLong())
-        return logs.humanActions(since, limit).map {
+        val repeated = logs.humanActions(since, limit).map {
             AutomationCandidateView(
                 action = it.action,
                 count = it.count,
@@ -148,6 +154,17 @@ class AuditLogService(
                 suggestion = "최근 ${days}일 동안 ${it.actorCount}명이 ${it.count}번 직접 한 작업입니다. 에이전트 툴이나 자동 처리로 바꿀 수 있는지 검토해 보세요.",
             )
         }
+        val consistency = logs.consistencyActions(since, limit).map {
+            AutomationCandidateView(
+                action = it.action,
+                count = it.count,
+                actorCount = it.actorCount,
+                lastAt = SeoulTime.toOffset(it.lastAt),
+                suggestion = "최근 ${days}일 동안 같은 종류의 상태 어긋남을 ${it.count}건 찾았습니다. 되풀이된다면 원인을 고치거나 자동으로 바로잡는 처리를 검토해 보세요.",
+                kind = AutomationCandidateView.KIND_CONSISTENCY,
+            )
+        }
+        return repeated + consistency
     }
 
     private fun toLog(event: Map<String, Any?>): AuditLog {

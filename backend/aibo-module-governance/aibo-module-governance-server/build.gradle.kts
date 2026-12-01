@@ -6,6 +6,7 @@ plugins {
 dependencies {
     implementation(project(":aibo-module-governance:aibo-module-governance-api"))
     implementation(project(":aibo-module-auth:aibo-module-auth-api"))
+    implementation(project(":aibo-module-operation:aibo-module-operation-api"))
     implementation(project(":aibo-framework:aibo-spring-boot-starter-audit"))
     implementation(project(":aibo-framework:aibo-spring-boot-starter-redis"))
     implementation(project(":aibo-framework:aibo-spring-boot-starter-file"))

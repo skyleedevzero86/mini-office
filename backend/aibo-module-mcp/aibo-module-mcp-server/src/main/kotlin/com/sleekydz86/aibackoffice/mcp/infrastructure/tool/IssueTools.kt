@@ -18,7 +18,7 @@ import com.sleekydz86.aibackoffice.operation.api.IssueResolveRequest
 import org.springframework.stereotype.Component
 
 object IssueValues {
-    val TYPES = setOf("PLAYBACK_ERROR", "META_ERROR", "RIGHTS")
+    val TYPES = setOf("PLAYBACK_ERROR", "META_ERROR", "RIGHTS", "CONSISTENCY")
     val SEVERITIES = setOf("LOW", "MEDIUM", "HIGH", "CRITICAL")
     val STATUSES = setOf("OPEN", "ASSIGNED", "RESOLVED")
     const val MAX_TITLE = 200

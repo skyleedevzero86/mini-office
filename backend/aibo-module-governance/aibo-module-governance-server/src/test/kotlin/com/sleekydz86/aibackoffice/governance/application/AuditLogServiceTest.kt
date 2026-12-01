@@ -188,6 +188,24 @@ class AuditLogServiceTest {
     }
 
     @Test
+    @DisplayName("상태 어긋남 점검 기록은 사람 작업 뒤에 종류별 횟수와 함께 붙는다")
+    fun automationCandidatesIncludeConsistency() {
+        // given
+        whenever(store.humanActions(now.minusDays(7), 10)).thenReturn(listOf(ActionCount("issue.assign", 42, 3, now.minusHours(1))))
+        whenever(store.consistencyActions(now.minusDays(7), 10)).thenReturn(listOf(ActionCount("consistency.approval_stuck", 4, 1, now.minusHours(2))))
+
+        // when
+        val candidates = service().automationCandidates(user(), 7, 10)
+
+        // then
+        assertEquals(listOf("issue.assign", "consistency.approval_stuck"), candidates.map { it.action })
+        assertEquals(AutomationCandidateView.KIND_REPEATED_WORK, candidates[0].kind)
+        assertEquals(AutomationCandidateView.KIND_CONSISTENCY, candidates[1].kind)
+        assertEquals(4L, candidates[1].count)
+        assertTrue(candidates[1].suggestion.contains("4건"))
+    }
+
+    @Test
     @DisplayName("자동화 후보 기간과 개수는 정해진 범위 안이어야 한다")
     fun automationCandidateRange() {
         // when

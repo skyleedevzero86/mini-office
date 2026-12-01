@@ -1,6 +1,7 @@
 package com.sleekydz86.aibackoffice.operation.application
 
 import com.sleekydz86.aibackoffice.common.ActorType
+import com.sleekydz86.aibackoffice.common.AuditEvent
 import com.sleekydz86.aibackoffice.common.AuditResult
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
@@ -8,6 +9,7 @@ import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.framework.audit.core.AuditRecorder
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUser
 import com.sleekydz86.aibackoffice.framework.security.core.SecurityFrameworkUtils
+import com.sleekydz86.aibackoffice.framework.web.core.trace.TraceIds
 import com.sleekydz86.aibackoffice.operation.domain.CommentSource
 import com.sleekydz86.aibackoffice.operation.domain.Issue
 import com.sleekydz86.aibackoffice.operation.domain.IssueComment
@@ -76,6 +78,55 @@ class IssueService(
             log.info("이슈를 등록했습니다. 이슈={} 유형={} 심각도={}", view.id, type, severity)
             view
         }
+
+    @Transactional
+    fun createByService(user: LoginUser, command: IssueCreateCommand, idempotencyKey: String?): IssueView =
+        idempotency.execute(user, idempotencyKey, "issue.create.service", command, IssueView::class.java) {
+            if (!user.service) throw BusinessException(ErrorCode.PERMISSION_DENIED, "서비스끼리 부르는 주소입니다.")
+            val type = parseEnum<IssueType>(command.type, "유형 type")
+            if (type != IssueType.CONSISTENCY) {
+                throw BusinessException(ErrorCode.VALIDATION_FAILED, "서비스가 직접 등록할 수 있는 이슈 유형은 CONSISTENCY 뿐입니다.")
+            }
+            val severity = parseEnum<Severity>(command.severity, "심각도 severity")
+            val title = requireText(command.title, "제목 title", MAX_TITLE)
+            val description = requireText(command.description, "본문 description", MAX_TEXT)
+            command.contentId?.let {
+                if (it <= 0) throw BusinessException(ErrorCode.VALIDATION_FAILED, "작품 번호 contentId 는 1 이상이어야 합니다.")
+            }
+            createSystemIssue(user.userId, SystemIssueCommand(type, severity, command.contentId, title, description))
+        }
+
+    @Transactional
+    fun createSystemIssue(reporter: String, command: SystemIssueCommand): IssueView {
+        val issue = issues.save(
+            Issue(
+                command.type,
+                command.severity,
+                command.contentId,
+                command.title.take(MAX_TITLE),
+                command.description.take(MAX_TEXT),
+                reporter.take(MAX_REPORTER),
+                LocalDateTime.now(clock),
+            ),
+        )
+        issues.flush()
+        val view = IssueView.from(issue)
+        audit.record(
+            AuditEvent(
+                traceId = TraceIds.current(),
+                actorType = ActorType.SYSTEM,
+                actorId = view.reporter,
+                service = SERVICE_NAME,
+                action = "issue.create",
+                resourceType = RESOURCE_TYPE,
+                resourceId = view.id.toString(),
+                afterValue = view,
+                result = AuditResult.SUCCESS,
+            ),
+        )
+        log.info("시스템이 이슈를 등록했습니다. 이슈={} 유형={} 등록={}", view.id, view.type, view.reporter)
+        return view
+    }
 
     @Transactional
     fun assign(user: LoginUser, issueId: Long, command: IssueAssignCommand, idempotencyKey: String?): IssueView =
@@ -157,6 +208,8 @@ class IssueService(
 
     companion object {
         private const val RESOURCE_TYPE = "issue"
+        private const val SERVICE_NAME = "operation"
+        private const val MAX_REPORTER = 100
         private const val MAX_TITLE = 200
         private const val MAX_TEXT = 10_000
         private const val MAX_KEYWORD = 100

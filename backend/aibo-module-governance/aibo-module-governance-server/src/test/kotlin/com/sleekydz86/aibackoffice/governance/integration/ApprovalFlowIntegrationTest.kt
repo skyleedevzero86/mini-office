@@ -6,12 +6,8 @@ import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.Zones
 import com.sleekydz86.aibackoffice.governance.api.ApprovalExecuteRequest
 import com.sleekydz86.aibackoffice.governance.application.ApprovalService
-import com.sleekydz86.aibackoffice.governance.infrastructure.client.ApprovalExecutor
-import com.sleekydz86.aibackoffice.governance.infrastructure.client.DelegatedTokenIssuer
-import com.sleekydz86.aibackoffice.governance.support.GovernanceTestMapper
-import java.time.Instant
+import com.sleekydz86.aibackoffice.governance.support.GovernanceIntegrationTestSupport
 import java.time.LocalDateTime
-import java.util.UUID
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -27,79 +23,29 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
-import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.web.context.WebApplicationContext
-import org.testcontainers.mysql.MySQLContainer
 
-@SpringBootTest
 @Tag("integration")
-class ApprovalFlowIntegrationTest {
-
-    @MockitoBean
-    private lateinit var jwtDecoder: JwtDecoder
-
-    @MockitoBean
-    private lateinit var executor: ApprovalExecutor
-
-    @MockitoBean
-    private lateinit var tokenIssuer: DelegatedTokenIssuer
-
-    @Autowired
-    private lateinit var context: WebApplicationContext
-
-    @Autowired
-    private lateinit var db: GovernanceTestMapper
+class ApprovalFlowIntegrationTest : GovernanceIntegrationTestSupport() {
 
     @Autowired
     private lateinit var approvalService: ApprovalService
-
-    private lateinit var mockMvc: MockMvc
 
     private val requesterPerms = listOf(Permissions.SCHEDULE_READ, Permissions.SCHEDULE_PUBLISH)
     private val deciderPerms = listOf(Permissions.SCHEDULE_READ, Permissions.SCHEDULE_PUBLISH, Permissions.APPROVAL_DECIDE)
 
     @BeforeEach
     fun setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply<DefaultMockMvcBuilder>(springSecurity()).build()
         whenever(tokenIssuer.issueFor(any(), any())).thenReturn(
             ServiceTokenResponse("delegated-token", 300, "21", requesterPerms, listOf("TVN")),
         )
         whenever(executor.execute(any(), any())).thenReturn(mapOf("ok" to true, "slotId" to 10))
-    }
-
-    private fun bearer(userId: String, perms: Collection<String>, scopes: Collection<String>): String {
-        val value = "token-${UUID.randomUUID()}"
-        val now = Instant.now()
-        val jwt = Jwt.withTokenValue(value)
-            .header("alg", "RS256")
-            .subject(userId)
-            .issuer("aibo-auth")
-            .issuedAt(now)
-            .expiresAt(now.plusSeconds(3600))
-            .claim("name", "사용자 $userId")
-            .claim("perms", perms.toList())
-            .claim("scopes", scopes.toList())
-            .claim("roles", emptyList<String>())
-            .claim("typ", "user")
-            .build()
-        whenever(jwtDecoder.decode(value)).thenReturn(jwt)
-        return "Bearer $value"
     }
 
     private fun submit(token: String, slotId: Long = 10): Long {
@@ -286,34 +232,5 @@ class ApprovalFlowIntegrationTest {
 
         // then
         assertEquals("PENDING", statusOf(id))
-    }
-
-    companion object {
-        val MYSQL: MySQLContainer = MySQLContainer("mysql:8.0.40")
-            .withDatabaseName("governance_db")
-            .withUsername("governance_app")
-            .withPassword("governance_app")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
-            .apply { start() }
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun properties(registry: DynamicPropertyRegistry) {
-            val separator = if (MYSQL.jdbcUrl.contains("?")) "&" else "?"
-            registry.add("spring.datasource.url") { MYSQL.jdbcUrl + separator + "serverTimezone=Asia/Seoul&characterEncoding=UTF-8" }
-            registry.add("spring.datasource.username") { MYSQL.username }
-            registry.add("spring.datasource.password") { MYSQL.password }
-            registry.add("spring.data.redis.host") { "127.0.0.1" }
-            registry.add("spring.data.redis.port") { "1" }
-            registry.add("aibo.security.jwk-set-uri") { "http://127.0.0.1:1/oauth2/jwks" }
-            registry.add("aibo.audit.governance-url") { "http://127.0.0.1:1" }
-            registry.add("aibo.audit.auth-url") { "http://127.0.0.1:1" }
-            registry.add("aibo.audit.client-secret") { "" }
-            registry.add("aibo.governance.auth-url") { "http://127.0.0.1:1" }
-            registry.add("aibo.governance.mcp-url") { "http://127.0.0.1:1" }
-            registry.add("aibo.governance.client-secret") { "" }
-            registry.add("aibo.governance.expire-delay") { "1h" }
-            registry.add("aibo.file.bucket") { "" }
-        }
     }
 }

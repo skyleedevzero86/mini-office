@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.operation.infrastructure.persistence.SchedulerLockMapper">
+
+    <insert id="insertIfMissing">
+        INSERT IGNORE INTO scheduler_locks (name)
+        VALUES (#{name})
+    </insert>
+
+    <update id="acquire">
+        UPDATE scheduler_locks
+           SET locked_until = #{lockedUntil},
+               locked_by = #{owner}
+         WHERE name = #{name}
+           AND (locked_until IS NULL OR locked_until &lt; #{now})
+           AND (last_run_date IS NULL OR last_run_date &lt; #{today})
+    </update>
+
+    <update id="complete">
+        UPDATE scheduler_locks
+           SET last_run_date = #{today},
+               locked_until = NULL
+         WHERE name = #{name}
+    </update>
+
+    <update id="release">
+        UPDATE scheduler_locks
+           SET locked_until = NULL
+         WHERE name = #{name}
+    </update>
+
+</mapper>
