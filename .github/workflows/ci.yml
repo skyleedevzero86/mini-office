@@ -22,12 +22,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew test --no-daemon
+      - name: 통합 테스트 (Testcontainers MySQL, Redis)
+        run: ./gradlew integrationTest --no-daemon
       - name: 테스트 보고서
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-report
-          path: backend/build/reports/tests/test
+          path: |
+            backend/build/reports/tests/test
+            backend/**/build/reports/tests/test
+            backend/**/build/reports/tests/integrationTest
 
   frontend:
     runs-on: ubuntu-latest
