@@ -7,9 +7,11 @@ import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.gateway.apidocs.GatewayApiDocsProperties
 import com.sleekydz86.aibackoffice.gateway.config.GatewayProperties
 import com.sleekydz86.aibackoffice.gateway.error.GatewayErrors
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.convert.converter.Converter
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate
 import org.springframework.http.HttpMethod
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
@@ -31,13 +33,14 @@ import tools.jackson.databind.json.JsonMapper
 class GatewaySecurityConfiguration {
 
     @Bean
-    fun reactiveJwtDecoder(properties: GatewayProperties): ReactiveJwtDecoder {
+    fun reactiveJwtDecoder(properties: GatewayProperties, redis: ObjectProvider<ReactiveStringRedisTemplate>): ReactiveJwtDecoder {
         if (properties.jwkSetUri.isBlank()) {
             throw BusinessException(ErrorCode.SERVICE_NOT_CONFIGURED, "공개키 주소 aibo.gateway.jwk-set-uri 가 비어 있습니다.")
         }
-        return NimbusReactiveJwtDecoder.withJwkSetUri(properties.jwkSetUri).build().apply {
+        val signatureOnly = NimbusReactiveJwtDecoder.withJwkSetUri(properties.jwkSetUri).build().apply {
             setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer))
         }
+        return RevocationCheckingJwtDecoder(signatureOnly, redis)
     }
 
     @Bean

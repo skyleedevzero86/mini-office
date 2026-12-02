@@ -210,7 +210,7 @@ class GovernanceController(
         ApiResponse(responseCode = "200", description = "만든 승인 요청이나, 같은 멱등 키로 이미 만든 승인 요청을 돌려줍니다."),
         ApiResponse(
             responseCode = "400",
-            description = "VALIDATION_FAILED toolName 이 비었거나, 승인을 거치지 않아도 되는 툴이거나, 적은 channelCode 가 편성의 실제 채널과 다르거나, 이유가 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
+            description = "VALIDATION_FAILED toolName 이 비었거나, 승인을 거치지 않아도 되는 툴이거나, 에이전트 대화로만 요청할 수 있는 revert_change 이거나, 적은 channelCode 가 편성의 실제 채널과 다르거나, 이유가 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
         ApiResponse(

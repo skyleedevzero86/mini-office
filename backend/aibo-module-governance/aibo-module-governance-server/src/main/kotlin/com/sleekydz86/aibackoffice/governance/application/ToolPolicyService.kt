@@ -15,6 +15,8 @@ import java.time.LocalDateTime
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 class ToolPolicyService(
@@ -22,6 +24,7 @@ class ToolPolicyService(
     private val views: GovernanceViews,
     private val audit: AuditRecorder,
     private val clock: Clock,
+    private val cache: ToolPolicyCache = ToolPolicyCache.NONE,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -64,8 +67,21 @@ class ToolPolicyService(
             beforeValue = before,
             afterValue = after,
         )
+        evictAfterCommit(toolName)
         log.info("툴 정책을 바꿨습니다. 툴={} 위험도={} 사용={}", toolName, next.riskLevel, next.enabled)
         return after
+    }
+
+    private fun evictAfterCommit(toolName: String) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            cache.evict(toolName)
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() = cache.evict(toolName)
+            },
+        )
     }
 
     companion object {

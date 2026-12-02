@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
-const gatewayPaths = ['/api/auth', '/api/operation', '/api/governance', '/api/agent', '/api/content', '/api/mcp']
+const gatewayPaths = ['/api/auth', '/api/operation', '/api/governance', '/api/agent', '/api/content']
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')

@@ -65,6 +65,12 @@ class ApprovalService(
     fun submitByHuman(user: LoginUser, command: ApprovalSubmitCommand, idempotencyKey: String?): ApprovalResponse {
         val toolName = command.toolName?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw BusinessException(ErrorCode.VALIDATION_FAILED, "툴 이름 toolName 이 필요합니다.")
+        if (toolName in AGENT_ONLY_TOOLS) {
+            throw BusinessException(
+                ErrorCode.VALIDATION_FAILED,
+                "$toolName 은 대상 채널을 변경 기록에서 확인해야 해서 에이전트 대화로만 요청할 수 있습니다.",
+            )
+        }
         val arguments = command.arguments ?: emptyMap()
         val scope = (arguments["channelCode"] as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         return submit(
@@ -352,6 +358,7 @@ class ApprovalService(
 
     companion object {
         private const val SCHEDULE_TOOL_PREFIX = "schedule_"
+        private val AGENT_ONLY_TOOLS = setOf("revert_change")
         private const val SLOT_ID = "slotId"
         private const val RESOURCE_TYPE = "approval_request"
         private const val SYSTEM_ACTOR = "governance-scheduler"

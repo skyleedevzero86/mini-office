@@ -1,11 +1,13 @@
 package com.sleekydz86.aibackoffice.framework.redis.core
 
+import com.sleekydz86.aibackoffice.common.TokenKeys
+
 object RedisKeys {
     private const val PREFIX = "aibo"
 
-    fun revokedToken(tokenId: String) = "$PREFIX:auth:revoked:$tokenId"
+    fun revokedToken(tokenId: String) = TokenKeys.revokedToken(tokenId)
 
-    fun permissionVersion(userId: String) = "$PREFIX:auth:perm-version:$userId"
+    fun permissionVersion(userId: String) = TokenKeys.permissionVersion(userId)
 
     fun loginFailure(email: String) = "$PREFIX:auth:login-fail:${email.lowercase()}"
 

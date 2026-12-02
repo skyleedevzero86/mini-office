@@ -91,4 +91,20 @@ class ToolPolicyServiceTest {
         // then
         assertEquals(ErrorCode.PERMISSION_DENIED, error.code)
     }
+
+    @Test
+    @DisplayName("정책을 바꾸면 mcp가 보관한 정책을 지워 바로 반영되게 하고 실패한 변경은 지우지 않는다")
+    fun evictsPolicyCache() {
+        // given
+        val evicted = mutableListOf<String>()
+        val cached = ToolPolicyService(store, GovernanceViews(JsonMapper.builder().build()), audit, clock, ToolPolicyCache { evicted += it })
+        whenever(store.findForUpdate("issue_create")).thenReturn(current)
+
+        // when
+        cached.update(admin(), "issue_create", ToolPolicyUpdateCommand(enabled = false))
+        assertThrows<BusinessException> { cached.update(admin(), "issue_create", ToolPolicyUpdateCommand(approvalTtlMinutes = 20_000)) }
+
+        // then
+        assertEquals(listOf("issue_create"), evicted)
+    }
 }

@@ -280,7 +280,8 @@ class ApprovalServiceTest {
         whenever(approvals.finish(eq(55), eq(ApprovalStatus.EXECUTED), any())).thenReturn(true)
 
         // when
-        service.submitByHuman(requester, ApprovalSubmitCommand("revert_change", mapOf("changeId" to 3), "되돌리기"), null)
+        val mcp = user("svc:mcp", emptySet(), service = true, onBehalfOf = "7")
+        service.submitByService(mcp, ApprovalCreateRequest("revert_change", mapOf("changeId" to 3), "되돌리기", "AGENT", scopeChannel = "TVN", idempotencyKey = "revert-3"))
         val view = service.approve(approver, 55, ApprovalDecisionCommand())
 
         // then
@@ -345,5 +346,18 @@ class ApprovalServiceTest {
         assertEquals("TVN", saved.firstValue.scopeChannel)
         assertEquals(ErrorCode.VALIDATION_FAILED, mismatch.code)
         assertEquals(ErrorCode.SCOPE_DENIED, foreign.code)
+    }
+
+    @Test
+    @DisplayName("되돌리기는 사람이 직접 올릴 수 없고 에이전트 대화로만 요청하게 한다")
+    fun revertIsAgentOnlyForHumans() {
+        // when
+        val error = assertThrows<BusinessException> {
+            service.submitByHuman(requester, ApprovalSubmitCommand("revert_change", mapOf("changeId" to 3), "되돌리기"), null)
+        }
+
+        // then
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code)
+        verify(approvals, never()).insert(any())
     }
 }
