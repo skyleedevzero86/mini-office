@@ -16,13 +16,14 @@ const options = (map: Record<string, string>) => Object.entries(map).map(([value
 
 export function IssueListPage() {
   const navigate = useNavigate()
-  const { can } = usePermission()
+  const { can, scopes } = usePermission()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
   const type = (params.get('type') ?? undefined) as IssueType | undefined
   const severity = (params.get('severity') ?? undefined) as Severity | undefined
   const status = (params.get('status') ?? undefined) as IssueStatus | undefined
   const q = params.get('q') ?? ''
+  const channelCode = params.get('channelCode') ?? undefined
   const page = Number(params.get('page') ?? 1)
   const size = Number(params.get('size') ?? 20)
 
@@ -37,9 +38,9 @@ export function IssueListPage() {
   }
 
   const list = useQuery({
-    queryKey: ['issues', { type, severity, status, q, page, size }],
+    queryKey: ['issues', { type, severity, status, q, channelCode, page, size }],
     queryFn: () =>
-      operationApi.issues({ type, severity, status, q: q || undefined, _start: (page - 1) * size, _end: page * size, _sort: 'createdAt', _order: 'desc' }),
+      operationApi.issues({ type, severity, status, q: q || undefined, channelCode, _start: (page - 1) * size, _end: page * size, _sort: 'createdAt', _order: 'desc' }),
     placeholderData: keepPreviousData,
   })
 
@@ -59,6 +60,14 @@ export function IssueListPage() {
         <Select allowClear placeholder="유형" style={{ width: 130 }} value={type} onChange={(v) => update({ type: v })} options={options(issueTypeLabel)} />
         <Select allowClear placeholder="심각도" style={{ width: 120 }} value={severity} onChange={(v) => update({ severity: v })} options={options(severityLabel)} />
         <Select allowClear placeholder="상태" style={{ width: 120 }} value={status} onChange={(v) => update({ status: v })} options={options(issueStatusLabel)} />
+        <Select
+          allowClear
+          placeholder="담당 채널"
+          style={{ width: 130 }}
+          value={channelCode}
+          onChange={(v) => update({ channelCode: v })}
+          options={scopes.map((code) => ({ value: code, label: code }))}
+        />
       </Space>
       {list.error && <Alert type="error" message={errorMessage(list.error)} style={{ marginBottom: 16 }} />}
       <Table<Issue>
@@ -88,6 +97,7 @@ export function IssueListPage() {
               </Space>
             ),
           },
+          { title: '채널', dataIndex: 'channelCode', width: 90, render: (v: string | null) => v ?? '공통' },
           { title: '상태', dataIndex: 'status', width: 90, render: (v: string) => <StatusTag value={v} labels={issueStatusLabel} colors={issueStatusColor} /> },
           { title: '담당자', dataIndex: 'assigneeId', width: 90, render: (v: number | null) => (v ? `#${v}` : '-') },
           { title: '등록', dataIndex: 'createdAt', width: 150, render: (v: string) => fmtDateTime(v) },

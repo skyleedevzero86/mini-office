@@ -104,4 +104,65 @@ class TmdbCandidateMatcherTest {
         assertEquals(MatchDecision.LINK, result.decision)
         assertTrue("현지화 제목이 같습니다" in result.candidates.single().matched)
     }
+
+    private val jojo = TitleFacts(
+        titleId = 7,
+        titleType = "MOVIE",
+        originalTitle = "Jojo Rabbit",
+        localTitles = listOf("조조 래빗"),
+        releaseYear = 2020,
+        runtimeMin = 108,
+        externalIds = emptyMap(),
+    )
+
+    @Test
+    @DisplayName("세계 개봉 연도가 달라도 한국 개봉 연도가 같으면 연결을 추천한다")
+    fun koreaReleaseYearLinks() {
+        // given
+        val candidate = TmdbCandidateFacts("TMDB_MOVIE", "515001", "조조 래빗", "Jojo Rabbit", 2019, null, koreaReleaseYear = 2020, runtimeMin = 108)
+
+        // when
+        val result = TmdbCandidateMatcher.match(jojo, listOf(candidate))
+
+        // then
+        assertEquals(MatchDecision.LINK, result.decision)
+        assertEquals("515001", result.recommendedTmdbId)
+        assertTrue("한국 개봉 연도가 같습니다 2020" in result.candidates[0].matched)
+        assertTrue(result.candidates[0].matched.any { it.startsWith("상영 시간이 비슷합니다") })
+        assertEquals(2020, result.candidates[0].koreaReleaseYear)
+    }
+
+    @Test
+    @DisplayName("상영 시간이 10분 넘게 다르면 제목과 연도가 맞아도 보류한다")
+    fun runtimeDiffersHolds() {
+        // given
+        val candidate = TmdbCandidateFacts("TMDB_MOVIE", "382336", "동주", "동주", 2016, null, runtimeMin = 95)
+
+        // when
+        val result = TmdbCandidateMatcher.match(dongju, listOf(candidate))
+
+        // then
+        assertEquals(MatchDecision.HOLD, result.decision)
+        assertFalse(result.candidates[0].strong)
+        assertTrue("상영 시간이 10분 넘게 다릅니다 110분 과 95분" in result.candidates[0].differs)
+    }
+
+    @Test
+    @DisplayName("IMDb ID가 같으면 연도를 몰라도 연결을 추천하고 다르면 보류한다")
+    fun imdbDecides() {
+        // given
+        val withImdb = dongju.copy(releaseYear = null, externalIds = mapOf("IMDB" to "tt4844148"))
+        val same = TmdbCandidateFacts("TMDB_MOVIE", "382336", "DongJu", "DongJu", 2016, null, imdbId = "TT4844148")
+        val other = TmdbCandidateFacts("TMDB_MOVIE", "382336", "동주", "동주", 2016, null, imdbId = "tt0000001")
+
+        // when
+        val linked = TmdbCandidateMatcher.match(withImdb, listOf(same))
+        val held = TmdbCandidateMatcher.match(dongju.copy(externalIds = mapOf("IMDB" to "tt4844148")), listOf(other))
+
+        // then
+        assertEquals(MatchDecision.LINK, linked.decision)
+        assertTrue(linked.candidates[0].matched.any { it.startsWith("IMDb ID가 같습니다") })
+        assertEquals(MatchDecision.HOLD, held.decision)
+        assertTrue(held.candidates[0].differs.any { it.startsWith("IMDb ID가 다릅니다") })
+    }
 }

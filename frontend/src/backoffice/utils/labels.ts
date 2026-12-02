@@ -54,6 +54,7 @@ export const toolLabel: Record<string, string> = {
   issue_assign: '이슈 배정',
   issue_add_comment: '이슈 댓글',
   issue_resolve: '이슈 해결',
+  revert_change: '변경 되돌리기',
 }
 
 export const argLabel: Record<string, string> = {
@@ -76,6 +77,7 @@ export const argLabel: Record<string, string> = {
   slotStatus: '편성 상태',
   slotTime: '편성 시간',
   exposed: '노출',
+  changeId: '변경 기록 번호',
 }
 
 export function label(map: Record<string, string>, code: string | null | undefined): string {

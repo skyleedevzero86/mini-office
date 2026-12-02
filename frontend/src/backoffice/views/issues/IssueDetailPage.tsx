@@ -107,6 +107,7 @@ export function IssueDetailPage() {
               <Descriptions.Item label="작품">
                 {d.contentId ? <Link to={boPath(`/contents/${d.contentId}`)}>#{d.contentId}</Link> : '-'}
               </Descriptions.Item>
+              <Descriptions.Item label="담당 채널">{d.channelCode ?? '공통'}</Descriptions.Item>
               <Descriptions.Item label="등록자">{d.reporter}</Descriptions.Item>
               <Descriptions.Item label="담당자">{d.assigneeId ? `#${d.assigneeId}` : '-'}</Descriptions.Item>
               <Descriptions.Item label="등록">{fmtDateTime(d.createdAt)}</Descriptions.Item>

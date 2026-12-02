@@ -8,6 +8,9 @@ import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.Gateway
 import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.MemoryStore
 import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.RecordingSink
 import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.ScriptedLlm
+import com.sleekydz86.aibackoffice.common.AlertLevel
+import com.sleekydz86.aibackoffice.common.ServiceAlert
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -21,8 +24,10 @@ class AgentLoopTest {
 
     private fun reply(text: String, vararg calls: LlmToolCall) = LlmReply(text, calls.toList(), LlmUsage(10, 5, "scripted"))
 
+    private val alerts = mutableListOf<ServiceAlert>()
+
     private fun loop(llm: LlmClient, gateway: ToolGateway, maxToolCalls: Int = 8) =
-        AgentLoop(llm, gateway, store, AgentFixtures.jsonMapper, AgentLimits(maxToolCalls = maxToolCalls))
+        AgentLoop(llm, gateway, store, AgentFixtures.jsonMapper, AgentLimits(maxToolCalls = maxToolCalls), ServiceAlerts { alerts += it })
 
     private fun start(text: String) {
         store.insert(AgentFixtures.conversation())
@@ -164,6 +169,8 @@ class AgentLoopTest {
         assertEquals(2, llm.requests.size)
         assertEquals(listOf("error" to AgentLoop.MODEL_TIMEOUT), sink.events)
         assertEquals(listOf(MessageRole.USER), store.messages.map { it.role })
+        assertEquals(AlertLevel.ERROR, alerts.single().level)
+        assertEquals("AI 모델 응답이 시간 안에 오지 않았습니다", alerts.single().title)
     }
 
     @Test

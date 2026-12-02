@@ -49,6 +49,14 @@ object IssueSpecs {
     fun status(status: IssueStatus): Specification<Issue> =
         Specification { root, _, builder -> builder.equal(root.get<IssueStatus>("status"), status) }
 
+    fun channel(channelCode: String): Specification<Issue> =
+        Specification { root, _, builder -> builder.equal(root.get<String>("channelCode"), channelCode) }
+
+    fun visibleTo(scopes: Set<String>): Specification<Issue> = Specification { root, _, builder ->
+        val channel = root.get<String>("channelCode")
+        if (scopes.isEmpty()) builder.isNull(channel) else builder.or(builder.isNull(channel), channel.`in`(scopes))
+    }
+
     fun contentId(contentId: Long): Specification<Issue> =
         Specification { root, _, builder -> builder.equal(root.get<Long>("contentId"), contentId) }
 

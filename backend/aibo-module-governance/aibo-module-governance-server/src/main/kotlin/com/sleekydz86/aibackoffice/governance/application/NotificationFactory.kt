@@ -1,7 +1,10 @@
 package com.sleekydz86.aibackoffice.governance.application
 
+import com.sleekydz86.aibackoffice.common.AlertLevel
 import com.sleekydz86.aibackoffice.common.AuditResult
 import com.sleekydz86.aibackoffice.common.Permissions
+import com.sleekydz86.aibackoffice.common.ServiceAlert
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import com.sleekydz86.aibackoffice.governance.domain.AuditLog
 import com.sleekydz86.aibackoffice.governance.domain.Notification
 import com.sleekydz86.aibackoffice.governance.domain.NotificationKind
@@ -16,6 +19,7 @@ class NotificationFactory(
     private val approvals: ApprovalStore,
     private val notifications: NotificationStore,
     private val jsonMapper: JsonMapper,
+    private val alerts: ServiceAlerts = ServiceAlerts.NONE,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -28,6 +32,25 @@ class NotificationFactory(
         if (made.isEmpty()) return
         runCatching { notifications.insertAll(made) }
             .onFailure { log.warn("알림을 저장하지 못했습니다. 건수={} 이유={}", made.size, it.message) }
+        made.forEach(::alert)
+    }
+
+    private fun alert(notification: Notification) {
+        val level = ALERT_LEVELS[notification.kind] ?: return
+        runCatching {
+            alerts.send(
+                ServiceAlert(
+                    key = "approval:${notification.kind.name}:${notification.resourceId}",
+                    level = level,
+                    title = ALERT_TITLES.getValue(notification.kind),
+                    lines = listOfNotNull(
+                        notification.title,
+                        notification.targetChannel?.let { "채널: $it" },
+                        "백오피스 승인함에서 승인 요청 ${notification.resourceId}번을 열어 확인하세요.",
+                    ),
+                ),
+            )
+        }.onFailure { log.warn("승인 알림을 Discord로 넘기지 못했습니다. 이유={}", it.message) }
     }
 
     fun build(row: AuditLog): Notification? {
@@ -109,5 +132,19 @@ class NotificationFactory(
         private const val APPROVAL = "approval"
         private const val ISSUE = "issue"
         private const val MAX_TITLE = 300
+        private val ALERT_LEVELS = mapOf(
+            NotificationKind.APPROVAL_REQUEST to AlertLevel.INFO,
+            NotificationKind.APPROVAL_APPROVED to AlertLevel.INFO,
+            NotificationKind.APPROVAL_REJECTED to AlertLevel.WARN,
+            NotificationKind.APPROVAL_EXPIRED to AlertLevel.WARN,
+            NotificationKind.APPROVAL_FAILED to AlertLevel.ERROR,
+        )
+        private val ALERT_TITLES = mapOf(
+            NotificationKind.APPROVAL_REQUEST to "승인 요청이 올라왔습니다",
+            NotificationKind.APPROVAL_APPROVED to "승인 요청을 승인했습니다",
+            NotificationKind.APPROVAL_REJECTED to "승인 요청을 반려했습니다",
+            NotificationKind.APPROVAL_EXPIRED to "승인 요청이 만료되었습니다",
+            NotificationKind.APPROVAL_FAILED to "승인한 작업을 실행하지 못했습니다",
+        )
     }
 }

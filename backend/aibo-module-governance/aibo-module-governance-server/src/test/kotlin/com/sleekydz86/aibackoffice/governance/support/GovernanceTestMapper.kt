@@ -41,4 +41,12 @@ interface GovernanceTestMapper {
     fun selectApprovalRows(): List<String>
 
     fun selectNotificationRows(): List<String>
+
+    fun insertAuditLog(@Param("key") key: TestKey): Int
+
+    fun updateAuditLogReason(@Param("id") id: Long): Int
+
+    fun deleteAuditLog(@Param("id") id: Long): Int
+
+    fun countAuditLog(@Param("id") id: Long): Long
 }

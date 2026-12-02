@@ -51,6 +51,9 @@ class Issue(
     @Column(name = "assignee_id")
     var assigneeId: Long? = null
 
+    @Column(name = "channel_code", length = 20)
+    var channelCode: String? = null
+
     @Column(columnDefinition = "text")
     var resolution: String? = null
 
@@ -58,6 +61,8 @@ class Issue(
     var resolvedAt: LocalDateTime? = null
 
     fun requireId(): Long = id ?: throw IllegalStateException("저장되지 않은 이슈입니다.")
+
+    fun visibleTo(scopes: Set<String>): Boolean = channelCode == null || channelCode in scopes
 
     fun assign(assigneeId: Long) {
         if (status == IssueStatus.RESOLVED) {

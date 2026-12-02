@@ -37,6 +37,20 @@ fun interface RequestLimiter {
     fun acquire(userId: String)
 }
 
+interface TokenBudget {
+    fun requireRemaining()
+
+    fun record(tokens: Long)
+
+    companion object {
+        val NONE: TokenBudget = object : TokenBudget {
+            override fun requireRemaining() = Unit
+
+            override fun record(tokens: Long) = Unit
+        }
+    }
+}
+
 fun interface ToolGateway {
     fun open(user: LoginUser, conversationId: String?, traceId: String?): ToolSession
 }

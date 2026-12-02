@@ -79,6 +79,7 @@ class AuditOutboxRelayIntegrationTest : OperationIntegrationTestSupport() {
         val outboxId = outboxIdFor(slotId)
         assertEquals("PENDING", state(outboxId).status)
         val before = LocalDateTime.now()
+        val sentBefore = GOVERNANCE.requests.size
 
         // when
         relay.relay()
@@ -88,7 +89,7 @@ class AuditOutboxRelayIntegrationTest : OperationIntegrationTestSupport() {
         assertEquals("PENDING", after.status)
         assertEquals(1, after.retryCount)
         assertTrue(after.nextRetryAt.isAfter(before))
-        assertTrue(GOVERNANCE.requests.isNotEmpty())
+        assertEquals(sentBefore + 1, GOVERNANCE.requests.size)
         val slots = db.countSlotsById(slotId)
         assertEquals(1L, slots)
     }

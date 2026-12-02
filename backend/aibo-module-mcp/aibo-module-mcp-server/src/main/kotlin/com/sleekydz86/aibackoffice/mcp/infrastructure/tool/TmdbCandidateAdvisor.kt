@@ -26,6 +26,8 @@ data class TmdbAdvice(
             "releaseYear" to title.releaseYear,
             "runtimeMin" to title.runtimeMin,
             "externalIds" to title.externalIds,
+            "originSystem" to title.originSystem,
+            "originKey" to title.originKey,
         ),
         "decision" to result.decision.name,
         "recommendedProvider" to result.recommendedProvider,
@@ -67,6 +69,8 @@ class TmdbCandidateAdvisor(private val clients: DownstreamClients) {
             releaseYear = year(title["releaseDate"]),
             runtimeMin = (title["runtimeMin"] as? Number)?.toInt() ?: title["runtimeMin"]?.toString()?.toIntOrNull(),
             externalIds = externalIds,
+            originSystem = title["originSystem"]?.toString(),
+            originKey = title["originKey"]?.toString(),
         )
     }
 
@@ -80,6 +84,9 @@ class TmdbCandidateAdvisor(private val clients: DownstreamClients) {
         originalTitle = row["originalTitle"]?.toString(),
         releaseYear = year(row["date"]),
         linkedTitleId = (row["linkedTitleId"] as? Number)?.toLong() ?: row["linkedTitleId"]?.toString()?.toLongOrNull(),
+        koreaReleaseYear = year(row["koreaReleaseDate"]),
+        runtimeMin = (row["runtimeMin"] as? Number)?.toInt() ?: row["runtimeMin"]?.toString()?.toIntOrNull(),
+        imdbId = row["imdbId"]?.toString()?.trim()?.takeIf { it.isNotEmpty() },
     )
 
     private fun year(value: Any?): Int? = value?.toString()?.trim()?.takeIf { it.length >= 4 }?.take(4)?.toIntOrNull()

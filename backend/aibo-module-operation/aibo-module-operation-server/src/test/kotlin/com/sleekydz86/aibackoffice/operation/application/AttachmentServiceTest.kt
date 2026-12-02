@@ -13,7 +13,10 @@ import com.sleekydz86.aibackoffice.framework.file.core.FileStorage
 import com.sleekydz86.aibackoffice.framework.file.core.StoredFile
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUser
 import com.sleekydz86.aibackoffice.framework.security.core.TokenType
+import com.sleekydz86.aibackoffice.operation.domain.Issue
 import com.sleekydz86.aibackoffice.operation.domain.IssueAttachment
+import com.sleekydz86.aibackoffice.operation.domain.IssueType
+import com.sleekydz86.aibackoffice.operation.domain.Severity
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueAttachmentRepository
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueRepository
 import java.io.ByteArrayInputStream
@@ -21,6 +24,7 @@ import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
+import java.util.Optional
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -68,11 +72,13 @@ class AttachmentServiceTest {
     private fun upload(size: Long = 3, type: String = "image/png") =
         AttachmentUpload("캡처.png", type, size) { ByteArrayInputStream(ByteArray(size.toInt())) }
 
+    private fun issue() = Issue(IssueType.PLAYBACK_ERROR, Severity.HIGH, 1, "재생 멈춤", "본문", "2", LocalDateTime.of(2026, 12, 1, 9, 0)).apply { id = 3 }
+
     @Test
     @DisplayName("파일을 저장소에 올린 뒤 첨부 정보를 저장하고 감사 기록을 남긴다")
     fun uploadsAndSaves() {
         // given
-        whenever(issues.existsById(3)).thenReturn(true)
+        whenever(issues.findById(3)).thenReturn(Optional.of(issue()))
         whenever(files.put(any(), any(), any(), any())).thenAnswer { StoredFile(it.getArgument(0), "image/png", 3) }
         whenever(attachments.save(any<IssueAttachment>())).thenAnswer { (it.arguments[0] as IssueAttachment).apply { id = 31 } }
 
@@ -90,7 +96,7 @@ class AttachmentServiceTest {
     @DisplayName("첨부 정보 저장이 실패하면 올린 파일을 지운다")
     fun removesFileWhenSaveFails() {
         // given
-        whenever(issues.existsById(3)).thenReturn(true)
+        whenever(issues.findById(3)).thenReturn(Optional.of(issue()))
         whenever(attachments.save(any<IssueAttachment>())).thenThrow(IllegalStateException("저장 실패"))
 
         // when
@@ -105,7 +111,7 @@ class AttachmentServiceTest {
     @DisplayName("허용하지 않은 파일은 저장소에 올리지 않는다")
     fun rejectsBeforeUpload() {
         // given
-        whenever(issues.existsById(3)).thenReturn(true)
+        whenever(issues.findById(3)).thenReturn(Optional.of(issue()))
 
         // when
         val error = assertThrows<BusinessException> { service().upload(user, 3, upload(type = "text/html")) }
@@ -129,7 +135,7 @@ class AttachmentServiceTest {
     @DisplayName("첨부 목록에는 서명된 내려받기 주소와 만료 시각을 붙인다")
     fun listsWithDownloadLinks() {
         // given
-        whenever(issues.existsById(3)).thenReturn(true)
+        whenever(issues.findById(3)).thenReturn(Optional.of(issue()))
         val saved = IssueAttachment(3, "issues/3/k-a.png", "a.png", "image/png", 3, "7", now).apply { id = 31 }
         whenever(attachments.findByIssueIdOrderByCreatedAtAscIdAsc(3)).thenReturn(listOf(saved))
         whenever(files.downloadLink("issues/3/k-a.png", "a.png", null))

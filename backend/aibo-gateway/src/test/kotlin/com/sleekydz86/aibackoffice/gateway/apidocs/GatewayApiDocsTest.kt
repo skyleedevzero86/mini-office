@@ -5,6 +5,8 @@ import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -49,7 +51,7 @@ class GatewayApiDocsTest {
     }
 
     @Test
-    @DisplayName("스웨거 화면 설정에 다섯 서비스 문서 주소가 모두 들어 있다")
+    @DisplayName("스웨거 화면 설정에 전체 문서와 모든 서비스 문서 주소가 들어 있고 전체 문서가 먼저 열린다")
     fun swaggerConfigListsAllServices() {
         // when
         val result = client().get().uri("/v3/api-docs/swagger-config")
@@ -60,7 +62,52 @@ class GatewayApiDocsTest {
         // then
         val body = jsonMapper.readValue(result.responseBody, Map::class.java)
         val urls = (body["urls"] as List<*>).map { (it as Map<*, *>)["url"] }.toSet()
-        assertEquals(ApiDocsServices.ALL.map { it.gatewayDocsPath }.toSet(), urls)
+        assertEquals(ApiDocsServices.ALL.map { it.gatewayDocsPath }.toSet() + ApiDocsServices.ALL_DOCS_PATH, urls)
+        assertEquals(ApiDocsServices.ALL_NAME, body["urls.primaryName"])
+    }
+
+    @Test
+    @DisplayName("전체 문서는 서비스 문서를 합치고 태그와 데이터 이름 앞에 서비스 이름을 붙인다")
+    fun mergesAllServiceDocs() {
+        // when
+        val result = client().get().uri(ApiDocsServices.ALL_DOCS_PATH)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody().returnResult()
+
+        // then
+        val body = jsonMapper.readValue(result.responseBody, Map::class.java)
+        val paths = body["paths"] as Map<*, *>
+        val channels = (paths["/api/operation/channels"] as Map<*, *>)["get"] as Map<*, *>
+        assertEquals(listOf("operation · 편성"), channels["tags"])
+        assertEquals("Operation_channels", channels["operationId"])
+        val schemaRef = (((((channels["responses"] as Map<*, *>)["200"] as Map<*, *>)["content"] as Map<*, *>)["application/json"] as Map<*, *>)["schema"] as Map<*, *>)["\$ref"]
+        assertEquals("#/components/schemas/OperationChannelView", schemaRef)
+        val schemas = (body["components"] as Map<*, *>)["schemas"] as Map<*, *>
+        assertTrue(schemas.containsKey("OperationChannelView"))
+        assertTrue(schemas.containsKey("ContentMetaTitleView"))
+        assertTrue(paths.containsKey("/api/content/catalog/titles"))
+        assertFalse(paths.containsKey("/api/catalog/titles"))
+        assertTrue((body["info"] as Map<*, *>)["description"].toString().contains("aibo 인증 서비스"))
+    }
+
+    @Test
+    @DisplayName("content-meta 문서는 gateway 주소와 로그인 토큰 방식으로 바꿔 보여 준다")
+    fun rewritesContentMetaDocs() {
+        // when
+        val result = client().get().uri("/v3/api-docs/content-meta")
+            .exchange()
+            .expectStatus().isOk
+            .expectBody().returnResult()
+
+        // then
+        val body = jsonMapper.readValue(result.responseBody, Map::class.java)
+        val paths = body["paths"] as Map<*, *>
+        assertTrue(paths.containsKey("/api/content/admin/migration/runs"))
+        val run = (paths["/api/content/admin/migration/runs"] as Map<*, *>)["post"] as Map<*, *>
+        assertEquals(listOf(mapOf("bearerAuth" to emptyList<String>())), run["security"])
+        val schemes = (body["components"] as Map<*, *>)["securitySchemes"] as Map<*, *>
+        assertEquals(setOf("bearerAuth"), schemes.keys)
     }
 
     @Test
@@ -91,8 +138,7 @@ class GatewayApiDocsTest {
             createContext("/") { exchange ->
                 STUB_PATH.set(exchange.requestURI.path)
                 STUB_AUTHORIZATION.set(exchange.requestHeaders.getFirst(HttpHeaders.AUTHORIZATION))
-                val bytes = """{"openapi":"3.1.0","info":{"title":"aibo-operation API","version":"v1"},"paths":{}}"""
-                    .toByteArray(Charsets.UTF_8)
+                val bytes = OPERATION_DOCS.toByteArray(Charsets.UTF_8)
                 exchange.responseHeaders.add(HttpHeaders.CONTENT_TYPE, "application/json")
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
@@ -100,16 +146,45 @@ class GatewayApiDocsTest {
             start()
         }
 
+        private val CONTENT_META_STUB: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { exchange ->
+                val bytes = CONTENT_META_DOCS.toByteArray(Charsets.UTF_8)
+                exchange.responseHeaders.add(HttpHeaders.CONTENT_TYPE, "application/json")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            start()
+        }
+
+        private val OPERATION_DOCS = """{"openapi":"3.1.0","info":{"title":"aibo-operation API","version":"v1"},
+            "tags":[{"name":"편성","description":"편성 주소"}],
+            "paths":{"/api/operation/channels":{"get":{"tags":["편성"],"operationId":"channels",
+            "responses":{"200":{"description":"성공","content":{"application/json":{"schema":{"${'$'}ref":"#/components/schemas/ChannelView"}}}}}}}},
+            "components":{"schemas":{"ChannelView":{"type":"object"}}}}"""
+
+        private val CONTENT_META_DOCS = """{"openapi":"3.1.0","info":{"title":"content-meta API","version":"v1"},
+            "paths":{"/api/catalog/titles":{"get":{"operationId":"titles","responses":{"200":{"description":"성공",
+            "content":{"application/json":{"schema":{"${'$'}ref":"#/components/schemas/TitleView"}}}}}}},
+            "/api/admin/migration/runs":{"post":{"operationId":"createRun","security":[{"adminToken":[]}],
+            "responses":{"200":{"description":"성공"}}}}},
+            "components":{"schemas":{"TitleView":{"type":"object"}},
+            "securitySchemes":{"adminToken":{"type":"apiKey","in":"header","name":"X-Admin-Token"}}}}"""
+
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("OPERATION_URL") { "http://127.0.0.1:${STUB.address.port}" }
+            registry.add("CONTENT_META_URL") { "http://127.0.0.1:${CONTENT_META_STUB.address.port}" }
+            listOf("AUTH_URL", "GOVERNANCE_URL", "AGENT_URL", "MCP_URL").forEach { name ->
+                registry.add(name) { "http://127.0.0.1:1" }
+            }
         }
 
         @JvmStatic
         @AfterAll
         fun stop() {
             STUB.stop(0)
+            CONTENT_META_STUB.stop(0)
         }
     }
 }

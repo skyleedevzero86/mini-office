@@ -224,4 +224,56 @@ class IssueServiceTest {
         assertEquals(ErrorCode.PERMISSION_DENIED, humanCall.code)
         verify(issues, never()).save(any<Issue>())
     }
+
+    @Test
+    @DisplayName("내가 맡은 채널로 이슈를 만들면 채널이 남고 맡지 않은 채널이면 거절한다")
+    fun createWithChannel() {
+        // given
+        whenever(issues.save(any<Issue>())).thenAnswer { (it.arguments[0] as Issue).apply { id = 12 } }
+        val tvn = user().copy(scopes = setOf("TVN"))
+
+        // when
+        val view = service.create(tvn, IssueCreateCommand("RIGHTS", "LOW", null, "제목", "본문", channelCode = " tvn "), null)
+        val error = assertThrows<BusinessException> {
+            service.create(tvn, IssueCreateCommand("RIGHTS", "LOW", null, "제목", "본문", channelCode = "JTBC"), null)
+        }
+
+        // then
+        assertEquals("TVN", view.channelCode)
+        assertEquals(ErrorCode.SCOPE_DENIED, error.code)
+    }
+
+    @Test
+    @DisplayName("맡지 않은 채널의 이슈는 열거나 댓글을 달 수 없고 공통 이슈는 누구나 연다")
+    fun channelIssueIsHiddenOutsideScope() {
+        // given
+        val jtbcIssue = stored().apply { channelCode = "JTBC" }
+        whenever(issues.findById(9)).thenReturn(Optional.of(jtbcIssue))
+        whenever(issues.findById(10)).thenReturn(Optional.of(stored().apply { id = 10 }))
+        whenever(comments.findByIssueIdOrderByCreatedAtAscIdAsc(10)).thenReturn(emptyList())
+        val tvn = user().copy(scopes = setOf("TVN"))
+
+        // when
+        val readError = assertThrows<BusinessException> { service.issue(tvn, 9) }
+        val commentError = assertThrows<BusinessException> { service.comment(tvn, 9, IssueCommentCommand("확인"), null) }
+        val common = service.issue(tvn, 10)
+
+        // then
+        assertEquals(ErrorCode.SCOPE_DENIED, readError.code)
+        assertEquals(ErrorCode.SCOPE_DENIED, commentError.code)
+        assertEquals(null, common.channelCode)
+        verify(comments, never()).save(any<IssueComment>())
+    }
+
+    @Test
+    @DisplayName("목록에서 맡지 않은 채널을 고르면 거절한다")
+    fun listRejectsForeignChannel() {
+        // when
+        val error = assertThrows<BusinessException> {
+            service.issues(user().copy(scopes = setOf("TVN")), IssueFilter(channelCode = "jtbc"), org.springframework.data.domain.PageRequest.of(0, 20))
+        }
+
+        // then
+        assertEquals(ErrorCode.SCOPE_DENIED, error.code)
+    }
 }

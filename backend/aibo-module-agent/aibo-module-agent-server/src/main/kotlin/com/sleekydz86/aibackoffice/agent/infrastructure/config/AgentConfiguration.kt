@@ -7,10 +7,13 @@ import com.sleekydz86.aibackoffice.agent.application.ConversationStore
 import com.sleekydz86.aibackoffice.agent.application.LlmClient
 import com.sleekydz86.aibackoffice.agent.application.PromptStore
 import com.sleekydz86.aibackoffice.agent.application.RequestLimiter
+import com.sleekydz86.aibackoffice.agent.application.TokenBudget
 import com.sleekydz86.aibackoffice.agent.application.ToolGateway
+import com.sleekydz86.aibackoffice.agent.infrastructure.budget.RedisTokenBudget
 import com.sleekydz86.aibackoffice.agent.infrastructure.llm.FakeLlmClient
 import com.sleekydz86.aibackoffice.agent.infrastructure.llm.SpringAiLlmClient
 import com.sleekydz86.aibackoffice.agent.infrastructure.mcp.McpToolGateway
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import com.sleekydz86.aibackoffice.framework.redis.core.RedisRateLimiter
 import java.time.Duration
 import java.util.concurrent.ExecutorService
@@ -22,6 +25,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.data.redis.core.StringRedisTemplate
 import tools.jackson.databind.json.JsonMapper
 
 @ConfigurationProperties("aibo.agent")
@@ -39,6 +43,7 @@ data class AgentProperties(
     val maxToolResultChars: Int = 8000,
     val rateLimit: Int = 20,
     val rateWindow: Duration = Duration.ofMinutes(1),
+    val dailyTokenBudget: Long = 300_000,
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -66,9 +71,26 @@ class AgentConfiguration {
     }
 
     @Bean
-    fun requestLimiter(properties: AgentProperties, rateLimiter: RedisRateLimiter): RequestLimiter = RequestLimiter { userId ->
-        rateLimiter.acquireOrThrow(RATE_NAME, userId, properties.rateLimit, properties.rateWindow)
+    fun tokenBudget(
+        properties: AgentProperties,
+        redis: ObjectProvider<StringRedisTemplate>,
+        llm: LlmClient,
+        alerts: ServiceAlerts,
+    ): TokenBudget {
+        if (properties.dailyTokenBudget <= 0) {
+            log.warn("AI 토큰 하루 한도가 꺼져 있습니다. 유료 모델을 쓸 때는 aibo.agent.daily-token-budget 을 넣으세요.")
+            return TokenBudget.NONE
+        }
+        log.info("AI 토큰 하루 한도는 {}개입니다.", properties.dailyTokenBudget)
+        return RedisTokenBudget(redis, properties.dailyTokenBudget, llm.modelName, alerts)
     }
+
+    @Bean
+    fun requestLimiter(properties: AgentProperties, rateLimiter: RedisRateLimiter, tokenBudget: TokenBudget): RequestLimiter =
+        RequestLimiter { userId ->
+            rateLimiter.acquireOrThrow(RATE_NAME, userId, properties.rateLimit, properties.rateWindow)
+            tokenBudget.requireRemaining()
+        }
 
     @Bean
     fun agentLoop(
@@ -77,12 +99,16 @@ class AgentConfiguration {
         store: ConversationStore,
         jsonMapper: JsonMapper,
         properties: AgentProperties,
+        alerts: ServiceAlerts,
+        tokenBudget: TokenBudget,
     ): AgentLoop = AgentLoop(
         llm,
         tools,
         store,
         jsonMapper,
         AgentLimits(properties.maxToolCalls, properties.historyMessages, properties.maxToolResultChars),
+        alerts,
+        tokenBudget,
     )
 
     @Bean

@@ -12,6 +12,7 @@ import com.sleekydz86.aibackoffice.framework.security.core.SecurityFrameworkUtil
 import com.sleekydz86.aibackoffice.operation.domain.IssueAttachment
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueAttachmentRepository
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueRepository
+import io.swagger.v3.oas.annotations.media.Schema
 import java.io.InputStream
 import java.time.Clock
 import java.time.LocalDateTime
@@ -28,15 +29,37 @@ data class AttachmentUpload(
     val open: () -> InputStream,
 )
 
+@Schema(description = "이슈에 올린 첨부 파일 한 개입니다.")
 data class AttachmentView(
+    @field:Schema(description = "첨부 번호입니다.", example = "7")
     val id: Long,
+    @field:Schema(description = "첨부가 걸린 이슈 번호입니다.", example = "1")
     val issueId: Long,
+    @field:Schema(
+        description = "저장한 파일 이름입니다. 경로를 떼고, 영문, 숫자, 한글, 점, 밑줄, 붙임표 밖의 글자는 밑줄로 바꾸고, 150자까지만 남긴 이름입니다.",
+        example = "유체이탈자_재생오류_화면.png",
+    )
     val fileName: String,
+    @field:Schema(
+        description = "파일 종류입니다. 허용 목록 설정에 있는 값만 들어가며, 기본 설정은 image/png, image/jpeg, image/gif, application/pdf, text/plain, text/csv, application/json, application/zip 입니다.",
+        example = "image/png",
+    )
     val contentType: String,
+    @field:Schema(description = "파일 크기입니다. 바이트 단위입니다.", example = "204800")
     val sizeBytes: Long,
+    @field:Schema(description = "파일을 올린 사용자 번호입니다. 에이전트가 사용자를 대신해 올렸으면 그 사용자 번호입니다.", example = "2")
     val uploadedBy: String,
+    @field:Schema(description = "파일을 올린 시각입니다. 서울 시간대로 돌려줍니다.", example = "2026-12-02T15:00:00+09:00")
     val createdAt: OffsetDateTime,
+    @field:Schema(
+        description = "파일을 바로 내려받을 수 있는 임시 주소입니다. 첨부 목록 조회에서만 들어가고, 올리기 응답에서는 비어 있습니다.",
+        example = "https://files.example.com/issues/1/3f2a9c0d5e7b4a1c9d8e6f5a4b3c2d1e-유체이탈자_재생오류_화면.png?X-Amz-Expires=600",
+    )
     val downloadUrl: String?,
+    @field:Schema(
+        description = "임시 주소를 더 쓸 수 없게 되는 시각입니다. 기본 설정으로 조회 뒤 10분입니다. 올리기 응답에서는 비어 있습니다.",
+        example = "2026-12-02T15:10:00+09:00",
+    )
     val downloadExpiresAt: OffsetDateTime?,
 )
 
@@ -55,7 +78,7 @@ class AttachmentService(
     fun upload(user: LoginUser, issueId: Long, upload: AttachmentUpload): AttachmentView {
         SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_WRITE)
         val files = requireStorage()
-        if (!issues.existsById(issueId)) throw BusinessException(ErrorCode.NOT_FOUND, "이슈를 찾을 수 없습니다.")
+        requireVisibleIssue(user, issueId)
         if (attachments.countByIssueId(issueId) >= MAX_PER_ISSUE) {
             throw BusinessException(ErrorCode.VALIDATION_FAILED, "이슈 하나에 첨부는 ${MAX_PER_ISSUE}개까지 올릴 수 있습니다.")
         }
@@ -90,7 +113,7 @@ class AttachmentService(
     fun attachments(user: LoginUser, issueId: Long): List<AttachmentView> {
         SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_READ)
         val files = requireStorage()
-        if (!issues.existsById(issueId)) throw BusinessException(ErrorCode.NOT_FOUND, "이슈를 찾을 수 없습니다.")
+        requireVisibleIssue(user, issueId)
         return attachments.findByIssueIdOrderByCreatedAtAscIdAsc(issueId).map { toView(it, files) }
     }
 
@@ -120,6 +143,13 @@ class AttachmentService(
             files.delete(key)
         } catch (exception: RuntimeException) {
             log.error("첨부 정보 저장에 실패해 올린 파일을 지우려 했지만 지우지 못했습니다. 키={}", key, exception)
+        }
+    }
+
+    private fun requireVisibleIssue(user: LoginUser, issueId: Long) {
+        val issue = issues.findById(issueId).orElse(null) ?: throw BusinessException(ErrorCode.NOT_FOUND, "이슈를 찾을 수 없습니다.")
+        if (!issue.visibleTo(user.scopes)) {
+            throw BusinessException(ErrorCode.SCOPE_DENIED, "담당하는 채널 밖의 이슈입니다: ${issue.channelCode}")
         }
     }
 

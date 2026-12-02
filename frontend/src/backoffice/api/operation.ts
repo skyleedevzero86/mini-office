@@ -27,6 +27,7 @@ export interface IssueQuery {
   status?: IssueStatus
   contentId?: number
   q?: string
+  channelCode?: string
   _start: number
   _end: number
   _sort?: string

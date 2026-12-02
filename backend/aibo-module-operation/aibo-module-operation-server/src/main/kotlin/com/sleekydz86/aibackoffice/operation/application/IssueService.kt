@@ -39,7 +39,11 @@ class IssueService(
     @Transactional(readOnly = true)
     fun issues(user: LoginUser, filter: IssueFilter, pageable: Pageable): ListPage<IssueView> {
         SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_READ)
+        val requestedChannel = normalizeChannel(filter.channelCode)
+        requestedChannel?.let { SecurityFrameworkUtils.requireChannel(user, it) }
         val specs = buildList {
+            add(IssueSpecs.visibleTo(user.scopes))
+            requestedChannel?.let { add(IssueSpecs.channel(it)) }
             filter.type?.let { add(IssueSpecs.type(it)) }
             filter.severity?.let { add(IssueSpecs.severity(it)) }
             filter.status?.let { add(IssueSpecs.status(it)) }
@@ -53,7 +57,7 @@ class IssueService(
     @Transactional(readOnly = true)
     fun issue(user: LoginUser, issueId: Long): IssueDetailView {
         SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_READ)
-        val issue = requireIssue(issueId)
+        val issue = requireVisibleIssue(user, issueId)
         val found = comments.findByIssueIdOrderByCreatedAtAscIdAsc(issueId).map(CommentView::from)
         return IssueDetailView.from(IssueView.from(issue), found)
     }
@@ -69,8 +73,11 @@ class IssueService(
             command.contentId?.let {
                 if (it <= 0) throw BusinessException(ErrorCode.VALIDATION_FAILED, "작품 번호 contentId 는 1 이상이어야 합니다.")
             }
+            val channelCode = normalizeChannel(command.channelCode)
+            channelCode?.let { SecurityFrameworkUtils.requireChannel(user, it) }
             val issue = issues.save(
-                Issue(type, severity, command.contentId, title, description, user.effectiveUserId, LocalDateTime.now(clock)),
+                Issue(type, severity, command.contentId, title, description, user.effectiveUserId, LocalDateTime.now(clock))
+                    .also { it.channelCode = channelCode },
             )
             issues.flush()
             val view = IssueView.from(issue)
@@ -93,7 +100,10 @@ class IssueService(
             command.contentId?.let {
                 if (it <= 0) throw BusinessException(ErrorCode.VALIDATION_FAILED, "작품 번호 contentId 는 1 이상이어야 합니다.")
             }
-            createSystemIssue(user.userId, SystemIssueCommand(type, severity, command.contentId, title, description))
+            createSystemIssue(
+                user.userId,
+                SystemIssueCommand(type, severity, command.contentId, title, description, normalizeChannel(command.channelCode)),
+            )
         }
 
     @Transactional
@@ -107,7 +117,7 @@ class IssueService(
                 command.description.take(MAX_TEXT),
                 reporter.take(MAX_REPORTER),
                 LocalDateTime.now(clock),
-            ),
+            ).also { it.channelCode = normalizeChannel(command.channelCode) },
         )
         issues.flush()
         val view = IssueView.from(issue)
@@ -135,6 +145,7 @@ class IssueService(
             val assigneeId = command.assigneeId?.takeIf { it > 0 }
                 ?: throw BusinessException(ErrorCode.VALIDATION_FAILED, "담당자 번호 assigneeId 는 1 이상이어야 합니다.")
             val issue = requireLockedIssue(issueId)
+            requireVisible(user, issue)
             val before = IssueView.from(issue)
             issue.assign(assigneeId)
             issues.flush()
@@ -149,7 +160,7 @@ class IssueService(
         idempotency.execute(user, idempotencyKey, "issue.comment", mapOf("issueId" to issueId, "body" to command), CommentView::class.java) {
             SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_WRITE)
             val body = requireText(command.body, "댓글 body", MAX_TEXT)
-            val issue = requireIssue(issueId)
+            requireVisibleIssue(user, issueId)
             val source = if (user.actorType == ActorType.AGENT) CommentSource.AGENT else CommentSource.HUMAN
             val comment = comments.save(IssueComment(issueId, user.effectiveUserId, source, body, LocalDateTime.now(clock)))
             comments.flush()
@@ -165,6 +176,7 @@ class IssueService(
             SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_WRITE)
             val resolution = requireText(command.resolution, "해결 내용 resolution", MAX_TEXT)
             val issue = requireLockedIssue(issueId)
+            requireVisible(user, issue)
             val before = IssueView.from(issue)
             issue.resolve(resolution, LocalDateTime.now(clock))
             issues.flush()
@@ -176,6 +188,22 @@ class IssueService(
 
     fun requireIssue(issueId: Long): Issue =
         issues.findById(issueId).orElse(null) ?: throw BusinessException(ErrorCode.NOT_FOUND, "이슈를 찾을 수 없습니다.")
+
+    fun requireVisibleIssue(user: LoginUser, issueId: Long): Issue = requireIssue(issueId).also { requireVisible(user, it) }
+
+    private fun requireVisible(user: LoginUser, issue: Issue) {
+        if (!issue.visibleTo(user.scopes)) {
+            throw BusinessException(ErrorCode.SCOPE_DENIED, "담당하는 채널 밖의 이슈입니다: ${issue.channelCode}")
+        }
+    }
+
+    private fun normalizeChannel(channelCode: String?): String? {
+        val code = channelCode?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+        if (code.length > MAX_CHANNEL) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "채널 코드 channelCode 는 ${MAX_CHANNEL}자를 넘을 수 없습니다.")
+        }
+        return code
+    }
 
     private fun requireLockedIssue(issueId: Long): Issue =
         issues.findLockedById(issueId) ?: throw BusinessException(ErrorCode.NOT_FOUND, "이슈를 찾을 수 없습니다.")
@@ -213,5 +241,6 @@ class IssueService(
         private const val MAX_TITLE = 200
         private const val MAX_TEXT = 10_000
         private const val MAX_KEYWORD = 100
+        private const val MAX_CHANNEL = 20
     }
 }

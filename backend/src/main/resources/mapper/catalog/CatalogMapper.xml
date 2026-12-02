@@ -5,7 +5,8 @@
 
     <select id="findTitle" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.TitleRow">
         SELECT title_id, title_type, original_title, original_language, release_date, runtime_min, status,
-               is_animation AS animation, popularity, vote_average, vote_count, poster_path, meta_version
+               is_animation AS animation, popularity, vote_average, vote_count, poster_path, meta_version,
+               origin_system, origin_key
           FROM content_title
          WHERE title_id = #{titleId}
            AND status &lt;&gt; 'DELETED'

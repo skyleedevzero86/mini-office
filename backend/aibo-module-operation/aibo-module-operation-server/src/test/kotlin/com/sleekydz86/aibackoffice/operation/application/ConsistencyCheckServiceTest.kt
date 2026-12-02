@@ -46,7 +46,7 @@ class ConsistencyCheckServiceTest {
     private val slot = PublishedHiddenSlot(31, "TVN", 700, now.plusHours(1), now.plusHours(2), "권리 문제")
 
     private fun issueView(id: Long) = IssueView(
-        id, IssueType.CONSISTENCY, Severity.HIGH, IssueStatus.OPEN, 700, "제목", "본문", ConsistencyCheckService.SYSTEM_ACTOR,
+        id, IssueType.CONSISTENCY, Severity.HIGH, IssueStatus.OPEN, 700, "TVN", "제목", "본문", ConsistencyCheckService.SYSTEM_ACTOR,
         null, null, now.atZone(Zones.SEOUL).toOffsetDateTime(), null,
     )
 

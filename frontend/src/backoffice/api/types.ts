@@ -147,6 +147,7 @@ export interface Issue {
   severity: Severity
   status: IssueStatus
   contentId: number | null
+  channelCode: string | null
   title: string
   description: string
   reporter: string
@@ -170,6 +171,7 @@ export interface IssueCreateCommand {
   type: IssueType
   severity: Severity
   contentId?: number | null
+  channelCode?: string | null
   title: string
   description: string
 }

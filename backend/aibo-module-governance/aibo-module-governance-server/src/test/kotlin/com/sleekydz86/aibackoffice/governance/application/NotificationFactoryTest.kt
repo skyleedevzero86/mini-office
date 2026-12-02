@@ -1,9 +1,12 @@
 package com.sleekydz86.aibackoffice.governance.application
 
 import com.sleekydz86.aibackoffice.common.ActorType
+import com.sleekydz86.aibackoffice.common.AlertLevel
 import com.sleekydz86.aibackoffice.common.AuditResult
 import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.RiskLevel
+import com.sleekydz86.aibackoffice.common.ServiceAlert
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import com.sleekydz86.aibackoffice.governance.domain.ApprovalRequest
 import com.sleekydz86.aibackoffice.governance.domain.ApprovalStatus
 import com.sleekydz86.aibackoffice.governance.domain.AuditLog
@@ -144,5 +147,30 @@ class NotificationFactoryTest {
 
         // then
         verify(store).insertAll(any())
+    }
+
+    @Test
+    @DisplayName("승인 요청과 실행 실패는 Discord 알림으로도 넘기고 이슈 알림과 실행 완료는 넘기지 않는다")
+    fun approvalEventsGoToServiceAlerts() {
+        // given
+        val sent = mutableListOf<ServiceAlert>()
+        val alerting = NotificationFactory(approvals, store, jsonMapper, ServiceAlerts { sent += it })
+        whenever(approvals.find(12)).thenReturn(approval())
+
+        // when
+        alerting.fromAuditLogs(
+            listOf(
+                log("approval.request", actorId = "5", result = AuditResult.PENDING),
+                log("approval.execute"),
+                log("approval.execute", result = AuditResult.FAILED, reason = "권한이 회수되었습니다"),
+                log("issue.assign", after = """{"id":3,"assigneeId":"7","title":"재생 멈춤"}""", resourceId = "3"),
+            ),
+        )
+
+        // then
+        assertEquals(listOf(AlertLevel.INFO, AlertLevel.ERROR), sent.map { it.level })
+        assertEquals("approval:APPROVAL_REQUEST:12", sent[0].key)
+        assertTrue(sent[0].lines.contains("채널: TVN"))
+        assertEquals("승인한 작업을 실행하지 못했습니다", sent[1].title)
     }
 }

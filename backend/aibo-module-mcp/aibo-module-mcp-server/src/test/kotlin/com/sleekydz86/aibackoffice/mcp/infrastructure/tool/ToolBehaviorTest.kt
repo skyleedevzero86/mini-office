@@ -117,7 +117,7 @@ class ToolBehaviorTest {
         // given
         val rows = (1..20).map { mapOf<String, Any?>("id" to it.toLong(), "title" to "이슈 $it") }
         val headers = HttpHeaders().apply { set("x-total-count", "57") }
-        whenever(operation.issues(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), eq(0), eq(ToolList.MAX_ITEMS)))
+        whenever(operation.issues(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), eq(0), eq(ToolList.MAX_ITEMS), anyOrNull()))
             .thenReturn(ResponseEntity(rows, headers, 200))
 
         // when

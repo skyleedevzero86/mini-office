@@ -4,7 +4,10 @@ import com.sleekydz86.aibackoffice.agent.domain.ChatMessage
 import com.sleekydz86.aibackoffice.agent.domain.MessageRole
 import com.sleekydz86.aibackoffice.agent.domain.ToolCallStatus
 import com.sleekydz86.aibackoffice.agent.domain.ToolInvocationRecord
+import com.sleekydz86.aibackoffice.common.AlertLevel
 import com.sleekydz86.aibackoffice.common.ErrorCode
+import com.sleekydz86.aibackoffice.common.ServiceAlert
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUser
 import org.slf4j.LoggerFactory
 import tools.jackson.databind.json.JsonMapper
@@ -21,6 +24,8 @@ class AgentLoop(
     private val store: ConversationStore,
     private val jsonMapper: JsonMapper,
     private val limits: AgentLimits,
+    private val alerts: ServiceAlerts = ServiceAlerts.NONE,
+    private val budget: TokenBudget = TokenBudget.NONE,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -52,6 +57,7 @@ class AgentLoop(
             val reply = callModel(LlmRequest(systemPrompt, working.toList(), toolSpecs), sink) ?: return
             inputTokens += reply.usage.inputTokens
             outputTokens += reply.usage.outputTokens
+            budget.record((reply.usage.inputTokens + reply.usage.outputTokens).toLong())
             val messageId = store.insertMessage(conversationId, MessageRole.ASSISTANT, reply.text, reply.usage)
             if (reply.toolCalls.isEmpty()) {
                 sink.done(messageId, inputTokens, outputTokens, toolCalls)
@@ -125,6 +131,19 @@ class AgentLoop(
                     continue
                 }
                 log.warn("모델 호출에 실패했습니다. 모델 {}", llm.modelName, e)
+                alerts.send(
+                    ServiceAlert(
+                        key = "agent.llm:${llm.modelName}",
+                        level = AlertLevel.ERROR,
+                        title = if (timeout) "AI 모델 응답이 시간 안에 오지 않았습니다" else "AI 모델 호출에 실패했습니다",
+                        lines = listOf(
+                            "모델: ${llm.modelName}",
+                            "시도: ${attempt}번",
+                            "이유: ${e.message ?: e.javaClass.simpleName}",
+                            "사용자는 대화 화면에서 오류 안내를 받았습니다.",
+                        ),
+                    ),
+                )
                 sink.error(ErrorCode.UPSTREAM_FAILED.name, if (timeout) MODEL_TIMEOUT else MODEL_FAILED)
                 return null
             }

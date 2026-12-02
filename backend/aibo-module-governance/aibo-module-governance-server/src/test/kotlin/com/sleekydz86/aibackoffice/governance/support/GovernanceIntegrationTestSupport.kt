@@ -75,7 +75,7 @@ abstract class GovernanceIntegrationTestSupport {
             .withDatabaseName("governance_db")
             .withUsername("governance_app")
             .withPassword("governance_app")
-            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci")
+            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--log-bin-trust-function-creators=1")
             .apply { start() }
 
         @JvmStatic

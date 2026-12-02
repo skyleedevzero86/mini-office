@@ -15,12 +15,16 @@ import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbMapper;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbModels;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,6 +35,11 @@ public class TmdbService {
     private static final String DETAIL_LANGUAGE_EN = "en-US";
     private static final int CAST_LIMIT = 12;
     private static final int CACHE_LIMIT = 500;
+    private static final int SEARCH_LIMIT = 20;
+    private static final int DETAIL_LIMIT = 5;
+    private static final String KOREA = "KR";
+    private static final int THEATRICAL = 3;
+    private static final Logger log = LoggerFactory.getLogger(TmdbService.class);
 
     private final TmdbClient client;
     private final TmdbMapper tmdbMapper;
@@ -82,16 +91,59 @@ public class TmdbService {
         String provider = tv ? "TMDB_TV" : "TMDB_MOVIE";
         TmdbModels.SearchPage page = client.search(tv ? "tv" : "movie", query.trim(), year, properties.language());
         List<TmdbModels.SearchItem> results = page.results() == null ? List.of() : page.results();
-        return results.stream().limit(20).map(item -> new TmdbViews.Candidate(
-                provider,
-                item.id(),
-                tv ? item.name() : item.title(),
-                tv ? item.originalName() : item.originalTitle(),
-                tv ? item.firstAirDate() : item.releaseDate(),
-                client.imageUrl(item.posterPath(), "w185"),
-                item.overview(),
-                item.voteAverage(),
-                catalogMapper.findTitleIdByExternalId(provider, String.valueOf(item.id())))).toList();
+        List<TmdbModels.SearchItem> limited = results.stream().limit(SEARCH_LIMIT).toList();
+        List<TmdbViews.Candidate> candidates = new ArrayList<>();
+        for (int index = 0; index < limited.size(); index++) {
+            TmdbModels.SearchItem item = limited.get(index);
+            Facts facts = index < DETAIL_LIMIT ? facts(tv, item.id()) : Facts.EMPTY;
+            candidates.add(new TmdbViews.Candidate(
+                    provider,
+                    item.id(),
+                    tv ? item.name() : item.title(),
+                    tv ? item.originalName() : item.originalTitle(),
+                    tv ? item.firstAirDate() : item.releaseDate(),
+                    client.imageUrl(item.posterPath(), "w185"),
+                    item.overview(),
+                    item.voteAverage(),
+                    catalogMapper.findTitleIdByExternalId(provider, String.valueOf(item.id())),
+                    facts.koreaReleaseDate(),
+                    facts.runtimeMin(),
+                    facts.imdbId()));
+        }
+        return candidates;
+    }
+
+    private Facts facts(boolean tv, long tmdbId) {
+        try {
+            if (tv) {
+                TmdbModels.Tv detail = cached("tv:" + tmdbId + ":" + properties.language(), () -> client.tv(tmdbId, properties.language()));
+                Integer runtime = detail.episodeRunTime() == null || detail.episodeRunTime().isEmpty() ? null : detail.episodeRunTime().getFirst();
+                return new Facts(null, runtime, detail.externalIds() == null ? null : blankToNull(detail.externalIds().imdbId()));
+            }
+            TmdbModels.Movie detail = cached("movie-facts:" + tmdbId + ":" + properties.language(),
+                    () -> client.movieFacts(tmdbId, properties.language()));
+            Integer runtime = detail.runtime() == null || detail.runtime() <= 0 ? null : detail.runtime();
+            return new Facts(koreaReleaseDate(detail.releaseDates()), runtime, blankToNull(detail.imdbId()));
+        } catch (BusinessException exception) {
+            log.warn("TMDB 상세를 불러오지 못해 후보 {}번의 한국 개봉일과 상영 시간과 IMDb ID를 비워 둡니다. 사유: {}", tmdbId, exception.getMessage());
+            return Facts.EMPTY;
+        }
+    }
+
+    private static String koreaReleaseDate(TmdbModels.ReleaseDates releaseDates) {
+        if (releaseDates == null || releaseDates.results() == null) {
+            return null;
+        }
+        List<TmdbModels.ReleaseDate> korea = releaseDates.results().stream()
+                .filter(country -> KOREA.equalsIgnoreCase(country.country()) && country.releaseDates() != null)
+                .flatMap(country -> country.releaseDates().stream())
+                .filter(date -> date.releaseDate() != null && date.releaseDate().length() >= 10)
+                .toList();
+        Comparator<TmdbModels.ReleaseDate> earliest = Comparator.comparing(TmdbModels.ReleaseDate::releaseDate);
+        return korea.stream().filter(date -> Objects.equals(date.type(), THEATRICAL)).min(earliest)
+                .or(() -> korea.stream().min(earliest))
+                .map(date -> date.releaseDate().substring(0, 10))
+                .orElse(null);
     }
 
     public TmdbViews.ApplyResult apply(long titleId) {
@@ -209,5 +261,9 @@ public class TmdbService {
     }
 
     private record Cached(Object value, Instant expiresAt) {
+    }
+
+    private record Facts(String koreaReleaseDate, Integer runtimeMin, String imdbId) {
+        static final Facts EMPTY = new Facts(null, null, null);
     }
 }

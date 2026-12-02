@@ -80,6 +80,7 @@ class ConsistencyCheckService(
                 contentId = slot.contentId,
                 title = "게시된 편성의 작품이 숨김 상태입니다. 슬롯 ${slot.slotId}번, 작품 ${slot.contentId}번",
                 description = description(slot),
+                channelCode = slot.channelCode,
             ),
         )
         store.attachIssue(recorded.finding.id, issue.id)

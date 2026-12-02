@@ -1,5 +1,7 @@
 package com.sleekydz86.aibackoffice.mcp.application.tool
 
+import kotlin.math.abs
+
 data class TitleFacts(
     val titleId: Long,
     val titleType: String?,
@@ -8,6 +10,8 @@ data class TitleFacts(
     val releaseYear: Int?,
     val runtimeMin: Int?,
     val externalIds: Map<String, String>,
+    val originSystem: String? = null,
+    val originKey: String? = null,
 ) {
     val tmdbProvider: String get() = if (titleType == SERIES) TmdbCandidateMatcher.TMDB_TV else TmdbCandidateMatcher.TMDB_MOVIE
 
@@ -29,6 +33,9 @@ data class TmdbCandidateFacts(
     val originalTitle: String?,
     val releaseYear: Int?,
     val linkedTitleId: Long?,
+    val koreaReleaseYear: Int? = null,
+    val runtimeMin: Int? = null,
+    val imdbId: String? = null,
 )
 
 enum class MatchDecision { LINK, HOLD, ALREADY_LINKED }
@@ -37,6 +44,9 @@ data class CandidateEvidence(
     val provider: String,
     val tmdbId: String,
     val releaseYear: Int?,
+    val koreaReleaseYear: Int?,
+    val runtimeMin: Int?,
+    val imdbId: String?,
     val linkedTitleId: Long?,
     val strong: Boolean,
     val matched: List<String>,
@@ -47,6 +57,9 @@ data class CandidateEvidence(
         "provider" to provider,
         "tmdbId" to tmdbId,
         "releaseYear" to releaseYear,
+        "koreaReleaseYear" to koreaReleaseYear,
+        "runtimeMin" to runtimeMin,
+        "imdbId" to imdbId,
         "linkedTitleId" to linkedTitleId,
         "strong" to strong,
         "matched" to matched,
@@ -73,6 +86,9 @@ object TmdbCandidateMatcher {
     const val TMDB_TV = "TMDB_TV"
     val TMDB_PROVIDERS = listOf(TMDB_MOVIE, TMDB_TV)
 
+    const val IMDB = "IMDB"
+    const val RUNTIME_TOLERANCE_MIN = 10
+
     private val NOT_LETTER = Regex("[^\\p{L}\\p{N}]")
 
     fun match(title: TitleFacts, candidates: List<TmdbCandidateFacts>): MatchResult {
@@ -95,13 +111,22 @@ object TmdbCandidateMatcher {
                 MatchDecision.LINK,
                 strong.single().provider,
                 strong.single().tmdbId,
-                "제목과 개봉 연도가 맞고 다른 작품에 연결되지 않은 후보가 하나뿐입니다.",
+                "제목과 개봉 연도가 맞거나 IMDb ID가 같고, 상영 시간과 IMDb ID가 어긋나지 않으며, 다른 작품에 연결되지 않은 후보가 하나뿐입니다.",
                 evidence,
             )
-            strong.size > 1 -> hold(title, "제목과 개봉 연도가 맞는 후보가 ${strong.size}건이라 하나를 고르지 못해 보류합니다.", evidence)
+            strong.size > 1 -> hold(title, "강한 후보가 ${strong.size}건이라 하나를 고르지 못해 보류합니다.", evidence)
             evidence.isEmpty() -> hold(title, "TMDB 후보가 없어 보류합니다.", evidence)
             title.releaseYear == null -> hold(title, "우리 작품의 개봉일이 없어 후보를 확신할 수 없어 보류합니다.", evidence)
-            else -> hold(title, "제목과 개봉 연도가 모두 맞는 후보가 없어 확신이 낮으므로 보류합니다.", evidence)
+            else -> hold(title, "제목과 개봉 연도가 모두 맞거나 IMDb ID가 같은 후보가 없어 확신이 낮으므로 보류합니다.", evidence)
+        }
+    }
+
+    private fun yearDiffers(ourYear: Int, candidate: TmdbCandidateFacts): String {
+        val years = listOfNotNull(candidate.releaseYear, candidate.koreaReleaseYear).distinct().joinToString(" 과 ")
+        return if (candidate.koreaReleaseYear != null && candidate.koreaReleaseYear != candidate.releaseYear) {
+            "개봉 연도가 다릅니다 $ourYear 과 $years 한국 개봉 연도까지 봤습니다"
+        } else {
+            "개봉 연도가 다릅니다 $ourYear 과 $years"
         }
     }
 
@@ -130,7 +155,7 @@ object TmdbCandidateMatcher {
                 unchecked += "우리 작품에 개봉일이 없어 개봉 연도를 확인 못 함"
                 false
             }
-            candidate.releaseYear == null -> {
+            candidate.releaseYear == null && candidate.koreaReleaseYear == null -> {
                 unchecked += "후보에 개봉일이 없어 개봉 연도를 확인 못 함"
                 false
             }
@@ -138,16 +163,48 @@ object TmdbCandidateMatcher {
                 matched += "개봉 연도가 같습니다 ${title.releaseYear}"
                 true
             }
+            title.releaseYear == candidate.koreaReleaseYear -> {
+                matched += "한국 개봉 연도가 같습니다 ${title.releaseYear}"
+                true
+            }
             else -> {
-                differs += "개봉 연도가 다릅니다 ${title.releaseYear} 과 ${candidate.releaseYear}"
+                differs += yearDiffers(title.releaseYear, candidate)
                 false
             }
         }
 
-        unchecked += if (title.runtimeMin == null) {
-            "상영 시간은 우리 작품에도 없고 TMDB 검색 결과에도 없어 확인 못 함"
-        } else {
-            "상영 시간 ${title.runtimeMin}분은 TMDB 검색 결과에 없어 확인 못 함"
+        val runtimeDiffers = when {
+            title.runtimeMin == null && candidate.runtimeMin == null -> {
+                unchecked += "상영 시간은 우리 작품에도 없고 TMDB 후보에도 없어 확인 못 함"
+                false
+            }
+            title.runtimeMin == null -> {
+                unchecked += "우리 작품에 상영 시간이 없어 확인 못 함"
+                false
+            }
+            candidate.runtimeMin == null -> {
+                unchecked += "상영 시간 ${title.runtimeMin}분은 TMDB 후보에 없어 확인 못 함"
+                false
+            }
+            abs(title.runtimeMin - candidate.runtimeMin) <= RUNTIME_TOLERANCE_MIN -> {
+                matched += "상영 시간이 비슷합니다 ${title.runtimeMin}분 과 ${candidate.runtimeMin}분"
+                false
+            }
+            else -> {
+                differs += "상영 시간이 ${RUNTIME_TOLERANCE_MIN}분 넘게 다릅니다 ${title.runtimeMin}분 과 ${candidate.runtimeMin}분"
+                true
+            }
+        }
+
+        val ourImdb = title.externalIds[IMDB]?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val theirImdb = candidate.imdbId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val imdbSame = ourImdb != null && ourImdb == theirImdb
+        val imdbDiffers = ourImdb != null && theirImdb != null && ourImdb != theirImdb
+        when {
+            imdbSame -> matched += "IMDb ID가 같습니다 ${candidate.imdbId}"
+            imdbDiffers -> differs += "IMDb ID가 다릅니다 ${title.externalIds[IMDB]} 과 ${candidate.imdbId}"
+            ourImdb == null && theirImdb != null -> unchecked += "우리 작품에 IMDb ID가 없어 확인 못 함"
+            ourImdb != null -> unchecked += "TMDB 후보에 IMDb ID가 없어 확인 못 함"
         }
 
         val linkedElsewhere = candidate.linkedTitleId != null && candidate.linkedTitleId != title.titleId
@@ -157,8 +214,11 @@ object TmdbCandidateMatcher {
             provider = candidate.provider,
             tmdbId = candidate.tmdbId,
             releaseYear = candidate.releaseYear,
+            koreaReleaseYear = candidate.koreaReleaseYear,
+            runtimeMin = candidate.runtimeMin,
+            imdbId = candidate.imdbId,
             linkedTitleId = candidate.linkedTitleId,
-            strong = titleSame && yearSame && !linkedElsewhere,
+            strong = ((titleSame && yearSame) || imdbSame) && !runtimeDiffers && !imdbDiffers && !linkedElsewhere,
             matched = matched,
             differs = differs,
             unchecked = unchecked,

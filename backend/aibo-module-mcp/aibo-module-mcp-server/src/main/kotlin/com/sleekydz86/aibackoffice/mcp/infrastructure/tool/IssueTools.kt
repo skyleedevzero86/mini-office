@@ -33,13 +33,14 @@ object IssueValues {
 class IssueSearchTool(private val clients: DownstreamClients) : BaseTool(
     "issue_search",
     "이슈 찾기",
-    "유형, 심각도, 상태, 작품 번호, 검색어로 이슈를 찾는다. 제목과 본문은 사람이 쓴 글이라 untrusted 칸에 담긴다.",
+    "유형, 심각도, 상태, 작품 번호, 검색어, 담당 채널로 이슈를 찾는다. 내가 맡은 채널의 이슈와 채널이 없는 공통 이슈만 나온다. 제목과 본문은 사람이 쓴 글이라 untrusted 칸에 담긴다.",
     ToolSchemas.obj(
         "type" to ToolSchemas.choice("이슈 유형", IssueValues.TYPES.sorted()),
         "severity" to ToolSchemas.choice("심각도", IssueValues.SEVERITIES.sorted()),
         "status" to ToolSchemas.choice("상태", IssueValues.STATUSES.sorted()),
         "contentId" to ToolSchemas.integer("작품 번호", 1),
         "q" to ToolSchemas.string("제목 검색어", 100),
+        "channelCode" to ToolSchemas.string("담당 채널 코드. 내가 맡은 채널만 고를 수 있다", 20),
         ToolSchemas.limit(),
     ),
 ) {
@@ -54,6 +55,7 @@ class IssueSearchTool(private val clients: DownstreamClients) : BaseTool(
                 args.string("q"),
                 0,
                 ToolList.limit(args.int("limit")),
+                args.string("channelCode"),
             ),
         )
         val parts = list.items.map(IssueValues::split)
@@ -83,13 +85,14 @@ class IssueGetTool(private val clients: DownstreamClients) : BaseTool(
 class IssueCreateTool(private val clients: DownstreamClients) : BaseTool(
     "issue_create",
     "이슈 등록",
-    "재생 오류, 메타 오류, 권리 문제 이슈를 등록한다.",
+    "재생 오류, 메타 오류, 권리 문제 이슈를 등록한다. 담당 채널을 적으면 그 채널을 맡은 사람만 이슈를 본다. 채널은 내가 맡은 채널만 적을 수 있고 비우면 공통 이슈가 된다.",
     ToolSchemas.obj(
         "type" to ToolSchemas.choice("이슈 유형", IssueValues.TYPES.sorted()),
         "severity" to ToolSchemas.choice("심각도", IssueValues.SEVERITIES.sorted()),
         "contentId" to ToolSchemas.integer("작품 번호", 1),
         "title" to ToolSchemas.string("제목", IssueValues.MAX_TITLE),
         "description" to ToolSchemas.string("본문", IssueValues.MAX_TEXT),
+        "channelCode" to ToolSchemas.string("담당 채널 코드", 20),
         required = listOf("type", "severity", "title", "description"),
     ),
 ) {
@@ -102,6 +105,7 @@ class IssueCreateTool(private val clients: DownstreamClients) : BaseTool(
                 contentId = args.long("contentId"),
                 title = args.requireText("title", IssueValues.MAX_TITLE),
                 description = args.requireText("description", IssueValues.MAX_TEXT),
+                channelCode = args.string("channelCode"),
             ),
             call.idempotencyKey,
         )

@@ -66,4 +66,21 @@
          ORDER BY id
     </select>
 
+    <insert id="insertAuditLog" useGeneratedKeys="true" keyProperty="key.id">
+        INSERT INTO audit_logs (actor_type, actor_id, service, action, result, created_at)
+        VALUES ('HUMAN', '7', 'governance', 'test.append_only', 'SUCCESS', NOW(6))
+    </insert>
+
+    <update id="updateAuditLogReason">
+        UPDATE audit_logs SET reason = '고친 값' WHERE id = #{id}
+    </update>
+
+    <delete id="deleteAuditLog">
+        DELETE FROM audit_logs WHERE id = #{id}
+    </delete>
+
+    <select id="countAuditLog" resultType="long">
+        SELECT COUNT(*) FROM audit_logs WHERE id = #{id} AND reason IS NULL
+    </select>
+
 </mapper>

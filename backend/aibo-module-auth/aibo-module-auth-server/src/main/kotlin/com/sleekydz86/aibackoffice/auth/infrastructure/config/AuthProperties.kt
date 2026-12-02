@@ -16,5 +16,7 @@ data class AuthProperties(
     val loginFailureLimit: Int = 5,
     val loginLockDuration: Duration = Duration.ofMinutes(10),
     val seedPassword: String = "",
+    val signupRateLimit: Int = 10,
+    val signupRateWindow: Duration = Duration.ofHours(1),
     val serviceClients: Map<String, String> = emptyMap(),
 )

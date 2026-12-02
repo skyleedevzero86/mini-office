@@ -5,4 +5,5 @@ plugins {
 
 dependencies {
     api("tools.jackson.core:jackson-databind")
+    api("io.swagger.core.v3:swagger-annotations-jakarta")
 }

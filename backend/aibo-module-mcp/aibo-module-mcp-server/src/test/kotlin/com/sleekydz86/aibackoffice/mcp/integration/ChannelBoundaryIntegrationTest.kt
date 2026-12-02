@@ -67,11 +67,11 @@ class ChannelBoundaryIntegrationTest : McpIntegrationSupport() {
     }
 
     @Test
-    @DisplayName("이슈 찾기는 채널 값을 받지 않고 사용자 본인 토큰으로만 아래 서비스를 부른다")
+    @DisplayName("이슈 찾기는 받은 채널 값을 그대로 넘기고 채널 검사는 사용자 본인 토큰으로 operation 이 한다")
     fun issueSearchForwardsUserToken() {
         // given
         val token = userToken("21", operatorPerms, listOf("TVN"))
-        whenever(operation.issues(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any(), any()))
+        whenever(operation.issues(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any(), any(), anyOrNull()))
             .thenReturn(listed(mapOf("id" to 5, "type" to "PLAYBACK_ERROR", "title" to "재생 안 됨", "description" to "본문")))
 
         // when
@@ -79,7 +79,7 @@ class ChannelBoundaryIntegrationTest : McpIntegrationSupport() {
 
         // then
         assertEquals(true, result["ok"])
-        verify(operation).issues(eq(null), eq(null), eq("OPEN"), eq(null), eq(null), eq(0), eq(20))
+        verify(operation).issues(eq(null), eq(null), eq("OPEN"), eq(null), eq(null), eq(0), eq(20), eq("MNET"))
         val forwarded = argumentCaptor<LoginUser>()
         verify(clients).operation(forwarded.capture())
         assertEquals(token, forwarded.firstValue.rawToken)

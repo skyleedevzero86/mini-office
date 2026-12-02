@@ -50,8 +50,21 @@ public final class TmdbModels {
             @JsonProperty("imdb_id") String imdbId,
             String homepage,
             String status,
-            Credits credits
+            Credits credits,
+            @JsonProperty("release_dates") ReleaseDates releaseDates
     ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReleaseDates(List<CountryReleases> results) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CountryReleases(@JsonProperty("iso_3166_1") String country, @JsonProperty("release_dates") List<ReleaseDate> releaseDates) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReleaseDate(@JsonProperty("release_date") String releaseDate, Integer type) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

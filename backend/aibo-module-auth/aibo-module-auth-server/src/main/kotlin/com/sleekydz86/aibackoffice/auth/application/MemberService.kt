@@ -6,10 +6,14 @@ import com.sleekydz86.aibackoffice.auth.infrastructure.config.AuthProperties
 import com.sleekydz86.aibackoffice.auth.infrastructure.persistence.RefreshTokenRepository
 import com.sleekydz86.aibackoffice.auth.infrastructure.persistence.TeamRepository
 import com.sleekydz86.aibackoffice.auth.infrastructure.persistence.UserRepository
+import com.sleekydz86.aibackoffice.common.AlertLevel
 import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
+import com.sleekydz86.aibackoffice.common.ServiceAlert
+import com.sleekydz86.aibackoffice.common.ServiceAlerts
 import com.sleekydz86.aibackoffice.framework.redis.core.RedisTokenRevocationChecker
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUser
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
@@ -17,13 +21,42 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
+@Schema(description = "회원 가입 신청 요청입니다. 모든 필드가 필요합니다.")
 data class SignupCommand(
+    @field:Schema(
+        description = "로그인에 쓸 이메일입니다. 앞뒤 공백을 지우고 소문자로 바꿔 저장합니다. 형식이 맞아야 하고 200자를 넘을 수 없으며 다른 계정과 겹칠 수 없습니다.",
+        example = "newuser@demo.local",
+        maxLength = 200,
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
     val email: String?,
+    @field:Schema(
+        description = "비밀번호입니다. 8자 이상 72자 이하이고 글자와 숫자가 모두 들어가야 합니다.",
+        example = "********",
+        minLength = 8,
+        maxLength = 72,
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
     val password: String?,
+    @field:Schema(description = "이름입니다. 앞뒤 공백을 지운 뒤 100자를 넘을 수 없습니다.", example = "김편성", maxLength = 100, requiredMode = Schema.RequiredMode.REQUIRED)
     val name: String?,
+    @field:Schema(
+        description = "사원번호입니다. 앞뒤 공백을 지운 뒤 30자를 넘을 수 없고 다른 계정과 겹칠 수 없습니다.",
+        example = "E20261201",
+        maxLength = 30,
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
     val employeeNo: String?,
+    @field:Schema(
+        description = "연락처입니다. 숫자와 하이픈만 쓸 수 있고 8자 이상 20자 이하입니다.",
+        example = "010-1234-5678",
+        pattern = "^[0-9-]{8,20}$",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
     val phone: String?,
+    @field:Schema(description = "직급입니다. 앞뒤 공백을 지운 뒤 50자를 넘을 수 없습니다.", example = "선임", maxLength = 50, requiredMode = Schema.RequiredMode.REQUIRED)
     val position: String?,
+    @field:Schema(description = "소속 팀 번호입니다. 팀 목록 조회 주소에서 받은 id 를 보냅니다. 없는 팀이면 거절합니다.", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
     val teamId: Long?,
 )
 
@@ -37,6 +70,7 @@ class MemberService(
     private val passwordEncoder: PasswordEncoder,
     private val revocation: RedisTokenRevocationChecker,
     private val properties: AuthProperties,
+    private val alerts: ServiceAlerts = ServiceAlerts.NONE,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -77,6 +111,19 @@ class MemberService(
             throw BusinessException(ErrorCode.CONFLICT, "이미 가입한 이메일이나 사원번호입니다.")
         }
         log.info("회원 가입 신청을 받았습니다. 사용자={} 팀={}", saved.id, team.name)
+        alerts.send(
+            ServiceAlert(
+                key = "auth.signup:${saved.requireId()}",
+                level = AlertLevel.INFO,
+                title = "회원 가입 신청이 들어왔습니다",
+                lines = listOf(
+                    "계정 번호: ${saved.requireId()}",
+                    "이메일: ${ServiceAlerts.maskEmail(email)}",
+                    "팀: ${team.name}",
+                    "백오피스 회원 관리 메뉴에서 승인하거나 탈퇴 처리하세요.",
+                ),
+            ),
+        )
         return SignupView(saved.requireId(), saved.email, saved.name, saved.status.name)
     }
 

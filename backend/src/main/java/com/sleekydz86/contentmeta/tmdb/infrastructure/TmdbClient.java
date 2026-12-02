@@ -41,6 +41,12 @@ public class TmdbClient {
                 .queryParam("append_to_response", "credits")).build(movieId), TmdbModels.Movie.class, "movie " + movieId);
     }
 
+    public TmdbModels.Movie movieFacts(long movieId, String language) {
+        return get(uri -> withAuth(uri.path("/movie/{id}")
+                .queryParam("language", language)
+                .queryParam("append_to_response", "release_dates")).build(movieId), TmdbModels.Movie.class, "movie " + movieId);
+    }
+
     public TmdbModels.Tv tv(long tvId, String language) {
         return get(uri -> withAuth(uri.path("/tv/{id}")
                 .queryParam("language", language)

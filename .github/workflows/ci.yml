@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - master
+      - chor/dev
   pull_request:
+    branches:
+      - master
+      - chor/dev
 
 jobs:
   backend:
