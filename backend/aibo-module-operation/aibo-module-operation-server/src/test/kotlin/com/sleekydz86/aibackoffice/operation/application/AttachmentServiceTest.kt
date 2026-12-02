@@ -17,8 +17,10 @@ import com.sleekydz86.aibackoffice.operation.domain.Issue
 import com.sleekydz86.aibackoffice.operation.domain.IssueAttachment
 import com.sleekydz86.aibackoffice.operation.domain.IssueType
 import com.sleekydz86.aibackoffice.operation.domain.Severity
+import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IdempotencyStore
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueAttachmentRepository
 import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueRepository
+import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.StoredResponse
 import java.io.ByteArrayInputStream
 import java.net.URI
 import java.time.Clock
@@ -30,17 +32,20 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 
 class AttachmentServiceTest {
 
@@ -147,5 +152,36 @@ class AttachmentServiceTest {
         // then
         assertEquals("http://localhost:9000/f?sig=1", list.single().downloadUrl)
         assertEquals(LocalDateTime.of(2026, 12, 4, 10, 10), list.single().downloadExpiresAt?.toLocalDateTime())
+    }
+
+    @Test
+    @DisplayName("같은 멱등 키로 같은 파일을 다시 올리면 새로 올리지 않고 처음 결과를 돌려주고 다른 파일이면 거절한다")
+    fun idempotentUpload() {
+        // given
+        val saved = mutableMapOf<String, StoredResponse>()
+        val store = mock<IdempotencyStore>()
+        whenever(store.find(any())).thenAnswer { saved[it.getArgument<String>(0)] }
+        whenever(store.insert(any(), any(), any(), any())).thenAnswer {
+            saved[it.getArgument(0)] = StoredResponse(it.getArgument(1), it.getArgument(2), it.getArgument(3))
+            Unit
+        }
+        val objects = mock<ObjectProvider<FileStorage>>()
+        whenever(objects.ifAvailable).thenReturn(files)
+        val jsonMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
+        val service = AttachmentService(issues, attachments, objects, rules, audit, transactions, clock, IdempotencyService(store, jsonMapper))
+        whenever(issues.findById(3)).thenReturn(Optional.of(issue()))
+        whenever(files.put(any(), any(), any(), any())).thenAnswer { StoredFile(it.getArgument(0), "image/png", 3) }
+        whenever(attachments.save(any<IssueAttachment>())).thenAnswer { (it.arguments[0] as IssueAttachment).apply { id = 41 } }
+
+        // when
+        val first = service.upload(user, 3, upload(), "attach-1")
+        val again = service.upload(user, 3, upload(), "attach-1")
+        val other = assertThrows<BusinessException> { service.upload(user, 3, upload(size = 5), "attach-1") }
+
+        // then
+        assertEquals(41L, first.id)
+        assertEquals(41L, again.id)
+        assertEquals(ErrorCode.IDEMPOTENCY_MISMATCH, other.code)
+        verify(files, times(1)).put(any(), any(), any(), any())
     }
 }

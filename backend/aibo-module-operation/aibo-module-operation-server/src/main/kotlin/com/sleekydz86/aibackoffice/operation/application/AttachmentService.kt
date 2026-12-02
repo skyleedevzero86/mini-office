@@ -15,7 +15,9 @@ import com.sleekydz86.aibackoffice.operation.infrastructure.persistence.IssueRep
 import io.swagger.v3.oas.annotations.media.Schema
 import java.io.InputStream
 import java.time.Clock
+import java.security.MessageDigest
 import java.time.LocalDateTime
+import java.util.HexFormat
 import java.time.OffsetDateTime
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
@@ -72,10 +74,39 @@ class AttachmentService(
     private val audit: AuditRecorder,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
+    private val idempotency: IdempotencyService? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun upload(user: LoginUser, issueId: Long, upload: AttachmentUpload): AttachmentView {
+    fun upload(user: LoginUser, issueId: Long, upload: AttachmentUpload, idempotencyKey: String? = null): AttachmentView {
+        val service = idempotency
+        if (service == null || idempotencyKey.isNullOrBlank()) return store(user, issueId, upload)
+        val request = mapOf(
+            "issueId" to issueId,
+            "fileName" to upload.fileName,
+            "contentType" to upload.contentType,
+            "sizeBytes" to upload.sizeBytes,
+            "sha256" to sha256(upload),
+        )
+        return service.execute(user, idempotencyKey, "issue.attachment.upload", request, AttachmentView::class.java) {
+            store(user, issueId, upload)
+        }
+    }
+
+    private fun sha256(upload: AttachmentUpload): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        upload.open().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest())
+    }
+
+    private fun store(user: LoginUser, issueId: Long, upload: AttachmentUpload): AttachmentView {
         SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_WRITE)
         val files = requireStorage()
         requireVisibleIssue(user, issueId)
@@ -154,6 +185,7 @@ class AttachmentService(
     }
 
     companion object {
+        private const val BUFFER_SIZE = 8192
         private const val RESOURCE_TYPE = "issue_attachment"
         private const val MAX_PER_ISSUE = 20L
     }

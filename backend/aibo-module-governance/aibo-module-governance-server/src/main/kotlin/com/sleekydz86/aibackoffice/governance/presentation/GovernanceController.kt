@@ -201,6 +201,7 @@ class GovernanceController(
         summary = "승인 요청 만들기",
         description = "사람이 화면에서 위험한 툴을 바로 실행하지 않고 승인 요청으로 올립니다. 로그인만 하면 부를 수 있지만, 툴 정책의 필요 권한을 가지고 있어야 합니다. 필요 권한이 approval:read:self 인 툴은 누구나 올릴 수 있습니다. " +
             "툴 정책이 있어야 하고, 사용 중이어야 하며, 위험도가 WRITE_HIGH 여야 합니다. 인자에 channelCode 가 있으면 대문자로 바꾸어 요청 대상 채널로 저장하고, 요청한 사람이 그 채널을 맡고 있어야 합니다. " +
+            "schedule_ 로 시작하는 편성 툴에 slotId 가 있으면 요청한 사람의 토큰으로 operation 에서 그 편성을 읽어 실제 채널을 요청 대상 채널로 저장합니다. channelCode 를 함께 적었는데 편성의 채널과 다르면 거절합니다. " +
             "새 요청은 PENDING 상태로 저장됩니다. 툴 정책의 승인 대기 시간이 지나면 만료 처리기가 기본 1분마다 돌며 EXPIRED 로 바꿉니다. 대기 시간이 0 이면 1440분을 씁니다. " +
             "approval.request 감사 기록이 PENDING 결과로 남고, approval:decide 권한을 가진 사람 가운데 대상 채널을 맡은 사람에게 APPROVAL_REQUEST 알림이 갑니다. 대상 채널이 없으면 approval:decide 권한을 가진 사람 모두가 받고, 요청한 본인은 받지 않습니다. " +
             "Idempotency-Key 머리글을 주면 같은 사람이 같은 키로 다시 보냈을 때 새로 만들지 않고 처음 만든 요청을 그대로 돌려줍니다. 이때 본문이 달라도 비교하지 않습니다. 머리글이 없으면 보낼 때마다 새 요청을 만듭니다.",
@@ -209,7 +210,7 @@ class GovernanceController(
         ApiResponse(responseCode = "200", description = "만든 승인 요청이나, 같은 멱등 키로 이미 만든 승인 요청을 돌려줍니다."),
         ApiResponse(
             responseCode = "400",
-            description = "VALIDATION_FAILED toolName 이 비었거나, 승인을 거치지 않아도 되는 툴이거나, 이유가 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
+            description = "VALIDATION_FAILED toolName 이 비었거나, 승인을 거치지 않아도 되는 툴이거나, 적은 channelCode 가 편성의 실제 채널과 다르거나, 이유가 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
         ApiResponse(
@@ -219,12 +220,22 @@ class GovernanceController(
         ),
         ApiResponse(
             responseCode = "403",
-            description = "PERMISSION_DENIED 툴 정책의 필요 권한이 없으면 납니다. TOOL_DISABLED 사용이 꺼진 툴이면 납니다. SCOPE_DENIED 인자의 channelCode 채널을 맡고 있지 않으면 납니다.",
+            description = "PERMISSION_DENIED 툴 정책의 필요 권한이 없으면 납니다. TOOL_DISABLED 사용이 꺼진 툴이면 납니다. SCOPE_DENIED 인자의 channelCode 채널이나 편성의 실제 채널을 맡고 있지 않거나 편성을 볼 권한이 없으면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
         ApiResponse(
             responseCode = "404",
-            description = "NOT_FOUND 없는 툴 이름이면 납니다.",
+            description = "NOT_FOUND 없는 툴 이름이거나 slotId 편성을 찾을 수 없으면 납니다.",
+            content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+        ),
+        ApiResponse(
+            responseCode = "502",
+            description = "UPSTREAM_FAILED 편성 채널을 operation 에 확인하지 못하면 납니다. 승인 요청은 만들어지지 않습니다.",
+            content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+        ),
+        ApiResponse(
+            responseCode = "503",
+            description = "SERVICE_NOT_CONFIGURED operation 주소 설정이 비어 있어 편성 채널을 확인할 수 없으면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
     )

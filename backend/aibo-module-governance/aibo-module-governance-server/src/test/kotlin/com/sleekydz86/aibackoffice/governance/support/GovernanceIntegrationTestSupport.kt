@@ -1,5 +1,7 @@
 package com.sleekydz86.aibackoffice.governance.support
 
+import com.sleekydz86.aibackoffice.governance.application.RecipientDirectory
+import com.sleekydz86.aibackoffice.governance.application.SlotChannelResolver
 import com.sleekydz86.aibackoffice.governance.infrastructure.client.ApprovalExecutor
 import com.sleekydz86.aibackoffice.governance.infrastructure.client.ConsistencyIssueReporter
 import com.sleekydz86.aibackoffice.governance.infrastructure.client.DelegatedTokenIssuer
@@ -37,6 +39,12 @@ abstract class GovernanceIntegrationTestSupport {
 
     @MockitoBean
     protected lateinit var issueReporter: ConsistencyIssueReporter
+
+    @MockitoBean
+    protected lateinit var slotChannels: SlotChannelResolver
+
+    @MockitoBean
+    protected lateinit var recipients: RecipientDirectory
 
     @Autowired
     protected lateinit var context: WebApplicationContext

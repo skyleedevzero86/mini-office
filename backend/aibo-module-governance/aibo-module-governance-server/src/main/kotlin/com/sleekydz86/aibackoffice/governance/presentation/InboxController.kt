@@ -86,6 +86,16 @@ class InboxController(private val inboxService: InboxService) {
             description = "PERMISSION_DENIED 서비스 토큰으로 부르면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
+        ApiResponse(
+            responseCode = "502",
+            description = "UPSTREAM_FAILED auth 서비스가 응답하지 않아 받는 사람을 확인하지 못하면 납니다. 메시지는 저장되지 않으니 잠시 뒤 다시 보내면 됩니다.",
+            content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+        ),
+        ApiResponse(
+            responseCode = "503",
+            description = "SERVICE_NOT_CONFIGURED governance가 auth에 받는 사람을 물을 때 쓰는 서비스 계정 설정이 비어 있으면 납니다.",
+            content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+        ),
     )
     @GetMapping("/messages")
     fun messages(
@@ -107,13 +117,13 @@ class InboxController(private val inboxService: InboxService) {
         summary = "메시지 보내기",
         description = "다른 직원 한 명에게 메시지를 보냅니다. 로그인만 하면 부를 수 있고 따로 필요한 권한은 없습니다. 서비스 토큰으로는 보낼 수 없습니다. " +
             "자기 자신에게는 보낼 수 없고, 내용은 앞뒤 공백을 빼고 1자부터 2000자까지입니다. 보낸 사람 이름은 내 로그인 이름으로 남습니다. " +
-            "받는 사람 번호가 실제로 있는 사용자인지는 확인하지 않습니다. 새 메시지는 읽지 않은 상태로 저장되고 감사 기록은 남지 않습니다.",
+            "보내기 전에 auth에 물어 받는 사람이 실제로 있고 사용 중인 계정인지 확인합니다. 승인 대기, 정지, 탈퇴 계정에게는 보낼 수 없습니다. 새 메시지는 읽지 않은 상태로 저장되고 감사 기록은 남지 않습니다.",
     )
     @ApiResponses(
         ApiResponse(responseCode = "201", description = "보낸 메시지를 돌려줍니다."),
         ApiResponse(
             responseCode = "400",
-            description = "VALIDATION_FAILED 받는 사람이 비었거나 0 이하이거나, 자기 자신이거나, 내용이 비었거나 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
+            description = "VALIDATION_FAILED 받는 사람이 비었거나 0 이하이거나, 자기 자신이거나, 없는 사용자이거나, 승인 대기, 정지, 탈퇴 계정이거나, 내용이 비었거나 2000자를 넘거나, 본문을 읽을 수 없으면 납니다.",
             content = [Content(schema = Schema(implementation = ErrorResponse::class))],
         ),
         ApiResponse(

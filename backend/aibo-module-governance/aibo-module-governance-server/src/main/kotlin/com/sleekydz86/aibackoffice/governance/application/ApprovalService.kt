@@ -50,6 +50,7 @@ class ApprovalService(
     private val transactions: TransactionTemplate,
     private val properties: GovernanceProperties,
     private val clock: Clock,
+    private val slots: SlotChannelResolver = SlotChannelResolver.NONE,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -170,6 +171,20 @@ class ApprovalService(
         return expired
     }
 
+    private fun verifiedChannel(user: LoginUser, toolName: String, arguments: Map<String, Any?>, given: String?): String? {
+        if (!toolName.startsWith(SCHEDULE_TOOL_PREFIX)) return given
+        val slotId = when (val value = arguments[SLOT_ID]) {
+            is Number -> value.toLong()
+            is String -> value.trim().toLongOrNull()
+            else -> null
+        } ?: return given
+        val actual = slots.channelOf(user, slotId) ?: return given
+        if (given != null && given != actual) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "요청에 적은 채널 $given 이 편성 ${slotId}번의 채널 $actual 과 다릅니다.")
+        }
+        return actual
+    }
+
     private fun submit(
         user: LoginUser,
         toolName: String,
@@ -185,7 +200,8 @@ class ApprovalService(
         if (!policy.permits(user.perms)) {
             throw BusinessException(ErrorCode.PERMISSION_DENIED, "이 작업에는 ${policy.requiredPermission} 권한이 필요합니다.")
         }
-        source.scopeChannel?.let { SecurityFrameworkUtils.requireChannel(user, it) }
+        val scopeChannel = verifiedChannel(user, policy.toolName, arguments, source.scopeChannel)
+        scopeChannel?.let { SecurityFrameworkUtils.requireChannel(user, it) }
         val trimmedReason = reason?.trim()?.takeIf { it.isNotEmpty() }?.also {
             if (it.length > MAX_TEXT) throw BusinessException(ErrorCode.VALIDATION_FAILED, "이유는 ${MAX_TEXT}자를 넘을 수 없습니다.")
         }
@@ -203,7 +219,7 @@ class ApprovalService(
             requesterName = source.requesterName,
             requesterType = source.requesterType,
             conversationId = source.conversationId,
-            scopeChannel = source.scopeChannel,
+            scopeChannel = scopeChannel,
             reason = trimmedReason,
             status = ApprovalStatus.PENDING,
             approverId = null,
@@ -335,6 +351,8 @@ class ApprovalService(
         approvals.find(approvalId) ?: throw BusinessException(ErrorCode.NOT_FOUND, "승인 요청을 찾을 수 없습니다.")
 
     companion object {
+        private const val SCHEDULE_TOOL_PREFIX = "schedule_"
+        private const val SLOT_ID = "slotId"
         private const val RESOURCE_TYPE = "approval_request"
         private const val SYSTEM_ACTOR = "governance-scheduler"
         private const val SERVICE_NAME = "governance"

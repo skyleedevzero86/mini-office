@@ -55,7 +55,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 목록 조회",
         description = "운영 이슈를 조건에 맞춰 나눠서 돌려줍니다. 이슈 목록 화면에서 씁니다. " +
-            "필요한 권한은 issue:read 입니다. 담당 채널 제한은 없습니다. " +
+            "필요한 권한은 issue:read 입니다. 내가 맡은 채널의 이슈와 채널이 없는 공통 이슈만 나옵니다. " +
             "q 를 주면 제목이나 본문에 그 글자가 들어간 이슈를 대소문자 구분 없이 찾습니다. " +
             "전체 건수는 응답 머리글 x-total-count 로 알려 줍니다. 조회만 하므로 상태를 바꾸지 않습니다.",
     )
@@ -151,7 +151,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 상세 조회",
         description = "이슈 한 건과 그 이슈의 댓글 전체를 돌려줍니다. 댓글은 먼저 쓴 순서로 줍니다. 이슈 상세 화면에서 씁니다. " +
-            "필요한 권한은 issue:read 입니다. 담당 채널 제한은 없습니다. 조회만 하므로 상태를 바꾸지 않습니다.",
+            "필요한 권한은 issue:read 입니다. 이슈에 담당 채널이 적혀 있으면 그 채널을 맡은 사람만 할 수 있고, 채널이 없는 공통 이슈는 권한만 있으면 됩니다. 조회만 하므로 상태를 바꾸지 않습니다.",
     )
     @ApiResponses(
         value = [
@@ -188,7 +188,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 등록",
         description = "새 운영 이슈를 OPEN 상태로 등록합니다. 등록한 사람은 로그인한 실제 사용자 번호로 남습니다. " +
-            "필요한 권한은 issue:write 입니다. 승인은 필요 없고 담당 채널 제한도 없습니다. " +
+            "필요한 권한은 issue:write 입니다. 승인은 필요 없습니다. channelCode 를 적으면 내가 맡은 채널이어야 하고, 비우면 모든 채널이 보는 공통 이슈가 됩니다. " +
             "type 은 PLAYBACK_ERROR, META_ERROR, RIGHTS, CONSISTENCY 중 하나이고, severity 는 LOW, MEDIUM, HIGH, CRITICAL 중 하나입니다. 둘 다 대소문자를 가리지 않습니다. " +
             "title 은 200자, description 은 10000자를 넘을 수 없고 앞뒤 공백을 지운 뒤 비어 있으면 안 됩니다. contentId 를 주면 1 이상이어야 합니다. " +
             "성공하면 issue.create 감사 기록을 남깁니다. " +
@@ -247,7 +247,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 담당자 배정",
         description = "이슈에 담당자를 배정하고 상태를 ASSIGNED 로 바꿉니다. 이미 담당자가 있으면 새 담당자로 바꿉니다. " +
-            "필요한 권한은 issue:write 입니다. 승인은 필요 없고 담당 채널 제한도 없습니다. " +
+            "필요한 권한은 issue:write 입니다. 승인은 필요 없습니다. 이슈에 담당 채널이 적혀 있으면 그 채널을 맡은 사람만 할 수 있고, 채널이 없는 공통 이슈는 권한만 있으면 됩니다. " +
             "OPEN 이나 ASSIGNED 상태에서만 배정할 수 있고, RESOLVED 상태면 INVALID_STATE 로 거절합니다. " +
             "assigneeId 는 1 이상이어야 하며, 그 번호의 사용자가 실제로 있는지는 검사하지 않습니다. " +
             "같은 이슈를 동시에 바꾸지 않게 이슈를 잠그고 처리합니다. 성공하면 바뀌기 전과 후를 담아 issue.assign 감사 기록을 남깁니다. " +
@@ -312,7 +312,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 댓글 달기",
         description = "이슈에 댓글을 답니다. 이슈 상태와 관계없이 해결된 이슈에도 달 수 있고, 이슈 상태는 바꾸지 않습니다. " +
-            "필요한 권한은 issue:write 입니다. 승인은 필요 없고 담당 채널 제한도 없습니다. " +
+            "필요한 권한은 issue:write 입니다. 승인은 필요 없습니다. 이슈에 담당 채널이 적혀 있으면 그 채널을 맡은 사람만 할 수 있고, 채널이 없는 공통 이슈는 권한만 있으면 됩니다. " +
             "작성자는 로그인한 실제 사용자 번호로 남습니다. 작성 구분은 요청한 쪽의 행위자 종류로 정합니다. " +
             "사용자 토큰에 X-Actor-Type 머리글을 AGENT 로 붙여 보내면 에이전트가 쓴 댓글로 보고 AGENT 로 남기고, 그 밖에는 모두 HUMAN 으로 남깁니다. " +
             "서비스 토큰으로 부르면 X-Actor-Type 머리글을 보지 않으므로 HUMAN 으로 남습니다. " +
@@ -389,7 +389,7 @@ class IssueController(private val issueService: IssueService) {
     @Operation(
         summary = "이슈 해결",
         description = "이슈에 해결 내용을 적고 상태를 RESOLVED 로 바꿉니다. 해결한 시각도 함께 남습니다. " +
-            "필요한 권한은 issue:write 입니다. 승인은 필요 없고 담당 채널 제한도 없습니다. " +
+            "필요한 권한은 issue:write 입니다. 승인은 필요 없습니다. 이슈에 담당 채널이 적혀 있으면 그 채널을 맡은 사람만 할 수 있고, 채널이 없는 공통 이슈는 권한만 있으면 됩니다. " +
             "ASSIGNED 상태에서만 해결할 수 있습니다. OPEN 상태면 담당자를 먼저 배정해야 한다며 INVALID_STATE 로 거절하고, 이미 RESOLVED 면 INVALID_STATE 로 거절합니다. " +
             "resolution 은 앞뒤 공백을 지운 뒤 비어 있으면 안 되고 10000자를 넘을 수 없습니다. " +
             "같은 이슈를 동시에 바꾸지 않게 이슈를 잠그고 처리합니다. 성공하면 바뀌기 전과 후를 담아 issue.resolve 감사 기록을 남깁니다. " +

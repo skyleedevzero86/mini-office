@@ -316,4 +316,34 @@ class ApprovalServiceTest {
         // then
         assertEquals(1, expired)
     }
+
+    @Test
+    @DisplayName("편성 승인 요청은 편성의 실제 채널로 담당 채널을 정하고 요청에 적은 채널이 다르면 거절한다")
+    fun scheduleApprovalUsesSlotChannel() {
+        // given
+        val checked = ApprovalService(
+            approvals, policies, views, tokens, executor, audit, transactions, GovernanceProperties(), clock,
+            SlotChannelResolver { _, slotId -> if (slotId == 10L) "TVN" else "JTBC" },
+        )
+        whenever(policies.find("schedule_publish_slot")).thenReturn(publishPolicy)
+        whenever(approvals.findByIdempotencyKey(any())).thenReturn(null)
+        whenever(approvals.insert(any())).thenReturn(55)
+        whenever(approvals.find(55)).thenReturn(pending())
+
+        // when
+        checked.submitByHuman(requester, ApprovalSubmitCommand("schedule_publish_slot", mapOf("slotId" to 10), "게시"), null)
+        val mismatch = assertThrows<BusinessException> {
+            checked.submitByHuman(requester, ApprovalSubmitCommand("schedule_publish_slot", mapOf("slotId" to 10, "channelCode" to "OCN"), "게시"), null)
+        }
+        val foreign = assertThrows<BusinessException> {
+            checked.submitByHuman(requester, ApprovalSubmitCommand("schedule_publish_slot", mapOf("slotId" to 11), "게시"), null)
+        }
+
+        // then
+        val saved = argumentCaptor<ApprovalRequest>()
+        verify(approvals).insert(saved.capture())
+        assertEquals("TVN", saved.firstValue.scopeChannel)
+        assertEquals(ErrorCode.VALIDATION_FAILED, mismatch.code)
+        assertEquals(ErrorCode.SCOPE_DENIED, foreign.code)
+    }
 }

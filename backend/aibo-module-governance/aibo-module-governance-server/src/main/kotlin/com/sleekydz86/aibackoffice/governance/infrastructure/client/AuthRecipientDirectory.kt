@@ -37,7 +37,7 @@ class AuthRecipientDirectory(
             throw BusinessException(ErrorCode.UPSTREAM_FAILED, "받는 사람을 확인하지 못했습니다. 잠시 뒤 다시 보내 주세요.")
         }
         if (authority == null || !authority.active) {
-            throw BusinessException(ErrorCode.VALIDATION_FAILED, "받는 사람이 정지되었거나 탈퇴한 계정이라 메시지를 보낼 수 없습니다.")
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "받는 사람이 아직 승인되지 않았거나 정지 또는 탈퇴한 계정이라 메시지를 보낼 수 없습니다.")
         }
     }
 }
