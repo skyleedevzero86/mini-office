@@ -7,6 +7,7 @@ import com.sleekydz86.aibackoffice.framework.web.core.trace.TraceIds
 import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpRequestMethodNotSupportedException
@@ -81,6 +82,6 @@ class GlobalExceptionHandler {
             ErrorResponse(code.name, message, TraceIds.current())
 
         fun respond(code: ErrorCode, message: String): ResponseEntity<ErrorResponse> =
-            ResponseEntity.status(code.status).body(body(code, message))
+            ResponseEntity.status(code.status).contentType(MediaType.APPLICATION_JSON).body(body(code, message))
     }
 }

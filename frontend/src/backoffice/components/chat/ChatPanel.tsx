@@ -85,12 +85,15 @@ export function ChatPanel() {
   const [draft, setDraft] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
   const conversations = useQuery({ queryKey: ['agent', 'conversations'], queryFn: agentApi.conversations })
+  const status = useQuery({ queryKey: ['agent', 'status'], queryFn: agentApi.status, refetchInterval: 60_000 })
+  const closed = status.data ? !status.data.open : false
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
   }, [chat.items])
 
   const submit = () => {
+    if (closed) return
     const text = draft
     setDraft('')
     void chat.send(text).then(() => conversations.refetch())
@@ -109,6 +112,16 @@ export function ChatPanel() {
         />
         <Button onClick={() => chat.selectConversation(null)}>새 대화</Button>
       </Space.Compact>
+
+      {closed && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginTop: 8 }}
+          message="AI 상담 운영 시간이 아닙니다"
+          description={status.data?.message ?? '운영 시간에 다시 이용해 주세요.'}
+        />
+      )}
 
       <div className="chat-log">
         {chat.loadError && <Alert type="error" message={chat.loadError} />}
@@ -135,20 +148,20 @@ export function ChatPanel() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           autoSize={{ minRows: 2, maxRows: 6 }}
-          placeholder="운영 요청을 적습니다 (Enter 전송, Shift+Enter 줄바꿈)"
+          placeholder={closed ? '운영 시간에 이용할 수 있습니다' : '운영 요청을 적습니다 (Enter 전송, Shift+Enter 줄바꿈)'}
           onPressEnter={(e) => {
             if (e.shiftKey || e.nativeEvent.isComposing) return
             e.preventDefault()
             submit()
           }}
-          disabled={chat.sending}
+          disabled={chat.sending || closed}
         />
         {chat.sending ? (
           <Button danger onClick={chat.stop}>
             멈추기
           </Button>
         ) : (
-          <Button type="primary" onClick={submit} disabled={!draft.trim()}>
+          <Button type="primary" onClick={submit} disabled={!draft.trim() || closed}>
             보내기
           </Button>
         )}

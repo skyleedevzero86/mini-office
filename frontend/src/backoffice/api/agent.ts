@@ -1,5 +1,5 @@
 import { http, postSse, type SseMessage } from '@/backoffice/platform'
-import type { AgentTool, Conversation, Message } from './types'
+import type { AgentStatus, AgentTool, Conversation, Message } from './types'
 
 const A = '/api/agent'
 
@@ -8,6 +8,7 @@ export const agentApi = {
   createConversation: (title?: string) => http.post<Conversation>(`${A}/conversations`, { title }),
   messages: (conversationId: string) => http.get<Message[]>(`${A}/conversations/${conversationId}/messages`),
   tools: () => http.get<AgentTool[]>(`${A}/tools`),
+  status: () => http.get<AgentStatus>(`${A}/status`),
   send: (conversationId: string, content: string, onMessage: (msg: SseMessage) => void, signal?: AbortSignal) =>
     postSse(`${A}/conversations/${conversationId}/messages`, { body: { content }, onMessage, signal }),
 }

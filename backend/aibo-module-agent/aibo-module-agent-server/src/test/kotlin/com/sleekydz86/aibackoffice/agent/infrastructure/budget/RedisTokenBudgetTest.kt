@@ -32,7 +32,7 @@ class RedisTokenBudgetTest {
     @DisplayName("오늘 쓴 토큰이 한도에 닿으면 새 대화 요청을 429 로 거절하고 알림을 보낸다")
     fun rejectsWhenExhausted() {
         // given
-        whenever(values.get("aibo:agent:tokens:2026-12-02")).thenReturn("100")
+        whenever(values.get("aibo:agent:tokens:2026-12-02:claude-sonnet-5-5")).thenReturn("100")
 
         // when
         val error = assertThrows<BusinessException> { budget.requireRemaining() }
@@ -46,9 +46,9 @@ class RedisTokenBudgetTest {
     @DisplayName("한도 아래면 그대로 보내고 쓴 토큰을 서울 날짜 키에 더하며 한도를 넘는 순간에 한 번만 알린다")
     fun recordsUsage() {
         // given
-        whenever(values.get("aibo:agent:tokens:2026-12-02")).thenReturn("40")
-        whenever(values.increment(eq("aibo:agent:tokens:2026-12-02"), eq(60L))).thenReturn(100L)
-        whenever(values.increment(eq("aibo:agent:tokens:2026-12-02"), eq(5L))).thenReturn(105L)
+        whenever(values.get("aibo:agent:tokens:2026-12-02:claude-sonnet-5-5")).thenReturn("40")
+        whenever(values.increment(eq("aibo:agent:tokens:2026-12-02:claude-sonnet-5-5"), eq(60L))).thenReturn(100L)
+        whenever(values.increment(eq("aibo:agent:tokens:2026-12-02:claude-sonnet-5-5"), eq(5L))).thenReturn(105L)
 
         // when
         budget.requireRemaining()

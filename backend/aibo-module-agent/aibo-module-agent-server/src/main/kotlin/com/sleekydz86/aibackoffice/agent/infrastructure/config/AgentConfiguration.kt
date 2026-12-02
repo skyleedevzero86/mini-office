@@ -1,5 +1,6 @@
 package com.sleekydz86.aibackoffice.agent.infrastructure.config
 
+import com.sleekydz86.aibackoffice.agent.application.AgentAvailability
 import com.sleekydz86.aibackoffice.agent.application.AgentLimits
 import com.sleekydz86.aibackoffice.agent.application.AgentLoop
 import com.sleekydz86.aibackoffice.agent.application.ConversationService
@@ -44,6 +45,8 @@ data class AgentProperties(
     val rateLimit: Int = 20,
     val rateWindow: Duration = Duration.ofMinutes(1),
     val dailyTokenBudget: Long = 300_000,
+    val open: Boolean = true,
+    val serviceHours: String = "",
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -77,6 +80,10 @@ class AgentConfiguration {
         llm: LlmClient,
         alerts: ServiceAlerts,
     ): TokenBudget {
+        if (llm.modelName in FREE_MODELS || properties.provider == OLLAMA) {
+            log.info("비용이 없는 모델 {} 이라 AI 토큰 하루 한도를 세지 않습니다.", llm.modelName)
+            return TokenBudget.NONE
+        }
         if (properties.dailyTokenBudget <= 0) {
             log.warn("AI 토큰 하루 한도가 꺼져 있습니다. 유료 모델을 쓸 때는 aibo.agent.daily-token-budget 을 넣으세요.")
             return TokenBudget.NONE
@@ -86,8 +93,21 @@ class AgentConfiguration {
     }
 
     @Bean
-    fun requestLimiter(properties: AgentProperties, rateLimiter: RedisRateLimiter, tokenBudget: TokenBudget): RequestLimiter =
+    fun agentAvailability(properties: AgentProperties, llm: LlmClient): AgentAvailability {
+        val availability = AgentAvailability(properties.open, properties.serviceHours, llm.modelName)
+        log.info("AI 상담 상태: 스위치 {} 운영 시간 {}", if (properties.open) "켜짐" else "꺼짐", properties.serviceHours.ifBlank { "제한 없음" })
+        return availability
+    }
+
+    @Bean
+    fun requestLimiter(
+        properties: AgentProperties,
+        rateLimiter: RedisRateLimiter,
+        tokenBudget: TokenBudget,
+        availability: AgentAvailability,
+    ): RequestLimiter =
         RequestLimiter { userId ->
+            availability.requireOpen()
             rateLimiter.acquireOrThrow(RATE_NAME, userId, properties.rateLimit, properties.rateWindow)
             tokenBudget.requireRemaining()
         }
@@ -126,5 +146,7 @@ class AgentConfiguration {
 
     companion object {
         const val RATE_NAME = "agent-message"
+        private const val OLLAMA = "ollama"
+        private val FREE_MODELS = setOf(FakeLlmClient.MODEL, "dummy-ops")
     }
 }

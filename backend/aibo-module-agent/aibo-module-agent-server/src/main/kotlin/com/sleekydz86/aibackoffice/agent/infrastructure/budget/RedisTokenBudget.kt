@@ -53,7 +53,7 @@ class RedisTokenBudget(
     }
 
     private fun exhausted(used: Long) = ServiceAlert(
-        key = "agent.token-budget:${LocalDate.now(clock)}",
+        key = "agent.token-budget:${LocalDate.now(clock)}:$modelName",
         level = AlertLevel.WARN,
         title = "오늘 AI 토큰 한도에 닿았습니다",
         lines = listOf(
@@ -64,7 +64,7 @@ class RedisTokenBudget(
         ),
     )
 
-    private fun key(): String = "$PREFIX:${LocalDate.now(clock)}"
+    private fun key(): String = "$PREFIX:${LocalDate.now(clock)}:$modelName"
 
     companion object {
         private const val PREFIX = "aibo:agent:tokens"

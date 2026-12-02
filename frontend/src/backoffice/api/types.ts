@@ -327,6 +327,13 @@ export interface Message {
   toolInvocations: ToolInvocation[]
 }
 
+export interface AgentStatus {
+  open: boolean
+  message: string | null
+  serviceHours: string | null
+  model: string
+}
+
 export interface AgentTool {
   name: string
   description?: string

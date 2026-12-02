@@ -1,5 +1,7 @@
 package com.sleekydz86.aibackoffice.agent.presentation
 
+import com.sleekydz86.aibackoffice.agent.application.AgentAvailability
+import com.sleekydz86.aibackoffice.agent.application.AgentAvailabilityView
 import com.sleekydz86.aibackoffice.agent.application.AgentLoop
 import com.sleekydz86.aibackoffice.agent.application.AgentToolView
 import com.sleekydz86.aibackoffice.agent.application.ConversationService
@@ -65,8 +67,28 @@ class AgentController(
     private val executor: ExecutorService,
     private val jsonMapper: JsonMapper,
     private val properties: AgentProperties,
+    private val availability: AgentAvailability,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    @Operation(
+        summary = "AI 상담 상태 조회",
+        description = "지금 AI 상담을 쓸 수 있는지 돌려줍니다. 채팅 화면은 열릴 때 이 주소를 불러, 닫혀 있으면 안내를 띄우고 입력창을 잠급니다. " +
+            "닫히는 경우는 두 가지입니다. 환경변수 AIBO_AGENT_OPEN 이 false 로 스위치가 꺼져 있거나, AIBO_AGENT_SERVICEHOURS 에 적은 운영 시간 밖인 경우입니다. 운영 시간은 서울 시각 기준이고 비어 있으면 시간 제한이 없습니다. " +
+            "로그인이 필요하고 따로 필요한 권한은 없습니다. 조회만 하므로 기록은 남기지 않습니다.",
+    )
+    @ApiResponses(
+        value = [
+            ApiResponse(responseCode = "200", description = "지금 상태를 돌려줍니다."),
+            ApiResponse(
+                responseCode = "401",
+                description = "UNAUTHORIZED 액세스 토큰이 없거나 올바르지 않으면 납니다.",
+                content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+            ),
+        ],
+    )
+    @GetMapping("/status")
+    fun status(): AgentAvailabilityView = availability.status()
 
     @Operation(
         summary = "대화 만들기",
@@ -209,12 +231,13 @@ class AgentController(
             ),
             ApiResponse(
                 responseCode = "429",
-                description = "TOO_MANY_REQUESTS 사용자별 메시지 횟수 한도인 기본 1분에 20번을 넘으면 납니다.",
+                description = "TOO_MANY_REQUESTS 사용자별 메시지 횟수 한도인 기본 1분에 20번을 넘거나, 쓰고 있는 AI 모델의 하루 토큰 한도를 다 쓰면 납니다. 하루 한도는 서울 날짜로 0시에 새로 셉니다.",
                 content = [Content(schema = Schema(implementation = ErrorResponse::class))],
             ),
             ApiResponse(
                 responseCode = "503",
-                description = "SERVICE_NOT_CONFIGURED 대화에 묶인 에이전트 지시도, 쓰고 있는 기본 지시 ops-agent 도 prompt_templates 에 없으면 납니다.",
+                description = "SERVICE_NOT_CONFIGURED 대화에 묶인 에이전트 지시도, 쓰고 있는 기본 지시 ops-agent 도 prompt_templates 에 없으면 납니다. " +
+                    "SERVICE_CLOSED AI 상담 스위치가 꺼져 있거나 운영 시간 밖이면 납니다. 이때는 AI 모델을 부르지 않아 비용이 들지 않고, message 에 운영 시간 안내가 들어 있습니다.",
                 content = [Content(schema = Schema(implementation = ErrorResponse::class))],
             ),
             ApiResponse(
