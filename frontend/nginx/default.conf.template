@@ -2,6 +2,7 @@ server {
     listen 8080;
     server_name _;
     root /usr/share/nginx/html;
+    absolute_redirect off;
 
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
@@ -35,6 +36,10 @@ server {
     location /bo {
         add_header Cache-Control "no-cache";
         try_files $uri /index.html;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
     }
 
     location / {

@@ -9,6 +9,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder
 import reactor.core.publisher.Mono
 import reactor.util.function.Tuples
+import java.time.Duration
 
 class RevocationCheckingJwtDecoder(
     private val delegate: ReactiveJwtDecoder,
@@ -32,8 +33,9 @@ class RevocationCheckingJwtDecoder(
                 .defaultIfEmpty(false)
         }
         return Mono.zip(revoked, outdated)
+            .timeout(CHECK_TIMEOUT)
             .onErrorResume { error ->
-                log.warn("Redis에서 토큰 폐기 여부를 확인하지 못해 서명 검사만으로 통과시킵니다. 이유={}", error.message)
+                log.warn("Redis에서 토큰 폐기 여부를 제때 확인하지 못해 서명 검사만으로 통과시킵니다. 이유={}", error.message ?: error.javaClass.simpleName)
                 Mono.just(Tuples.of(false, false))
             }
             .flatMap { result ->
@@ -49,5 +51,6 @@ class RevocationCheckingJwtDecoder(
         private const val TOKEN_TYPE = "typ"
         private const val SERVICE = "service"
         private const val PERMISSION_VERSION = "pv"
+        private val CHECK_TIMEOUT: Duration = Duration.ofMillis(300)
     }
 }

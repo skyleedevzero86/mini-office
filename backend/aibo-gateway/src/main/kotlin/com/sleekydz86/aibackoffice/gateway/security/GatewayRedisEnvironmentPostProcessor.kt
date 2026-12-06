@@ -16,6 +16,8 @@ class GatewayRedisEnvironmentPostProcessor : EnvironmentPostProcessor, Ordered {
                     "spring.data.redis.host" to "\${REDIS_HOST:localhost}",
                     "spring.data.redis.port" to "\${REDIS_PORT:6379}",
                     "spring.data.redis.password" to "\${REDIS_PASSWORD:}",
+                    "spring.data.redis.timeout" to "500ms",
+                    "spring.data.redis.connect-timeout" to "500ms",
                 ),
             ),
         )

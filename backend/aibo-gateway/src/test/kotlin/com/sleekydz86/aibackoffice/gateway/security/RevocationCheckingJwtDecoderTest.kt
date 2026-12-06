@@ -1,5 +1,6 @@
 package com.sleekydz86.aibackoffice.gateway.security
 
+import java.time.Duration
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -74,5 +75,22 @@ class RevocationCheckingJwtDecoderTest {
 
         // then
         assertEquals("token-1", passed!!.id)
+    }
+
+    @Test
+    @DisplayName("Redis 가 응답하지 않고 붙잡고 있어도 짧은 시간 안에 서명 검사만으로 통과시킨다")
+    fun passesWhenRedisHangs() {
+        // given
+        whenever(template.hasKey(any())).thenReturn(Mono.never())
+        whenever(values.get(any())).thenReturn(Mono.never())
+
+        // when
+        val started = System.nanoTime()
+        val passed = decoder(jwt()).decode("t").block(Duration.ofSeconds(5))
+        val elapsed = Duration.ofNanos(System.nanoTime() - started)
+
+        // then
+        assertEquals("token-1", passed!!.id)
+        assertTrue(elapsed < Duration.ofSeconds(2), "걸린 시간: $elapsed")
     }
 }
