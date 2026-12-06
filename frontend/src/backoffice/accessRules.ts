@@ -2,6 +2,7 @@ import type { AccessRules } from './platform'
 
 export const ACCESS_RULES: AccessRules = {
   contents: { list: 'content:read', show: 'content:read' },
+  statistics: { list: 'content:read' },
   schedule: { list: 'schedule:read' },
   issues: { list: 'issue:read', show: 'issue:read' },
   approvals: { list: null, show: null },

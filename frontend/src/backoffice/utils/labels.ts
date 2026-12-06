@@ -37,6 +37,8 @@ export const auditResultLabel: Record<string, string> = { SUCCESS: '성공', DEN
 export const auditResultColor: Record<string, string> = { SUCCESS: 'green', DENIED: 'red', PENDING: 'gold', FAILED: 'red' }
 
 export const titleTypeLabel: Record<string, string> = { MOVIE: '영화', SERIES: '시리즈' }
+export const statsTypeLabel: Record<string, string> = { MOVIE: '영화', SERIES: '시리즈', SERIES_ANIMATION: '애니메이션 시리즈' }
+export const titleStatusLabel: Record<string, string> = { RELEASED: '개봉', ENDED: '종영', RETURNING: '방영 중', CANCELED: '중단', IN_PRODUCTION: '제작 중', PLANNED: '제작 예정' }
 
 export const ratingLabel: Record<string, string> = { ALL: '전체 관람가', '12': '12세 이상', '15': '15세 이상', '19': '19세 이상' }
 export const ratingCodes = ['ALL', '12', '15', '19'] as const

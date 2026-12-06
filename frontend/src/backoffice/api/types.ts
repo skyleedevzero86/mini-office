@@ -431,7 +431,18 @@ export interface TmdbCandidate {
 
 export interface ContentOverview {
   readSource: string
-  counts: { totalTitles: number; titlesWithExternalId: number; titlesWithKo: number; pendingChanges: number }
+  counts: {
+    totalTitles: number
+    titlesWithExternalId: number
+    titlesWithKo: number
+    pendingChanges: number
+    movieCount: number
+    seriesCount: number
+    animationCount: number
+    episodeCount: number
+    seasonCount: number
+    personCount: number
+  }
   latestQuality: { jobRunId: number; failedRules: number; totalRules: number } | null
 }
 
@@ -448,4 +459,19 @@ export interface QualityResultRow {
 export interface QualityDetail {
   jobRunId: number
   rules: QualityResultRow[]
+}
+
+export interface LabelCount {
+  label: string
+  cnt: number
+}
+
+export interface ContentStatistics {
+  byType: LabelCount[]
+  byGenre: LabelCount[]
+  byReleaseYear: LabelCount[]
+  byStatus: LabelCount[]
+  byProvider: LabelCount[]
+  byLanguage: LabelCount[]
+  issuesByType: LabelCount[]
 }

@@ -35,6 +35,6 @@ class AiboRedisAutoConfiguration {
         RedisRateLimiter(redis, alerts = alerts.getIfAvailable { ServiceAlerts.NONE })
 
     companion object {
-        private val COMMAND_TIMEOUT: Duration = Duration.ofMillis(500)
+        private val COMMAND_TIMEOUT: Duration = Duration.ofSeconds(2)
     }
 }

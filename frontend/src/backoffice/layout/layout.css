@@ -1,0 +1,13 @@
+.bo-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 112px);
+}
+
+.bo-page > * {
+  flex: 1 0 auto;
+}
+
+.bo-page > .ant-card > .ant-card-body {
+  min-height: calc(100vh - 220px);
+}

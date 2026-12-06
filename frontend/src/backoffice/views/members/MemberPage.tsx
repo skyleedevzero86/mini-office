@@ -122,7 +122,7 @@ export function MemberPage() {
           size="small"
           loading={users.isLoading}
           dataSource={rows}
-          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          pagination={{ pageSize: 20, showTotal: (total) => `전체 ${total}건` }}
           scroll={{ x: 1100 }}
           columns={[
             { title: '이름', dataIndex: 'name', width: 110 },

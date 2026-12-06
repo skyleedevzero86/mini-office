@@ -6,9 +6,10 @@ import { contentApi } from '@/backoffice/api/content'
 import { governanceApi } from '@/backoffice/api/governance'
 import { operationApi } from '@/backoffice/api/operation'
 import type { QualityResultRow, Severity } from '@/backoffice/api/types'
+import { BarRankChart, DonutChart } from '@/backoffice/components/charts/StatCharts'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
-import { actorTypeColor, actorTypeLabel, auditResultColor, auditResultLabel, severityColor, severityLabel } from '@/backoffice/utils/labels'
+import { actorTypeColor, actorTypeLabel, auditResultColor, auditResultLabel, severityColor, severityLabel, statsTypeLabel } from '@/backoffice/utils/labels'
 import { fmtDateTime } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
 
@@ -25,6 +26,11 @@ export function DashboardPage() {
   const agentRuns = useQuery({ queryKey: ['dashboard', 'agentRuns'], queryFn: governanceApi.recentAgentRuns, enabled: canAudit })
   const conversations = useQuery({ queryKey: ['agent', 'conversations'], queryFn: agentApi.conversations, enabled: !canAudit })
   const quality = useQuery({ queryKey: ['dashboard', 'quality'], queryFn: contentApi.latestQuality, enabled: canContent })
+  const stats = useQuery({ queryKey: ['content', 'statistics'], queryFn: contentApi.statistics, enabled: canContent })
+
+  const issuePoints = severities.map((s) => ({ name: severityLabel[s] ?? s, value: summary.data?.openIssuesBySeverity?.[s] ?? 0 }))
+  const typePoints = (stats.data?.byType ?? []).map((row) => ({ name: statsTypeLabel[row.label] ?? row.label, value: row.cnt }))
+  const genrePoints = [...(stats.data?.byGenre ?? [])].sort((a, b) => b.cnt - a.cnt).slice(0, 8).map((row) => ({ name: row.label, value: row.cnt }))
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -62,6 +68,32 @@ export function DashboardPage() {
       </Row>
 
       {summary.error && <Alert type="error" message={errorMessage(summary.error)} />}
+
+      {(canOps || canContent) && (
+        <Row gutter={[16, 16]}>
+          {canOps && (
+            <Col xs={24} lg={8}>
+              <Card title="열린 이슈 심각도 비율">
+                <DonutChart data={issuePoints} loading={summary.isLoading} />
+              </Card>
+            </Col>
+          )}
+          {canContent && (
+            <>
+              <Col xs={24} lg={8}>
+                <Card title="콘텐츠 유형" extra={<Link to={boPath('/statistics')}>통계 보기</Link>}>
+                  <DonutChart data={typePoints} loading={stats.isLoading} />
+                </Card>
+              </Col>
+              <Col xs={24} lg={8}>
+                <Card title="장르 상위">
+                  <BarRankChart data={genrePoints} loading={stats.isLoading} horizontal height={260} />
+                </Card>
+              </Col>
+            </>
+          )}
+        </Row>
+      )}
 
       <Row gutter={[16, 16]}>
         {canOps && (

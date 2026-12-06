@@ -92,6 +92,7 @@ function MessageTab() {
 
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
       <Space wrap>
         <Segmented
           value={box}
@@ -117,10 +118,11 @@ function MessageTab() {
             <Typography.Text>안 읽은 것만</Typography.Text>
           </Space>
         )}
+      </Space>
         <Button type="primary" icon={<SendOutlined />} onClick={() => setComposing({})}>
           메시지 보내기
         </Button>
-      </Space>
+      </div>
       {list.error && <Alert type="error" message={errorMessage(list.error)} />}
       <Table<MessageView>
         rowKey="id"
@@ -128,7 +130,7 @@ function MessageTab() {
         loading={list.isLoading}
         dataSource={list.data?.data ?? []}
         onRow={(m) => ({ onClick: () => open(m), style: { cursor: 'pointer' } })}
-        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, hideOnSinglePage: true }}
+        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false, showTotal: (total) => `전체 ${total}건` }}
         columns={[
           {
             title: '',
@@ -241,7 +243,7 @@ function NotificationTab() {
         loading={list.isLoading}
         dataSource={list.data?.data ?? []}
         onRow={(n) => ({ onClick: () => open(n), style: { cursor: 'pointer' } })}
-        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, hideOnSinglePage: true }}
+        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false, showTotal: (total) => `전체 ${total}건` }}
         columns={[
           { title: '', key: 'read', width: 28, render: (_, n) => (n.read ? null : <Badge status="error" />) },
           {

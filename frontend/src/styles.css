@@ -30,6 +30,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+html { scrollbar-gutter: stable; }
 body {
   margin: 0;
   font-family: var(--font);
@@ -80,6 +81,10 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
   position: sticky; top: 0; z-index: 5;
 }
 .topbar-title { font-size: 16px; font-weight: 700; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.crumb { color: #8c8c8c; font-weight: 400; }
+.crumb + .crumb::before { content: '>'; margin-right: 8px; color: #bfbfbf; }
+.crumb.current { color: #1f1f1f; font-weight: 700; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 .content { padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 20px; max-width: 1440px; width: 100%; }
 

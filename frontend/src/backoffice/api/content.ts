@@ -1,5 +1,5 @@
 import { http } from '@/backoffice/platform'
-import type { ContentOverview, PageResponse, QualityDetail, TitleDetail, TitleListItem, TmdbCandidate, TmdbTitle } from './types'
+import type { ContentOverview, ContentStatistics, PageResponse, QualityDetail, TitleDetail, TitleListItem, TmdbCandidate, TmdbTitle } from './types'
 
 const C = '/api/content'
 
@@ -19,5 +19,6 @@ export const contentApi = {
   searchTmdb: (type: 'MOVIE' | 'SERIES', query: string, year?: number) =>
     http.get<TmdbCandidate[]>(`${C}/admin/tmdb/search`, { type, query, year }),
   overview: () => http.get<ContentOverview>(`${C}/admin/dashboard/overview`),
+  statistics: () => http.get<ContentStatistics>(`${C}/admin/dashboard/statistics`),
   latestQuality: () => http.get<QualityDetail | null>(`${C}/admin/dashboard/quality/latest`),
 }

@@ -1,8 +1,8 @@
 import { BellOutlined, RobotOutlined } from '@ant-design/icons'
 import { ThemedLayout } from '@refinedev/antd'
-import { useLogout } from '@refinedev/core'
+import { useBreadcrumb, useLogout } from '@refinedev/core'
 import { useQuery } from '@tanstack/react-query'
-import { Badge, Button, Drawer, Layout, Tooltip, Typography, theme } from 'antd'
+import { Badge, Breadcrumb, Button, Drawer, Layout, Tooltip, Typography, theme } from 'antd'
 import { useEffect } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { governanceApi } from '@/backoffice/api/governance'
@@ -12,6 +12,7 @@ import { boPath } from '@/backoffice/routes'
 import { ChatDrawerProvider, useChatDrawer } from '@/backoffice/store/chatDrawer'
 import { INBOX_POLL_MS, UNREAD_KEY } from '@/backoffice/views/inbox/InboxPage'
 import { AppSider } from './AppSider'
+import './layout.css'
 
 function Title({ collapsed }: { collapsed: boolean }) {
   const { token } = theme.useToken()
@@ -94,6 +95,22 @@ function ChatDrawer() {
   )
 }
 
+const ACTION_LABELS: Record<string, string> = { Show: '상세', List: '목록', Edit: '수정', Create: '만들기' }
+
+function PageBreadcrumb() {
+  const { breadcrumbs } = useBreadcrumb()
+  const labels = ['Home', 'AI 백오피스', ...breadcrumbs.map((crumb) => ACTION_LABELS[crumb.label] ?? crumb.label)]
+  if (breadcrumbs.length === 0) labels.push('대시보드')
+  return (
+    <Breadcrumb
+      style={{ marginBottom: 16 }}
+      items={labels.map((label, index) => ({
+        title: index === labels.length - 1 ? <Typography.Text strong>{label}</Typography.Text> : <Typography.Text type="secondary">{label}</Typography.Text>,
+      }))}
+    />
+  )
+}
+
 export function AppLayout() {
   return (
     <ChatDrawerProvider>
@@ -102,7 +119,10 @@ export function AppLayout() {
         Title={Title}
         Sider={AppSider}
       >
-        <Outlet />
+        <PageBreadcrumb />
+        <div className="bo-page">
+          <Outlet />
+        </div>
       </ThemedLayout>
       <ChatDrawer />
     </ChatDrawerProvider>

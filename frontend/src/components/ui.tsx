@@ -91,7 +91,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     if (error.code === 'C401') {
       return (
         <Notice tone="warn" title="운영 토큰이 필요합니다">
-          오른쪽 위 <b>운영 토큰</b>에 서버의 ADMIN_TOKEN 값을 넣으세요. (demo 프로필 기본값: demo-admin-token)
+          운영 기능은 관리자가 발급한 운영 토큰이 있어야 쓸 수 있습니다. 관리자에게 요청하세요.
         </Notice>
       )
     }

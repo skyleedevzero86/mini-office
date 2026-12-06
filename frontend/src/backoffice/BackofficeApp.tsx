@@ -1,6 +1,6 @@
 import '@ant-design/v5-patch-for-react-19'
 import {
-  AuditOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
+  AuditOutlined, BarChartOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
 import { ErrorComponent, useNotificationProvider } from '@refinedev/antd'
 import { Authenticated, Refine } from '@refinedev/core'
@@ -28,6 +28,7 @@ import { SignupPage } from './views/login/SignupPage'
 import { MemberPage } from './views/members/MemberPage'
 import { ToolPolicyPage } from './views/policies/ToolPolicyPage'
 import { SchedulePage } from './views/schedule/SchedulePage'
+import { StatisticsPage } from './views/statistics/StatisticsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,6 +47,7 @@ const resources = [
   { name: 'members', list: boPath('/members'), meta: { label: '회원 관리', icon: <TeamOutlined /> } },
   { name: 'inbox', list: boPath('/inbox'), meta: { label: '메시지와 알림', icon: <MailOutlined /> } },
   { name: 'contents', list: boPath('/contents'), show: boPath('/contents/:id'), meta: { label: '콘텐츠', icon: <VideoCameraOutlined /> } },
+  { name: 'statistics', list: boPath('/statistics'), meta: { label: '콘텐츠 통계', icon: <BarChartOutlined /> } },
   { name: 'schedule', list: boPath('/schedule'), meta: { label: '편성표', icon: <ScheduleOutlined /> } },
   { name: 'issues', list: boPath('/issues'), show: boPath('/issues/:id'), meta: { label: '이슈', icon: <ExclamationCircleOutlined /> } },
   { name: 'approvals', list: boPath('/approvals'), show: boPath('/approvals/:id'), meta: { label: '승인함', icon: <CheckSquareOutlined /> } },
@@ -78,6 +80,7 @@ export default function BackofficeApp() {
               <Route index element={<DashboardPage />} />
               <Route path="contents" element={<ContentListPage />} />
               <Route path="contents/:id" element={<ContentDetailPage />} />
+              <Route path="statistics" element={<StatisticsPage />} />
               <Route path="schedule" element={<SchedulePage />} />
               <Route path="issues" element={<IssueListPage />} />
               <Route path="issues/:id" element={<IssueDetailPage />} />
