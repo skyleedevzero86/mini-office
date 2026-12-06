@@ -63,7 +63,7 @@ export function TitleListPage() {
       <div className="page-head">
         <div>
           <h1>작품 목록</h1>
-          <p>신규 콘텐츠 메타(작품·시즌·에피소드) 검색 · 한국어 제목이 없으면 원제를 보여 줍니다</p>
+          <p>작품, 시즌, 회차 찾기 · 한국어 제목이 없으면 원래 제목을 보여 줍니다</p>
         </div>
         <div className="btn-row" role="group" aria-label="보기 방식">
           <button className={`btn sm ${view === 'table' ? 'primary' : ''}`} onClick={() => update({ view: null }, false)}>표</button>
@@ -74,7 +74,7 @@ export function TitleListPage() {
       <Card>
         <form className="toolbar" onSubmit={onSearch}>
           <label className="field" style={{ flex: '1 1 240px' }}>
-            <span>검색 (원제·현지화 제목)</span>
+            <span>검색 (원래 제목이나 한국어 제목)</span>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="예: 오징어, Game of Thrones" />
           </label>
           <label className="field">

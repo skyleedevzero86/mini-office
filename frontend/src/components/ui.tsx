@@ -84,7 +84,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       return (
         <Notice tone="warn" title="아직 신규 메타로 읽기를 전환하지 않았습니다"
           actions={<Link className="btn primary sm" to="/migration">이관 화면으로</Link>}>
-          카탈로그 조회는 원본·신규 대조가 0/0/0으로 끝나고 읽기 원천을 NEW로 바꾼 뒤에 열립니다. 백필 → 대조 → 읽기 전환을 먼저 진행하세요.
+          작품 목록은 옮긴 자료를 맞춰 봐서 문제가 0건이고 화면이 새 시스템을 쓰도록 바꾼 뒤에 열립니다. 이관 화면에서 옮기기, 맞춰 보기, 새 시스템으로 바꾸기를 먼저 하세요.
         </Notice>
       )
     }

@@ -12,26 +12,26 @@ export const titleStatusLabel: Record<string, string> = {
   ENDED: '완결',
   PLANNED: '공개 예정',
   CANCELED: '중단',
-  DELETED: '원본 삭제',
+  DELETED: '예전 시스템에서 삭제됨',
 }
 
 export const runStatusLabel: Record<string, string> = {
   CREATED: '대기',
   RUNNING: '실행 중',
   COMPLETED: '완료',
-  COMPLETED_WITH_ISSUES: '완료(검증 오류)',
+  COMPLETED_WITH_ISSUES: '완료, 확인할 문제 있음',
   FAILED: '실패',
 }
 
 export const modeLabel: Record<string, string> = {
-  BACKFILL: '백필',
-  SYNC: '변경분 동기화',
-  VERIFY: '대조',
+  BACKFILL: '기존 자료 옮기기',
+  SYNC: '바뀐 내용 옮기기',
+  VERIFY: '옮긴 자료 맞춰 보기',
 }
 
 export const jobLabel: Record<string, string> = {
-  LEGACY_SYNC: '변경분 동기화',
-  LEGACY_VERIFY: '원본·신규 대조',
+  LEGACY_SYNC: '바뀐 내용 옮기기',
+  LEGACY_VERIFY: '옮긴 자료 맞춰 보기',
   QUALITY_CHECK: '데이터 품질 점검',
 }
 
@@ -45,8 +45,8 @@ export const roleLabel: Record<string, string> = {
 export const issueTypeLabel: Record<string, string> = {
   REQUIRED_MISSING: '필수값 없음',
   INVALID_FORMAT: '형식 오류',
-  CODE_MAPPING_FAILED: '코드 매핑 실패',
-  DUPLICATE_SOURCE_KEY: '원본 키 중복',
+  CODE_MAPPING_FAILED: '분류 값을 찾지 못함',
+  DUPLICATE_SOURCE_KEY: '예전 번호 중복',
   DUPLICATE_EXTERNAL_ID: '외부 ID 중복',
   EXTERNAL_ID_MISSING: '외부 ID 없음',
   EPISODE_RANGE_INVALID: '회차 범위 오류',
@@ -77,3 +77,12 @@ export function providerLink(provider: string, id: string): string | null {
 }
 
 export const label = (map: Record<string, string>, code: string | null | undefined) => (code ? map[code] ?? code : '-')
+
+export const sourceLabel: Record<string, string> = {
+  LEGACY: '예전 시스템',
+  TMDB: 'TMDB에서 가져옴',
+  MANUAL: '운영자 수정',
+  API: '외부 사이트에서 찾음',
+}
+
+export const readSourceLabel = (value: string | undefined) => (value === 'NEW' ? '새 시스템' : '예전 시스템')

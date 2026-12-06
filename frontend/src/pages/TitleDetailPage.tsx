@@ -6,7 +6,7 @@ import type { Provider, TitleDetail, TmdbTitle } from '@/api/types'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Notice, Poster } from '@/components/ui'
 import { fmtDate, fmtNumber, posterUrl } from '@/lib/format'
-import { label, providerLabel, providerLink, roleLabel, titleStatusLabel, titleTypeLabel } from '@/lib/labels'
+import { label, providerLabel, providerLink, roleLabel, sourceLabel, titleStatusLabel, titleTypeLabel } from '@/lib/labels'
 
 function Hero({ detail, tmdb, genreName }: { detail: TitleDetail; tmdb: TmdbTitle | undefined; genreName: (code: string) => string }) {
   const t = detail.title
@@ -94,12 +94,12 @@ function TmdbPanel({ detail, tmdb, loading, error }: { detail: TitleDetail; tmdb
   }
   if (tmdb.linked) {
     return (
-      <Card title="TMDB" sub={`${providerLabel[tmdb.provider ?? ''] ?? tmdb.provider} ${tmdb.tmdbId} · 실시간 조회(30분 캐시)`}
+      <Card title="TMDB" sub={`${providerLabel[tmdb.provider ?? ''] ?? tmdb.provider} ${tmdb.tmdbId} · 바로 불러옴, 30분 동안 다시 쓰기`}
         actions={<button className="btn primary sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
           {apply.isPending ? '반영 중…' : 'TMDB 정보 반영'}
         </button>}>
         <p className="secondary" style={{ marginTop: 0 }}>
-          반영하면 포스터·IMDB ID·영어 제목/줄거리를 신규 메타에 저장합니다 (sp_title_tmdb_apply). 원제·공개일·상영시간·상태는 레거시가 원천이라 바꾸지 않습니다.
+          반영하면 포스터, IMDb 번호, 영어 제목과 줄거리를 저장합니다. 원제, 공개일, 상영 시간, 상태는 예전 시스템 값을 그대로 둡니다.
         </p>
         {tmdb.cast.length === 0 ? <Empty>TMDB 출연진 정보가 없습니다</Empty> : (
           <div className="cast-grid">
@@ -185,7 +185,7 @@ function ExternalIdCard({ detail }: { detail: TitleDetail }) {
                   <tr key={e.provider}>
                     <td>{providerLabel[e.provider] ?? e.provider}</td>
                     <td className="mono">{href ? <a href={href} target="_blank" rel="noreferrer">{e.externalId} ↗</a> : e.externalId}</td>
-                    <td><Badge tone={e.matchMethod === 'MANUAL' ? 'good' : 'plain'}>{e.matchMethod}</Badge></td>
+                    <td><Badge tone={e.matchMethod === 'MANUAL' ? 'good' : 'plain'}>{sourceLabel[e.matchMethod] ?? e.matchMethod}</Badge></td>
                     <td>{e.verified ? <Badge tone="good">운영자 확인</Badge> : <Badge tone="warn">미확인</Badge>}</td>
                   </tr>
                 )
@@ -205,8 +205,8 @@ function ExternalIdCard({ detail }: { detail: TitleDetail }) {
           <span>ID ({provider === 'IMDB' ? 'tt + 숫자 7자리 이상' : provider === 'KOBIS' ? '숫자 8자리' : '숫자'})</span>
           <input value={value} onChange={(e) => setValue(e.target.value)} className="mono" />
         </label>
-        <button className="btn primary" type="submit" disabled={!value.trim() || save.isPending}>{exists ? '변경(U)' : '연결(C)'}</button>
-        {exists && <button className="btn danger" type="button" disabled={save.isPending} onClick={() => save.mutate('D')}>연결 해제(D)</button>}
+        <button className="btn primary" type="submit" disabled={!value.trim() || save.isPending}>{exists ? '변경' : '연결'}</button>
+        {exists && <button className="btn danger" type="button" disabled={save.isPending} onClick={() => save.mutate('D')}>연결 해제</button>}
       </form>
     </Card>
   )
@@ -230,14 +230,14 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
       operation: current ? 'U' : 'C', titleId: detail.title.titleId, langCode: lang, localTitle: title, overview: overview || null,
     }),
     onSuccess: () => {
-      toast.ok('현지화를 저장했습니다', '운영자 값(MANUAL)은 레거시 동기화가 덮지 않습니다.')
+      toast.ok('제목과 줄거리를 저장했습니다', '운영자가 고친 값은 예전 시스템 내용으로 덮이지 않습니다.')
       queryClient.invalidateQueries({ queryKey: ['title', detail.title.titleId] })
     },
     onError: toast.error,
   })
 
   return (
-    <Card title="언어별 제목·줄거리" sub="출처: LEGACY(구시스템), TMDB(반영), MANUAL(운영자 수정 — 동기화가 덮지 않음)">
+    <Card title="언어별 제목·줄거리" sub="출처: 예전 시스템, TMDB에서 가져옴, 운영자 수정 — 운영자가 고친 값은 덮이지 않습니다">
       <div className="table-wrap">
         <table>
           <thead><tr><th>언어</th><th>제목</th><th>줄거리</th><th>출처</th><th /></tr></thead>
@@ -247,7 +247,7 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
                 <td className="mono">{l.langCode}</td>
                 <td><b>{l.localTitle}</b></td>
                 <td className="wrap secondary" style={{ maxWidth: 520 }}>{l.overview ?? '-'}</td>
-                <td><Badge tone={l.source === 'MANUAL' ? 'good' : l.source === 'TMDB' ? 'info' : 'plain'}>{l.source}</Badge></td>
+                <td><Badge tone={l.source === 'MANUAL' ? 'good' : l.source === 'TMDB' ? 'info' : 'plain'}>{sourceLabel[l.source] ?? l.source}</Badge></td>
                 <td><button className="btn sm" onClick={() => pick(l.langCode)}>편집</button></td>
               </tr>
             ))}
@@ -256,7 +256,7 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
       </div>
       <form className="toolbar" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
         <label className="field" style={{ width: 100 }}>
-          <span>언어 (BCP 47)</span>
+          <span>언어 (예: ko, en)</span>
           <input value={lang} onChange={(e) => pick(e.target.value.trim())} className="mono" />
         </label>
         <label className="field" style={{ flex: '1 1 200px' }}>
@@ -267,7 +267,7 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
           <span>줄거리</span>
           <input value={overview} onChange={(e) => setOverview(e.target.value)} />
         </label>
-        <button className="btn primary" type="submit" disabled={!title.trim() || !lang || save.isPending}>{current ? '수정(U)' : '등록(C)'}</button>
+        <button className="btn primary" type="submit" disabled={!title.trim() || !lang || save.isPending}>{current ? '수정' : '등록'}</button>
       </form>
     </Card>
   )
@@ -297,7 +297,7 @@ export function TitleDetailPage() {
       <TmdbPanel detail={d} tmdb={tmdb.data} loading={tmdb.isPending} error={tmdb.error} />
 
       <div className="grid grid-2">
-        <Card title="메타 정보 (신규 스키마)">
+        <Card title="작품 정보">
           <dl className="meta-list" style={{ marginTop: 0 }}>
             <div><dt>원제</dt><dd>{t.originalTitle}</dd></div>
             <div><dt>원어</dt><dd>{t.originalLanguage ?? '-'}</dd></div>
@@ -324,10 +324,10 @@ export function TitleDetailPage() {
       <LocalizationCard key={`loc-${t.titleId}-${d.localizations.length}`} detail={d} />
 
       {t.titleType === 'SERIES' && (
-        <Card title="시즌" sub="에피소드 수는 원본 값, 적재 수는 실제 content_episode 행 수">
-          {d.seasons.length === 0 ? <Empty>시즌이 없습니다 (품질 규칙 DQ005 대상)</Empty> : (
+        <Card title="시즌" sub="회차 수는 예전 시스템에 적힌 값이고, 등록된 회차는 실제로 들어 있는 회차 수입니다">
+          {d.seasons.length === 0 ? <Empty>등록된 시즌이 없습니다</Empty> : (
             <table>
-              <thead><tr><th>시즌</th><th>이름</th><th>첫 방영</th><th className="num">에피소드 수</th><th className="num">적재된 회차</th><th>일치</th></tr></thead>
+              <thead><tr><th>시즌</th><th>이름</th><th>첫 방영</th><th className="num">회차 수</th><th className="num">등록된 회차</th><th>일치</th></tr></thead>
               <tbody>{d.seasons.map((s) => (
                 <tr key={s.seasonId}>
                   <td>S{s.seasonNo}</td><td>{s.seasonName ?? '-'}</td><td>{fmtDate(s.airDate)}</td>
@@ -340,7 +340,7 @@ export function TitleDetailPage() {
         </Card>
       )}
 
-      <Card title="출연·제작진 (신규 스키마)" sub="레거시는 이름 문자열만 있어 동명이인을 가를 수 없습니다 → 이름만 있는 인물로 표시">
+      <Card title="출연·제작진" sub="예전 시스템에는 이름만 있어 같은 이름의 다른 사람을 구분할 수 없으면 이름만 있는 인물로 표시합니다">
         {credits.length === 0 ? <Empty>출연 정보가 없습니다</Empty> : (
           <table>
             <thead><tr><th>역할</th><th>이름</th><th>배역</th><th>인물 확인</th></tr></thead>

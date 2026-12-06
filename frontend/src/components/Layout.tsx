@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { migrationApi } from '@/api/endpoints'
 import { settings } from '@/lib/settings'
+import { readSourceLabel } from '@/lib/labels'
 import { Badge } from './ui'
 
 const nav = [
@@ -80,7 +81,7 @@ export function Layout() {
           </nav>
           <div className="topbar-right">
             {readSource.data && (
-              <Badge tone={readSource.data.readSource === 'NEW' ? 'good' : 'info'}>읽기 원천 {readSource.data.readSource}</Badge>
+              <Badge tone={readSource.data.readSource === 'NEW' ? 'good' : 'info'}>{readSourceLabel(readSource.data.readSource)} 사용 중</Badge>
             )}
           </div>
         </header>

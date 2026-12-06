@@ -22,12 +22,12 @@ export function BatchTrendChart({ rows, days }: { rows: BatchTrendRow[]; days: n
 
   return (
     <ChartCard
-      title="배치 실행 추이"
-      sub={`최근 ${days}일 · 변경분 동기화·대조·품질 점검 합계`}
+      title="정기 작업 실행 추이"
+      sub={`최근 ${days}일 · 바뀐 내용 옮기기, 맞춰 보기, 품질 점검 합계`}
       rows={rows.map((r) => ({ date: r.runDate, job: jobLabel[r.jobName] ?? r.jobName, ok: r.successCount, fail: r.failedCount, sla: r.slaBreachedCount, avg: r.avgDurationMs == null ? '-' : `${r.avgDurationMs}ms` }))}
       columns={[
         { key: 'date', label: '날짜' }, { key: 'job', label: '작업' }, { key: 'ok', label: '성공', num: true },
-        { key: 'fail', label: '실패', num: true }, { key: 'sla', label: 'SLA 위반', num: true }, { key: 'avg', label: '평균 소요', num: true },
+        { key: 'fail', label: '실패', num: true }, { key: 'sla', label: '시간 넘김', num: true }, { key: 'avg', label: '평균 소요', num: true },
       ]}
     >
       <ResponsiveContainer width="100%" height="100%">

@@ -31,25 +31,25 @@ export function MigrationRunPage() {
   }
   const precheck = useMutation({
     mutationFn: () => migrationApi.precheck(runId),
-    onSuccess: (r) => { toast.ok(`사전 검증: ERROR ${r.errorCount}건, INFO ${r.infoCount}건`, 'ERROR 행은 적재에서 빠집니다. 데이터는 바꾸지 않았습니다.'); invalidate() },
+    onSuccess: (r) => { toast.ok(`미리 검사: 옮기지 못할 자료 ${r.errorCount}건, 참고할 자료 ${r.infoCount}건`, '옮기지 못할 자료는 옮길 때 빠집니다. 자료는 바꾸지 않았습니다.'); invalidate() },
     onError: (e) => { toast.error(e); invalidate() },
   })
   const backfill = useMutation({
     mutationFn: () => migrationApi.backfill(runId, maxChunks),
     onSuccess: (r) => {
-      toast.ok(r.done ? `백필 완료: 묶음 ${r.chunks}개, 작품 ${r.titles}편 (${r.elapsedMs}ms)` : `묶음 ${r.chunks}개 반영 — 다시 누르면 체크포인트에서 이어 갑니다`)
+      toast.ok(r.done ? `옮기기 완료: ${r.chunks}번에 나눠 작품 ${r.titles}편 (${r.elapsedMs}ms)` : `${r.chunks}번 나눠 옮김 — 다시 누르면 멈춘 곳부터 이어 갑니다`)
       invalidate()
     },
     onError: (e) => { toast.error(e); invalidate() },
   })
   const sync = useMutation({
     mutationFn: () => migrationApi.sync(runId, run.data?.batchSize ?? 500),
-    onSuccess: (r) => { toast.ok(`동기화: 변경 ${r.changes}건 (작품 ${r.titles}, 삭제 ${r.deleted}, 오류 ${r.errors})`); invalidate() },
+    onSuccess: (r) => { toast.ok(`바뀐 내용 옮기기: ${r.changes}건 (작품 ${r.titles}, 삭제 ${r.deleted}, 오류 ${r.errors})`); invalidate() },
     onError: (e) => { toast.error(e); invalidate() },
   })
   const verify = useMutation({
     mutationFn: () => migrationApi.verify(runId),
-    onSuccess: (r) => { setVerifyResult(r); toast.ok(r.clean ? '대조 결과 0/0/0 — 읽기 전환이 가능합니다' : `대조: 누락 ${r.missing} · 불일치 ${r.mismatch} · 고아 ${r.orphan}`); invalidate() },
+    onSuccess: (r) => { setVerifyResult(r); toast.ok(r.clean ? '맞춰 본 결과 문제 0건 — 새 시스템으로 바꿀 수 있습니다' : `맞춰 보기: 빠짐 ${r.missing} · 다름 ${r.mismatch} · 새 쪽에만 있음 ${r.orphan}`); invalidate() },
     onError: (e) => { toast.error(e); invalidate() },
   })
 
@@ -70,29 +70,29 @@ export function MigrationRunPage() {
         <div className="btn-row">
           {r.mode === 'BACKFILL' && (
             <>
-              <button className="btn" disabled={busy} onClick={() => precheck.mutate()}>사전 검증</button>
+              <button className="btn" disabled={busy} onClick={() => precheck.mutate()}>미리 검사</button>
               <label className="hstack secondary">묶음
                 <input type="number" min={1} max={1000} value={maxChunks} onChange={(e) => setMaxChunks(Number(e.target.value))} style={{ width: 80 }} />개까지
               </label>
-              <button className="btn primary" disabled={busy} onClick={() => backfill.mutate()}>{backfill.isPending ? '백필 중…' : '백필 실행'}</button>
+              <button className="btn primary" disabled={busy} onClick={() => backfill.mutate()}>{backfill.isPending ? '옮기는 중…' : '옮기기 실행'}</button>
             </>
           )}
-          {r.mode === 'SYNC' && <button className="btn primary" disabled={busy} onClick={() => sync.mutate()}>변경분 동기화</button>}
-          {r.mode === 'VERIFY' && <button className="btn primary" disabled={busy} onClick={() => verify.mutate()}>대조 실행</button>}
+          {r.mode === 'SYNC' && <button className="btn primary" disabled={busy} onClick={() => sync.mutate()}>바뀐 내용 옮기기</button>}
+          {r.mode === 'VERIFY' && <button className="btn primary" disabled={busy} onClick={() => verify.mutate()}>맞춰 보기 실행</button>}
         </div>
       </div>
 
       {r.errorMessage && <ErrorState error={new Error(r.errorMessage)} />}
 
       <div className="grid grid-4">
-        <Kpi label="반영한 묶음 × 크기" value={`${r.batchCount} × ${r.batchSize}`} foot={`시도 ${r.attemptCount}회 (실패 뒤 다시 실행하면 이어 감)`} />
-        <Kpi label="체크포인트 (영화 / TV / 애니)" value={`${r.lastMovieSeq} / ${r.lastTvSeq} / ${r.lastCartoonSeq}`} foot="원본 순번 어디까지 반영했는지" />
-        <Kpi label="적재 (작품 · 출연 · 회차)" value={`${fmtNumber(r.upsertedTitles)} · ${fmtNumber(r.upsertedCredits)} · ${fmtNumber(r.upsertedEpisodes)}`} />
-        <Kpi label="검증 문제 (ERROR · INFO)" value={`${fmtNumber(r.errorCount)} · ${fmtNumber(r.infoCount)}`} foot="ERROR는 적재 제외, INFO는 적재 + 기록" />
+        <Kpi label="나눈 횟수 × 한 번 건수" value={`${r.batchCount} × ${r.batchSize}`} foot={`시도 ${r.attemptCount}회 (실패 뒤 다시 실행하면 이어 감)`} />
+        <Kpi label="어디까지 옮겼는지 (영화 / 시리즈 / 애니)" value={`${r.lastMovieSeq} / ${r.lastTvSeq} / ${r.lastCartoonSeq}`} foot="예전 시스템 순번 기준" />
+        <Kpi label="옮긴 건수 (작품 · 출연 · 회차)" value={`${fmtNumber(r.upsertedTitles)} · ${fmtNumber(r.upsertedCredits)} · ${fmtNumber(r.upsertedEpisodes)}`} />
+        <Kpi label="확인할 문제 (옮기지 못함 · 참고)" value={`${fmtNumber(r.errorCount)} · ${fmtNumber(r.infoCount)}`} foot="옮기지 못함은 빠지고, 참고는 옮기고 기록만 남김" />
       </div>
 
       {verifyResult && (
-        <Card title="대조 결과" sub="원본 테이블별 건수와 내용 지문(CRC32) 비교">
+        <Card title="맞춰 본 결과" sub="예전 자료와 새 자료의 건수와 내용이 같은지 비교">
           <table>
             <thead><tr><th>원본 테이블</th><th className="num">원본</th><th className="num">신규</th><th className="num">누락</th><th className="num">불일치</th><th className="num">고아</th></tr></thead>
             <tbody>{verifyResult.tables.map((t) => (
@@ -107,30 +107,30 @@ export function MigrationRunPage() {
 
       <div className="grid grid-2">
         <Card title="문제 유형별 건수">
-          {summary.isPending ? <Loading /> : (summary.data ?? []).length === 0 ? <Empty>검증 문제가 없습니다</Empty> : (
+          {summary.isPending ? <Loading /> : (summary.data ?? []).length === 0 ? <Empty>확인할 문제가 없습니다</Empty> : (
             <table>
-              <thead><tr><th>원본</th><th>유형</th><th>심각도</th><th className="num">건수</th></tr></thead>
+              <thead><tr><th>예전 자료</th><th>유형</th><th>중요도</th><th className="num">건수</th></tr></thead>
               <tbody>{summary.data!.map((s) => (
                 <tr key={`${s.sourceTable}-${s.issueType}-${s.severity}`}>
                   <td>{sourceTableLabel[s.sourceTable] ?? s.sourceTable}</td>
                   <td>{issueTypeLabel[s.issueType] ?? s.issueType}</td>
-                  <td>{s.severity === 'ERROR' ? <Badge tone="bad">ERROR</Badge> : <Badge tone="info">INFO</Badge>}</td>
+                  <td>{s.severity === 'ERROR' ? <Badge tone="bad">옮기지 못함</Badge> : <Badge tone="info">참고</Badge>}</td>
                   <td className="num">{s.cnt}</td>
                 </tr>
               ))}</tbody>
             </table>
           )}
         </Card>
-        <Card title="검증 문제 목록" actions={
-          <select value={severity} onChange={(e) => { setSeverity(e.target.value); setPage(0) }} aria-label="심각도">
-            <option value="">전체</option><option value="ERROR">ERROR</option><option value="INFO">INFO</option>
+        <Card title="확인할 문제 목록" actions={
+          <select value={severity} onChange={(e) => { setSeverity(e.target.value); setPage(0) }} aria-label="중요도">
+            <option value="">전체</option><option value="ERROR">옮기지 못함</option><option value="INFO">참고</option>
           </select>
         }>
           {issues.isPending ? <Loading /> : list.length === 0 ? <Empty>없음</Empty> : (
             <>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>원본 키</th><th>유형</th><th>내용</th></tr></thead>
+                  <thead><tr><th>예전 번호</th><th>유형</th><th>내용</th></tr></thead>
                   <tbody>{list.slice(page * ISSUE_PAGE, (page + 1) * ISSUE_PAGE).map((i) => (
                     <tr key={i.issueId}>
                       <td className="mono">{i.sourceTable}:{i.sourceKey}</td>

@@ -14,7 +14,7 @@ const RUNS_PAGE = 15
 function outcomeMessage(o: BatchOutcome): [string, string | null] {
   if (o.skipped) return [`${jobLabel[o.job]}: 건너뜀`, o.message]
   if (!o.success) return [`${jobLabel[o.job]}: 실패`, o.message]
-  return [`${jobLabel[o.job]}: 완료 (처리 ${o.processed}건)`, o.slaBreached ? 'SLA 허용 시간을 넘겼습니다' : null]
+  return [`${jobLabel[o.job]}: 완료 (처리 ${o.processed}건)`, o.slaBreached ? '정한 시간을 넘겼습니다' : null]
 }
 
 export function MonitoringPage() {
@@ -55,7 +55,7 @@ export function MonitoringPage() {
       <div className="page-head">
         <div>
           <h1>모니터링</h1>
-          <p>정기 배치(동기화 1분·대조 매시간·품질 매일) 실행 기록, SLA, 데이터 품질 · 30초마다 갱신</p>
+          <p>정기 작업 기록과 자료 상태 · 바뀐 내용 옮기기는 1분마다, 맞춰 보기는 1시간마다, 품질 점검은 하루마다 · 30초마다 새로 고침</p>
         </div>
         <div className="btn-row">
           {(['LEGACY_SYNC', 'LEGACY_VERIFY', 'QUALITY_CHECK'] as const).map((j) => (
@@ -64,7 +64,7 @@ export function MonitoringPage() {
         </div>
       </div>
 
-      <Card title="SLA 신선도">{sla.isPending ? <Loading /> : <SlaTable rows={sla.data} />}</Card>
+      <Card title="정기 작업이 제때 돌았는지">{sla.isPending ? <Loading /> : <SlaTable rows={sla.data} />}</Card>
 
       <div className="between">
         <span />
@@ -75,9 +75,9 @@ export function MonitoringPage() {
           </select>
         </label>
       </div>
-      {trend.data ? <BatchTrendChart rows={trend.data} days={days} /> : <Card title="배치 실행 추이"><Loading /></Card>}
+      {trend.data ? <BatchTrendChart rows={trend.data} days={days} /> : <Card title="정기 작업 실행 추이"><Loading /></Card>}
 
-      <Card title="배치 실행 기록" sub="같은 작업이 실행 중이면 겹쳐 돌지 않고, 허용 시간의 3배를 넘긴 RUNNING은 멈춘 것으로 정리합니다"
+      <Card title="정기 작업 기록" sub="같은 작업은 겹쳐 돌지 않고, 정한 시간의 3배가 지나도 실행 중이면 멈춘 것으로 처리합니다"
         actions={
           <select value={job} onChange={(e) => { setJob(e.target.value as BatchJob | ''); setPage(0) }} aria-label="작업 필터">
             <option value="">전체 작업</option>
@@ -88,7 +88,7 @@ export function MonitoringPage() {
           <>
             <div className="table-wrap">
               <table>
-                <thead><tr><th className="num">#</th><th>작업</th><th>상태</th><th>시작</th><th className="num">소요</th><th className="num">처리</th><th>SLA</th><th>실행 서버</th><th>사유</th></tr></thead>
+                <thead><tr><th className="num">#</th><th>작업</th><th>상태</th><th>시작</th><th className="num">소요</th><th className="num">처리</th><th>제시간</th><th>실행 서버</th><th>사유</th></tr></thead>
                 <tbody>{pageRuns.map((r) => (
                   <tr key={r.jobRunId}>
                     <td className="num mono">{r.jobRunId}</td>
@@ -97,7 +97,7 @@ export function MonitoringPage() {
                     <td>{fmtDateTime(r.startedAt)}</td>
                     <td className="num">{fmtDuration(r.startedAt, r.finishedAt)}</td>
                     <td className="num">{fmtNumber(r.processedCount)}</td>
-                    <td>{r.slaBreached ? <Badge tone="warn">위반</Badge> : <span className="muted">-</span>}</td>
+                    <td>{r.slaBreached ? <Badge tone="warn">시간 넘김</Badge> : <span className="muted">-</span>}</td>
                     <td className="mono muted">{r.worker}</td>
                     <td className="wrap secondary">{r.errorMessage ?? ''}</td>
                   </tr>
@@ -110,18 +110,18 @@ export function MonitoringPage() {
       </Card>
 
       <div className="grid grid-2">
-        <Card title="최근 데이터 품질 점검" sub={quality.data ? `점검 #${quality.data.jobRunId} · 위반이 허용 건수를 넘으면 FAIL` : undefined}>
+        <Card title="최근 데이터 품질 점검" sub={quality.data ? `점검 ${quality.data.jobRunId}번 · 문제가 허용 건수를 넘으면 기준 미달` : undefined}>
           {quality.isPending ? <Loading /> : !quality.data ? <Empty>점검 기록이 없습니다</Empty> : (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>규칙</th><th>심각도</th><th className="num">위반</th><th className="num">허용</th><th>판정</th><th>예시</th></tr></thead>
+                <thead><tr><th>규칙</th><th>중요도</th><th className="num">문제 건수</th><th className="num">허용</th><th>판정</th><th>예시</th></tr></thead>
                 <tbody>{quality.data.rules.map((r) => (
                   <tr key={r.ruleCode}>
                     <td><span className="mono muted">{r.ruleCode}</span> {r.ruleName}</td>
                     <td>{r.severity === 'HIGH' ? <Badge tone="warn">HIGH</Badge> : <Badge>LOW</Badge>}</td>
                     <td className="num">{fmtNumber(r.violationCount)}</td>
                     <td className="num">{fmtNumber(r.threshold)}</td>
-                    <td>{r.result === 'PASS' ? <Badge tone="good">PASS</Badge> : <Badge tone="bad">FAIL</Badge>}</td>
+                    <td>{r.result === 'PASS' ? <Badge tone="good">통과</Badge> : <Badge tone="bad">기준 미달</Badge>}</td>
                     <td className="mono muted ellipsis" title={r.sampleKeys ?? ''}>{r.sampleKeys ?? ''}</td>
                   </tr>
                 ))}</tbody>
@@ -129,8 +129,8 @@ export function MonitoringPage() {
             </div>
           )}
         </Card>
-        <Card title="최근 원본·신규 대조" sub={verify.data ? `run ${verify.data.latest.runId} · ${fmtDateTime(verify.data.latest.finishedAt)} · 내용 지문(CRC32) 비교` : undefined}>
-          {verify.isPending ? <Loading /> : !verify.data ? <Empty>대조 기록이 없습니다</Empty> : (
+        <Card title="최근 옮긴 자료 맞춰 보기" sub={verify.data ? `작업 ${verify.data.latest.runId}번 · ${fmtDateTime(verify.data.latest.finishedAt)} · 건수와 내용이 같은지 비교` : undefined}>
+          {verify.isPending ? <Loading /> : !verify.data ? <Empty>맞춰 본 기록이 없습니다</Empty> : (
             <table>
               <thead><tr><th>원본 테이블</th><th className="num">원본</th><th className="num">신규</th><th className="num">누락</th><th className="num">불일치</th><th className="num">고아</th></tr></thead>
               <tbody>{verify.data.tables.map((t) => (
