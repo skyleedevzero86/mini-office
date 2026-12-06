@@ -68,6 +68,32 @@ class ToolBehaviorTest {
     }
 
     @Test
+    @DisplayName("급한 초안 툴은 충돌이 있으면 멈추고 없으면 승인 번호와 멱등 키를 붙여 초안을 만든다")
+    fun urgentDraftPassesApproval() {
+        // given
+        val arguments = mapOf<String, Any?>(
+            "channelCode" to "tvn", "contentId" to 3, "contentRating" to "15",
+            "startAt" to "2026-12-01T21:00:00+09:00", "endAt" to "2026-12-01T22:00:00+09:00",
+        )
+        val tool = ScheduleCreateUrgentDraftTool(clients)
+        whenever(operation.conflicts(eq("TVN"), eq(3L), eq("15"), any(), any(), eq(null)))
+            .thenReturn(listOf(mapOf("type" to "TIME_OVERLAP", "message" to "같은 시간에 다른 편성이 있습니다.")))
+            .thenReturn(emptyList())
+        whenever(operation.createDraft(any(), eq(56L), eq("approval:56"))).thenReturn(draftSlot)
+
+        // when
+        val error = assertThrows<BusinessException> { tool.precheck(call(arguments, 56)) }
+        tool.precheck(call(arguments, 56))
+        val output = tool.execute(call(arguments, 56))
+
+        // then
+        assertEquals(ErrorCode.CONFLICT, error.code)
+        assertEquals("TVN", tool.scopeChannel(call(arguments)))
+        assertTrue(output.message.contains("10"))
+        verify(operation).createDraft(any(), eq(56L), eq("approval:56"))
+    }
+
+    @Test
     @DisplayName("게시 툴은 승인 번호와 멱등 키를 operation 에 그대로 넘긴다")
     fun publishPassesApproval() {
         // given

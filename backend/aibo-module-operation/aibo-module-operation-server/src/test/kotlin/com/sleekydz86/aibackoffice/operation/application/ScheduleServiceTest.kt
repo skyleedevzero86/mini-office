@@ -43,7 +43,7 @@ class ScheduleServiceTest {
     private val exposures = mock<ContentExposureStore>()
     private val audit = mock<AuditRecorder>()
     private val idempotency = IdempotencyService(mock<IdempotencyStore>(), JsonMapper.builder().build())
-    private val service = ScheduleService(channels, slots, exposures, idempotency, audit, clock)
+    private val service = ScheduleService(channels, slots, exposures, idempotency, audit, clock, ApprovalVerifier.TRUSTING)
 
     private fun user(
         service: Boolean = false,
@@ -243,6 +243,40 @@ class ScheduleServiceTest {
 
         // when
         val error = assertThrows<BusinessException> { service.createDraft(user(), command(now.plusMinutes(90)), null, null) }
+
+        // then
+        assertEquals(ErrorCode.APPROVAL_REQUIRED, error.code)
+        verify(slots, never()).save(any<ScheduleSlot>())
+    }
+
+    @Test
+    @DisplayName("승인을 거친 급한 초안은 governance 에서 급한 초안 툴 승인인지 다시 확인한 뒤 저장한다")
+    fun urgentDraftIsRecheckedBeforeSave() {
+        // given
+        stubChannel()
+        val checked = mutableListOf<Pair<Long, ApprovalExpectation>>()
+        val rechecking = ScheduleService(channels, slots, exposures, idempotency, audit, clock) { _, id, expectation -> checked += id to expectation }
+        whenever(slots.save(any<ScheduleSlot>())).thenAnswer { (it.arguments[0] as ScheduleSlot).apply { id = 12 } }
+
+        // when
+        val view = rechecking.createDraft(user(service = true), command(now.plusMinutes(90)), 31, null)
+
+        // then
+        assertEquals(12, view.id)
+        assertEquals(listOf(31L to ApprovalVerifier.URGENT_DRAFT.copy(targetName = "contentId", targetId = 3)), checked)
+    }
+
+    @Test
+    @DisplayName("급한 초안의 승인 재확인이 실패하면 저장하지 않는다")
+    fun urgentDraftStopsWhenRecheckFails() {
+        // given
+        stubChannel()
+        val denying = ScheduleService(channels, slots, exposures, idempotency, audit, clock) { _, _, _ ->
+            throw BusinessException(ErrorCode.APPROVAL_REQUIRED, "승인된 요청이 아닙니다.")
+        }
+
+        // when
+        val error = assertThrows<BusinessException> { denying.createDraft(user(service = true), command(now.plusMinutes(90)), 31, null) }
 
         // then
         assertEquals(ErrorCode.APPROVAL_REQUIRED, error.code)

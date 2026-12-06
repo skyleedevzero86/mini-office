@@ -24,6 +24,7 @@ class ExposureService(
     private val idempotency: IdempotencyService,
     private val audit: AuditRecorder,
     private val clock: Clock,
+    private val approvals: ApprovalVerifier,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -46,6 +47,7 @@ class ExposureService(
         idempotency.execute(user, idempotencyKey, "exposure.hide", mapOf("contentId" to contentId, "body" to command, "approvalId" to approvalId), ExposureView::class.java) {
             SecurityFrameworkUtils.requirePermission(user, Permissions.EXPOSURE_WRITE)
             val approved = ApprovedExecution.require(user, approvalId, "작품 숨김은 승인을 거친 실행으로만 할 수 있습니다.")
+            approvals.verify(user, approved, ApprovalVerifier.HIDE.copy(targetName = "contentId", targetId = contentId))
             requireContentId(contentId)
             val issueId = command.issueId?.takeIf { it > 0 }
                 ?: throw BusinessException(ErrorCode.VALIDATION_FAILED, "숨기려면 원인이 된 이슈 번호 issueId 가 필요합니다.")
@@ -69,6 +71,7 @@ class ExposureService(
         idempotency.execute(user, idempotencyKey, "exposure.restore", mapOf("contentId" to contentId, "body" to command, "approvalId" to approvalId), ExposureView::class.java) {
             SecurityFrameworkUtils.requirePermission(user, Permissions.EXPOSURE_WRITE)
             val approved = ApprovedExecution.require(user, approvalId, "작품 숨김 해제는 승인을 거친 실행으로만 할 수 있습니다.")
+            approvals.verify(user, approved, ApprovalVerifier.RESTORE.copy(targetName = "contentId", targetId = contentId))
             requireContentId(contentId)
             val reason = requireReason(command.reason)
             val current = exposures.findForUpdate(contentId)

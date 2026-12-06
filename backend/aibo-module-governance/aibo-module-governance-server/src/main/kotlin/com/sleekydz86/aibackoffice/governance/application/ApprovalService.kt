@@ -62,6 +62,12 @@ class ApprovalService(
 
     fun get(user: LoginUser, approvalId: Long): ApprovalResponse = views.approval(visible(user, approvalId))
 
+    fun getForService(user: LoginUser, approvalId: Long): ApprovalResponse {
+        if (!user.service) throw BusinessException(ErrorCode.PERMISSION_DENIED, "서비스만 부를 수 있는 주소입니다.")
+        val approval = approvals.find(approvalId) ?: throw BusinessException(ErrorCode.NOT_FOUND, "승인 요청을 찾을 수 없습니다.")
+        return views.approval(approval)
+    }
+
     fun submitByHuman(user: LoginUser, command: ApprovalSubmitCommand, idempotencyKey: String?): ApprovalResponse {
         val toolName = command.toolName?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw BusinessException(ErrorCode.VALIDATION_FAILED, "툴 이름 toolName 이 필요합니다.")

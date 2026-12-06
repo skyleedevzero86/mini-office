@@ -5,6 +5,7 @@ import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.RiskLevel
 import com.sleekydz86.aibackoffice.governance.api.ApprovalExecuteRequest
+import com.sleekydz86.aibackoffice.mcp.application.ApprovalRecheck
 import com.sleekydz86.aibackoffice.mcp.application.ApprovedExecutionService
 import com.sleekydz86.aibackoffice.mcp.application.ApprovedExecutionServiceTest.MemoryLedger
 import com.sleekydz86.aibackoffice.mcp.application.ChangeRecordStore
@@ -135,6 +136,7 @@ class RevertToolsTest {
             mock<ToolAuditor>(),
             ChangeRecorder(records),
             McpFixtures.jsonMapper,
+            ApprovalRecheck { _, _, _ -> },
         )
         val request = ApprovalExecuteRequest(77, "revert_change", mapOf("changeId" to changeId, "reason" to "잘못 게시했습니다"), "approval:77")
 

@@ -88,9 +88,13 @@ class AttachmentService(
             "sizeBytes" to upload.sizeBytes,
             "sha256" to sha256(upload),
         )
-        return service.execute(user, idempotencyKey, "issue.attachment.upload", request, AttachmentView::class.java) {
-            store(user, issueId, upload)
-        }
+        return requireNotNull(
+            transactions.execute {
+                service.execute(user, idempotencyKey, "issue.attachment.upload", request, AttachmentView::class.java) {
+                    store(user, issueId, upload)
+                }
+            },
+        )
     }
 
     private fun sha256(upload: AttachmentUpload): String {

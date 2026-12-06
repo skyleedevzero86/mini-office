@@ -36,6 +36,7 @@ class ScheduleService(
     private val idempotency: IdempotencyService,
     private val audit: AuditRecorder,
     private val clock: Clock,
+    private val approvals: ApprovalVerifier,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -99,7 +100,8 @@ class ScheduleService(
                 throw BusinessException(ErrorCode.VALIDATION_FAILED, "이미 지난 시각에는 편성할 수 없습니다.")
             }
             if (candidate.startAt.isBefore(now.plus(APPROVAL_WINDOW))) {
-                ApprovedExecution.require(user, approvalId, "시작까지 두 시간이 안 남은 편성은 승인을 거쳐야 합니다.")
+                val approved = ApprovedExecution.require(user, approvalId, "시작까지 두 시간이 안 남은 편성은 승인을 거쳐야 합니다.")
+                approvals.verify(user, approved, ApprovalVerifier.URGENT_DRAFT.copy(targetName = "contentId", targetId = contentId))
             }
             val channel = lockChannel(found)
             rejectConflicts(findConflicts(channel, candidate, null))
@@ -138,6 +140,7 @@ class ScheduleService(
             val slot = requireSlot(slotId)
             val channel = requireChannelById(slot.channelId)
             SecurityFrameworkUtils.requireChannel(user, channel.code)
+            approvals.verify(user, approved, ApprovalVerifier.PUBLISH.copy(targetName = "slotId", targetId = slotId))
             if (slot.alreadyDone(SlotStatus.PUBLISHED, approved)) {
                 log.info("같은 승인 번호로 이미 게시한 편성이라 그대로 돌려줍니다. 편성={} 승인={}", slotId, approved)
                 return@execute ScheduleSlotView.from(slot, channel.code)
@@ -171,6 +174,7 @@ class ScheduleService(
             val slot = requireSlot(slotId)
             val channel = requireChannelById(slot.channelId)
             SecurityFrameworkUtils.requireChannel(user, channel.code)
+            approvals.verify(user, approved, ApprovalVerifier.UNPUBLISH)
             if (slot.alreadyDone(SlotStatus.DRAFT, approved)) {
                 log.info("같은 승인 번호로 이미 초안으로 되돌린 편성이라 그대로 돌려줍니다. 편성={} 승인={}", slotId, approved)
                 return@execute ScheduleSlotView.from(slot, channel.code)
@@ -201,6 +205,7 @@ class ScheduleService(
             val slot = requireSlot(slotId)
             val channel = requireChannelById(slot.channelId)
             SecurityFrameworkUtils.requireChannel(user, channel.code)
+            approvals.verify(user, approved, ApprovalVerifier.CANCEL.copy(targetName = "slotId", targetId = slotId))
             if (slot.alreadyDone(SlotStatus.CANCELED, approved)) {
                 log.info("같은 승인 번호로 이미 취소한 편성이라 그대로 돌려줍니다. 편성={} 승인={}", slotId, approved)
                 return@execute ScheduleSlotView.from(slot, channel.code)

@@ -28,6 +28,7 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -43,12 +44,14 @@ class IssueServiceTest {
     private val issues = mock<IssueRepository>()
     private val comments = mock<IssueCommentRepository>()
     private val audit = mock<AuditRecorder>()
+    private val assignees = mock<AssigneeDirectory>()
     private val service = IssueService(
         issues,
         comments,
         IdempotencyService(mock<IdempotencyStore>(), JsonMapper.builder().build()),
         audit,
         clock,
+        assignees,
     )
 
     private fun serviceUser() = user(perms = emptySet()).copy(userId = "svc:governance", tokenType = TokenType.SERVICE)
@@ -177,6 +180,21 @@ class IssueServiceTest {
         assertEquals(IssueStatus.RESOLVED, view.status)
         assertEquals(4L, view.assigneeId)
         assertEquals(now.atZone(Zones.SEOUL).toOffsetDateTime(), view.resolvedAt)
+    }
+
+    @Test
+    @DisplayName("auth 에 없거나 쓸 수 없는 계정이면 담당자로 배정하지 않고 이슈를 잠그지도 않는다")
+    fun unknownAssigneeIsRejected() {
+        // given
+        doThrow(BusinessException(ErrorCode.VALIDATION_FAILED, "담당자 404번 계정을 찾을 수 없습니다.")).whenever(assignees).requireAssignable(404)
+
+        // when
+        val error = assertThrows<BusinessException> { service.assign(user(), 9, IssueAssignCommand(404), null) }
+
+        // then
+        assertEquals(ErrorCode.VALIDATION_FAILED, error.code)
+        verify(issues, never()).findLockedById(any())
+        verify(audit, never()).record(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
     }
 
     @Test

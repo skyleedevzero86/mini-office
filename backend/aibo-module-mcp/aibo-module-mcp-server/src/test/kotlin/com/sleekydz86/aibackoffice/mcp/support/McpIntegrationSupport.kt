@@ -1,20 +1,22 @@
 package com.sleekydz86.aibackoffice.mcp.support
 
 import com.sleekydz86.aibackoffice.common.Headers
+import com.sleekydz86.aibackoffice.common.TokenKeys
+import com.sleekydz86.aibackoffice.framework.security.test.TestToken
+import com.sleekydz86.aibackoffice.framework.security.test.TestTokenAuthority
 import com.sleekydz86.aibackoffice.governance.api.ApprovalExecuteRequest
 import com.sleekydz86.aibackoffice.governance.api.ApprovalResponse
 import com.sleekydz86.aibackoffice.governance.api.GovernanceInternalApi
 import com.sleekydz86.aibackoffice.governance.api.ToolPolicyResponse
 import com.sleekydz86.aibackoffice.mcp.application.ApprovalGateway
+import com.sleekydz86.aibackoffice.mcp.application.ApprovalRecheck
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.DownstreamClients
 import com.sleekydz86.aibackoffice.operation.api.OperationApi
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.time.Instant
 import java.time.OffsetDateTime
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.kotlin.any
@@ -26,8 +28,6 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
-import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -43,9 +43,6 @@ abstract class McpIntegrationSupport {
     protected var port: Int = 0
 
     @MockitoBean
-    protected lateinit var jwtDecoder: JwtDecoder
-
-    @MockitoBean
     protected lateinit var clients: DownstreamClients
 
     @MockitoBean
@@ -53,6 +50,9 @@ abstract class McpIntegrationSupport {
 
     @MockitoBean
     protected lateinit var approvals: ApprovalGateway
+
+    @MockitoBean
+    protected lateinit var recheck: ApprovalRecheck
 
     @Autowired
     protected lateinit var db: McpTestMapper
@@ -77,41 +77,24 @@ abstract class McpIntegrationSupport {
         whenever(clients.operation(any())).thenReturn(operation)
     }
 
-    protected fun userToken(userId: String, perms: Collection<String>, scopes: Collection<String>): String {
-        val token = "user-$userId-${SEQUENCE.incrementAndGet()}"
-        val jwt = baseJwt(token, userId)
-            .claim("name", "사용자$userId")
-            .claim("typ", "user")
-            .claim("perms", perms.toList())
-            .claim("scopes", scopes.toList())
-            .build()
-        whenever(jwtDecoder.decode(token)).thenReturn(jwt)
-        return token
+    protected fun issuedUserToken(userId: String, perms: Collection<String>, scopes: Collection<String>, permissionVersion: Long = 0): TestToken =
+        TOKENS.user(userId, perms, scopes, permissionVersion)
+
+    protected fun userToken(userId: String, perms: Collection<String>, scopes: Collection<String>): String =
+        issuedUserToken(userId, perms, scopes).value
+
+    protected fun issuedServiceToken(onBehalfOf: String, perms: Collection<String>, scopes: Collection<String>): TestToken =
+        TOKENS.service(onBehalfOf, perms, scopes, serviceId = "svc:governance")
+
+    protected fun serviceToken(onBehalfOf: String, perms: Collection<String>, scopes: Collection<String>): String =
+        issuedServiceToken(onBehalfOf, perms, scopes).value
+
+    protected fun revoke(token: TestToken) {
+        redis.opsForValue().set(TokenKeys.revokedToken(token.tokenId), "1")
     }
 
-    protected fun serviceToken(onBehalfOf: String, perms: Collection<String>, scopes: Collection<String>): String {
-        val token = "service-$onBehalfOf-${SEQUENCE.incrementAndGet()}"
-        val jwt = baseJwt(token, "svc:governance")
-            .claim("name", "governance")
-            .claim("typ", "service")
-            .claim("on_behalf_of", onBehalfOf)
-            .claim("perms", perms.toList())
-            .claim("scopes", scopes.toList())
-            .build()
-        whenever(jwtDecoder.decode(token)).thenReturn(jwt)
-        return token
-    }
-
-    private fun baseJwt(token: String, subject: String): Jwt.Builder {
-        val now = Instant.now()
-        return Jwt.withTokenValue(token)
-            .header("alg", "RS256")
-            .subject(subject)
-            .issuer("aibo-auth")
-            .jti("jti-$token")
-            .claim("pv", 1)
-            .issuedAt(now)
-            .expiresAt(now.plusSeconds(3600))
+    protected fun bumpPermissionVersion(userId: String) {
+        redis.opsForValue().increment(TokenKeys.permissionVersion(userId))
     }
 
     protected fun rpc(token: String?, method: String, params: Map<String, Any?>? = null): HttpResponse<String> {
@@ -202,7 +185,7 @@ abstract class McpIntegrationSupport {
     )
 
     companion object {
-        private val SEQUENCE = AtomicInteger()
+        private val TOKENS = TestTokenAuthority()
 
         private val MYSQL = MySQLContainer("mysql:8.0.40")
             .withDatabaseName("mcp_db")
@@ -227,6 +210,7 @@ abstract class McpIntegrationSupport {
             registry.add("spring.data.redis.host") { REDIS.host }
             registry.add("spring.data.redis.port") { REDIS.getMappedPort(6379) }
             registry.add("spring.data.redis.password") { "" }
+            registry.add("aibo.security.jwk-set-uri") { TOKENS.jwkSetUri }
             registry.add("aibo.audit.relay-enabled") { false }
         }
 
@@ -248,6 +232,7 @@ abstract class McpIntegrationSupport {
             policy("schedule_list_slots", "schedule", "READ", "schedule:read"),
             policy("schedule_find_conflicts", "schedule", "READ", "schedule:read"),
             policy("schedule_create_draft", "schedule", "WRITE_LOW", "schedule:draft"),
+            policy("schedule_create_urgent_draft", "schedule", "WRITE_HIGH", "schedule:draft"),
             policy("schedule_publish_slot", "schedule", "WRITE_HIGH", "schedule:publish"),
             policy("schedule_cancel_slot", "schedule", "WRITE_HIGH", "schedule:publish"),
             policy("issue_search", "issue", "READ", "issue:read"),

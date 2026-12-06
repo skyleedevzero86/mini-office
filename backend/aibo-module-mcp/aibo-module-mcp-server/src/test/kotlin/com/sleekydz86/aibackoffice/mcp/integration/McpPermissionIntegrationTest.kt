@@ -39,7 +39,7 @@ class McpPermissionIntegrationTest : McpIntegrationSupport() {
             ),
             viewerTools.toSet(),
         )
-        assertEquals(27, operatorTools.size)
+        assertEquals(28, operatorTools.size)
         assertTrue(viewerTools.size < operatorTools.size)
         assertTrue(ToolAccess.NEVER_EXPOSED.none { it in viewerTools || it in operatorTools })
         assertTrue(operatorTools.containsAll(listOf("schedule_publish_slot", "exposure_hide_content", "issue_create")))

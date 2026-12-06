@@ -1,6 +1,7 @@
 package com.sleekydz86.aibackoffice.mcp.application
 
 import com.sleekydz86.aibackoffice.common.AuditResult
+import com.sleekydz86.aibackoffice.common.BusinessException
 import com.sleekydz86.aibackoffice.common.ErrorCode
 import com.sleekydz86.aibackoffice.common.Permissions
 import com.sleekydz86.aibackoffice.common.RiskLevel
@@ -32,6 +33,7 @@ class ApprovedExecutionServiceTest {
     )
     private val ledger = MemoryLedger()
     private val auditor = mock<ToolAuditor>()
+    private var recheckFailure: String? = null
     private val service = ApprovedExecutionService(
         ToolCatalog(listOf(publishTool, listTool, revertibleTool)),
         policies,
@@ -39,6 +41,7 @@ class ApprovedExecutionServiceTest {
         auditor,
         ChangeRecorder(changeRecords),
         McpFixtures.jsonMapper,
+        ApprovalRecheck { _, _, _ -> recheckFailure?.let { throw BusinessException(ErrorCode.APPROVAL_REQUIRED, it) } },
     )
 
     private val arguments = mapOf<String, Any?>("slotId" to 10, "channelCode" to "TVN")
@@ -111,6 +114,21 @@ class ApprovedExecutionServiceTest {
         // then
         assertEquals(ErrorCode.INVALID_STATE.name, result.code)
         assertTrue(publishTool.calls.isEmpty())
+    }
+
+    @Test
+    @DisplayName("governance 에 다시 물어 승인과 맞지 않으면 툴을 부르지 않고 APPROVAL_REQUIRED 로 끝낸다")
+    fun recheckMismatchStopsExecution() {
+        // given
+        recheckFailure = "승인 요청 55번은 지금 REJECTED 상태라 실행할 수 없습니다."
+
+        // when
+        val result = service.execute(requester, 55, request)
+
+        // then
+        assertEquals(ErrorCode.APPROVAL_REQUIRED.name, result.code)
+        assertTrue(publishTool.calls.isEmpty())
+        assertEquals(ErrorCode.APPROVAL_REQUIRED.name, auditedResult().code)
     }
 
     @Test

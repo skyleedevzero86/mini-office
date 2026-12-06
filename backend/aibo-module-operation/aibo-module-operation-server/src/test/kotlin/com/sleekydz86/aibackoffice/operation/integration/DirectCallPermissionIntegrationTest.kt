@@ -2,7 +2,10 @@ package com.sleekydz86.aibackoffice.operation.integration
 
 import com.sleekydz86.aibackoffice.common.Headers
 import com.sleekydz86.aibackoffice.common.Permissions
+import com.sleekydz86.aibackoffice.common.Zones
 import com.sleekydz86.aibackoffice.operation.support.OperationIntegrationTestSupport
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -238,6 +241,9 @@ class DirectCallPermissionIntegrationTest : OperationIntegrationTestSupport() {
     fun approvedServiceCallPasses() {
         // given
         val service = serviceBearer(allWrite, listOf("TVN"))
+        GOVERNANCE.approval(911, "schedule_publish_slot", """{"slotId":$slotId}""")
+        GOVERNANCE.approval(912, "revert_change", """{"changeId":1}""")
+        GOVERNANCE.approval(913, "schedule_cancel_slot", """{"slotId":$slotId}""")
 
         // when
         val publish = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "911")
@@ -249,5 +255,56 @@ class DirectCallPermissionIntegrationTest : OperationIntegrationTestSupport() {
         unpublish.andExpect(status().isOk).andExpect(jsonPath("$.status").value("DRAFT"))
         cancel.andExpect(status().isOk).andExpect(jsonPath("$.status").value("CANCELED"))
         assertEquals("CANCELED", slotStatus())
+    }
+
+    @Test
+    @DisplayName("서비스 토큰이어도 governance 에서 승인되지 않았거나 다른 대상이나 대상 번호가 없거나 다른 사람의 승인이면 실행하지 않는다")
+    fun unapprovedOrMismatchedApprovalIsRejected() {
+        // given
+        val service = serviceBearer(allWrite, listOf("TVN"))
+        GOVERNANCE.approval(921, "schedule_publish_slot", """{"slotId":$slotId}""", status = "PENDING")
+        GOVERNANCE.approval(922, "schedule_publish_slot", """{"slotId":${slotId + 100000}}""")
+        GOVERNANCE.approval(923, "schedule_cancel_slot", """{"slotId":$slotId}""")
+        GOVERNANCE.approval(924, "schedule_publish_slot", """{"slotId":$slotId}""", requesterId = "99")
+        GOVERNANCE.approval(925, "schedule_publish_slot", "{}")
+
+        // when
+        val pending = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "921")
+        val otherSlot = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "922")
+        val otherTool = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "923")
+        val otherRequester = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "924")
+        val missing = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "929")
+        val noTarget = postAction("/api/operation/schedule-slots/$slotId/publish", service, approvalId = "925")
+
+        // then
+        listOf(pending, otherSlot, otherTool, otherRequester, missing, noTarget).forEach {
+            it.andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"))
+        }
+        assertEquals("DRAFT", slotStatus())
+    }
+
+    @Test
+    @DisplayName("시작까지 두 시간이 안 남은 초안은 급한 초안 툴로 승인된 서비스 호출만 만들고 다른 툴 승인이나 사람 토큰은 막는다")
+    fun urgentDraftNeedsUrgentDraftApproval() {
+        // given
+        val start = LocalDateTime.now(Zones.SEOUL).plusMinutes(15).truncatedTo(ChronoUnit.MINUTES)
+        val urgentContent = nextContentId()
+        val body = draftJson("TVN", urgentContent, "12", start, start.plusMinutes(30))
+        val service = serviceBearer(allWrite, listOf("TVN"))
+        GOVERNANCE.approval(931, "schedule_create_urgent_draft", """{"channelCode":"TVN","contentId":$urgentContent}""")
+        GOVERNANCE.approval(932, "schedule_publish_slot", """{"slotId":$slotId}""")
+
+        // when
+        val human = postAction("/api/operation/schedule-slots", bearer("7", allWrite, listOf("TVN")), approvalId = "931", body = body)
+        val otherTool = postAction("/api/operation/schedule-slots", service, approvalId = "932", body = body)
+        val approved = postAction("/api/operation/schedule-slots", service, approvalId = "931", body = body)
+
+        // then
+        listOf(human, otherTool).forEach {
+            it.andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"))
+        }
+        approved.andExpect(status().isOk)
+            .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.contentId").value(urgentContent))
     }
 }

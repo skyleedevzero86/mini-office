@@ -18,6 +18,7 @@ class ApprovedExecutionService(
     private val auditor: ToolAuditor,
     private val changes: ChangeRecorder,
     private val jsonMapper: JsonMapper,
+    private val recheck: ApprovalRecheck,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val failures = ToolFailures(jsonMapper)
@@ -75,6 +76,7 @@ class ApprovedExecutionService(
     }
 
     private fun run(user: LoginUser, approvalId: Long, request: ApprovalExecuteRequest): ToolResult {
+        recheck.check(user, approvalId, request)
         val handler = catalog.find(request.toolName)
             ?: return ToolResult.fail(ErrorCode.NOT_FOUND, "없는 툴입니다: ${request.toolName}")
         val policy = policies.find(request.toolName)

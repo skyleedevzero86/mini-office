@@ -14,14 +14,14 @@ import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.FakeSession
 import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.RecordingSink
 import com.sleekydz86.aibackoffice.agent.support.AgentFixtures.ScriptedLlm
 import com.sleekydz86.aibackoffice.agent.support.AgentTestMapper
+import com.sleekydz86.aibackoffice.common.TokenKeys
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUser
 import com.sleekydz86.aibackoffice.framework.security.core.LoginUserJwtConverter
+import com.sleekydz86.aibackoffice.framework.security.test.TestTokenAuthority
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -57,7 +57,7 @@ class AgentToolLoopIntegrationTest {
     @LocalServerPort
     private var port: Int = 0
 
-    @MockitoBean
+    @Autowired
     private lateinit var jwtDecoder: JwtDecoder
 
     @MockitoBean
@@ -94,25 +94,8 @@ class AgentToolLoopIntegrationTest {
         if (keys.isNotEmpty()) redis.delete(keys)
     }
 
-    private fun jwt(userId: String): Jwt {
-        val token = "agent-user-$userId-${SEQUENCE.incrementAndGet()}"
-        val now = Instant.now()
-        val jwt = Jwt.withTokenValue(token)
-            .header("alg", "RS256")
-            .subject(userId)
-            .issuer("aibo-auth")
-            .jti("jti-$token")
-            .claim("name", "사용자$userId")
-            .claim("typ", "user")
-            .claim("perms", listOf("issue:read", "exposure:write"))
-            .claim("scopes", listOf("TVN"))
-            .claim("pv", 1)
-            .issuedAt(now)
-            .expiresAt(now.plusSeconds(3600))
-            .build()
-        whenever(jwtDecoder.decode(token)).thenReturn(jwt)
-        return jwt
-    }
+    private fun jwt(userId: String): Jwt =
+        jwtDecoder.decode(TOKENS.user(userId, listOf("issue:read", "exposure:write"), listOf("TVN")).value)
 
     private fun post(token: String, path: String, body: Any): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
@@ -274,8 +257,29 @@ class AgentToolLoopIntegrationTest {
         assertEquals("scripted", messages[1]["model"])
     }
 
+    @Test
+    @DisplayName("RS256 토큰은 대화를 열고 로그아웃으로 폐기한 토큰과 권한이 바뀐 옛 토큰은 401 이다")
+    fun revokedAndOldTokensAreRejected() {
+        // given
+        val kept = TOKENS.user("35", listOf("issue:read"), listOf("TVN"))
+        val revoked = TOKENS.user("36", listOf("issue:read"), listOf("TVN"))
+        val old = TOKENS.user("37", listOf("issue:read"), listOf("TVN"))
+        redis.opsForValue().set(TokenKeys.revokedToken(revoked.tokenId), "1")
+        redis.opsForValue().increment(TokenKeys.permissionVersion("37"))
+
+        // when
+        val keptResponse = post(kept.value, "/api/agent/conversations", mapOf("title" to "토큰 확인"))
+        val revokedResponse = post(revoked.value, "/api/agent/conversations", mapOf("title" to "토큰 확인"))
+        val oldResponse = post(old.value, "/api/agent/conversations", mapOf("title" to "토큰 확인"))
+
+        // then
+        assertEquals(200, keptResponse.statusCode(), keptResponse.body())
+        assertEquals(401, revokedResponse.statusCode())
+        assertEquals(401, oldResponse.statusCode())
+    }
+
     companion object {
-        private val SEQUENCE = AtomicInteger()
+        private val TOKENS = TestTokenAuthority()
 
         private val MYSQL = MySQLContainer("mysql:8.0.40")
             .withDatabaseName("agent_db")
@@ -300,6 +304,7 @@ class AgentToolLoopIntegrationTest {
             registry.add("spring.data.redis.host") { REDIS.host }
             registry.add("spring.data.redis.port") { REDIS.getMappedPort(6379) }
             registry.add("spring.data.redis.password") { "" }
+            registry.add("aibo.security.jwk-set-uri") { TOKENS.jwkSetUri }
             registry.add("aibo.agent.provider") { "fake" }
             registry.add("spring.ai.model.chat") { "fake" }
         }

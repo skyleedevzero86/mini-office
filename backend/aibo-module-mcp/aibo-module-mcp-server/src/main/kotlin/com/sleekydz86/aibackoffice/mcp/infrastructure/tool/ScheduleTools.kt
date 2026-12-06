@@ -84,7 +84,7 @@ class ScheduleFindConflictsTool(private val clients: DownstreamClients) : BaseTo
 class ScheduleCreateDraftTool(private val clients: DownstreamClients) : BaseTool(
     "schedule_create_draft",
     "편성 초안 만들기",
-    "편성 초안을 만든다. 충돌이 있으면 만들지 않는다. 시작까지 두 시간이 안 남은 편성은 승인이 필요해 거절된다.",
+    "편성 초안을 만든다. 충돌이 있으면 만들지 않는다. 시작까지 두 시간이 안 남은 편성은 거절되므로 schedule_create_urgent_draft 로 승인을 요청한다.",
     ToolSchemas.obj(
         "channelCode" to ToolSchemas.string("채널 코드", 20),
         "contentId" to ToolSchemas.integer("작품 번호", 1),
@@ -112,6 +112,57 @@ class ScheduleCreateDraftTool(private val clients: DownstreamClients) : BaseTool
             call.idempotencyKey,
         )
         return ToolOutput(data = slot, message = "편성 초안 ${slot["id"]}번을 만들었습니다.")
+    }
+}
+
+@Component
+class ScheduleCreateUrgentDraftTool(private val clients: DownstreamClients) : BaseTool(
+    "schedule_create_urgent_draft",
+    "급한 편성 초안 만들기",
+    "시작까지 두 시간이 안 남은 편성 초안을 만든다. 승인을 거친 뒤에만 실행되고, 실행 직전에 충돌을 다시 본다.",
+    ToolSchemas.obj(
+        "channelCode" to ToolSchemas.string("채널 코드", 20),
+        "contentId" to ToolSchemas.integer("작품 번호", 1),
+        "episodeId" to ToolSchemas.integer("에피소드 번호", 1),
+        "contentRating" to ToolSchemas.string("시청 등급", 10),
+        "startAt" to ToolSchemas.dateTime("시작 시각"),
+        "endAt" to ToolSchemas.dateTime("끝 시각"),
+        ToolSchemas.reason(),
+        required = listOf("channelCode", "contentId", "startAt", "endAt"),
+    ),
+) {
+    override fun scopeChannel(call: ToolCall): String = call.arguments.requireChannel()
+
+    override fun precheck(call: ToolCall) {
+        val args = call.arguments
+        val conflicts = clients.operation(call.user).conflicts(
+            args.requireChannel(),
+            args.requireLong("contentId"),
+            args.string("contentRating"),
+            args.requireDateTime("startAt"),
+            args.requireDateTime("endAt"),
+            null,
+        )
+        if (conflicts.isNotEmpty()) {
+            throw BusinessException(ErrorCode.CONFLICT, conflicts.joinToString(" ") { it["message"].toString() })
+        }
+    }
+
+    override fun execute(call: ToolCall): ToolOutput {
+        val args = call.arguments
+        val slot = clients.operation(call.user).createDraft(
+            SlotDraftRequest(
+                channelCode = args.requireChannel(),
+                contentId = args.requireLong("contentId"),
+                episodeId = args.long("episodeId"),
+                contentRating = args.string("contentRating"),
+                startAt = args.requireDateTime("startAt"),
+                endAt = args.requireDateTime("endAt"),
+            ),
+            call.approvalId,
+            call.idempotencyKey,
+        )
+        return ToolOutput(data = slot, message = "승인을 거쳐 편성 초안 ${slot["id"]}번을 만들었습니다.")
     }
 }
 

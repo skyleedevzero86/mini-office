@@ -360,4 +360,20 @@ class ApprovalServiceTest {
         assertEquals(ErrorCode.VALIDATION_FAILED, error.code)
         verify(approvals, never()).insert(any())
     }
+
+    @Test
+    @DisplayName("승인 상태 재확인 주소는 서비스 토큰만 쓰고 사람 토큰은 막는다")
+    fun serviceOnlyApprovalLookup() {
+        // given
+        whenever(approvals.find(55)).thenReturn(pending())
+        val mcp = user("svc:mcp", emptySet(), service = true, onBehalfOf = "7")
+
+        // when
+        val view = service.getForService(mcp, 55)
+        val error = assertThrows<BusinessException> { service.getForService(requester, 55) }
+
+        // then
+        assertEquals("PENDING", view.status)
+        assertEquals(ErrorCode.PERMISSION_DENIED, error.code)
+    }
 }

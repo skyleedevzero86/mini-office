@@ -44,6 +44,7 @@ class ExposureServiceTest {
         IdempotencyService(mock<IdempotencyStore>(), JsonMapper.builder().build()),
         audit,
         clock,
+        ApprovalVerifier.TRUSTING,
     )
 
     private fun user(service: Boolean) = LoginUser(

@@ -33,6 +33,7 @@ class IssueService(
     private val idempotency: IdempotencyService,
     private val audit: AuditRecorder,
     private val clock: Clock,
+    private val assignees: AssigneeDirectory,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -144,6 +145,7 @@ class IssueService(
             SecurityFrameworkUtils.requirePermission(user, Permissions.ISSUE_WRITE)
             val assigneeId = command.assigneeId?.takeIf { it > 0 }
                 ?: throw BusinessException(ErrorCode.VALIDATION_FAILED, "담당자 번호 assigneeId 는 1 이상이어야 합니다.")
+            assignees.requireAssignable(assigneeId)
             val issue = requireLockedIssue(issueId)
             requireVisible(user, issue)
             val before = IssueView.from(issue)

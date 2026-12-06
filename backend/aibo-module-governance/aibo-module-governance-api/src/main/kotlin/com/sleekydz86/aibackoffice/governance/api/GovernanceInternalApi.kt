@@ -2,6 +2,7 @@ package com.sleekydz86.aibackoffice.governance.api
 
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.OffsetDateTime
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.service.annotation.GetExchange
 import org.springframework.web.service.annotation.HttpExchange
@@ -12,6 +13,9 @@ interface GovernanceInternalApi {
 
     @PostExchange("/approvals")
     fun requestApproval(@RequestBody request: ApprovalCreateRequest): ApprovalResponse
+
+    @GetExchange("/approvals/{approvalId}")
+    fun approval(@PathVariable approvalId: Long): ApprovalResponse
 
     @GetExchange("/tool-policies")
     fun toolPolicies(): List<ToolPolicyResponse>

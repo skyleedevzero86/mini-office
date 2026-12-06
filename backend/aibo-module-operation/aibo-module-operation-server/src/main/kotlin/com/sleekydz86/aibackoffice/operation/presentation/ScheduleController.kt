@@ -278,7 +278,7 @@ class ScheduleController(private val scheduleService: ScheduleService) {
         description = "채널에 작품 편성 초안을 새로 만듭니다. 만든 편성은 DRAFT 상태이고, 게시는 따로 승인을 거쳐 합니다. " +
             "필요한 권한은 schedule:draft 이고, 채널이 내 담당 채널이어야 합니다. " +
             "시작 시각은 지금보다 뒤여야 합니다. 시작까지 두 시간이 안 남은 초안은 승인이 필요하므로, " +
-            "X-Approval-Id 머리글에 1 이상의 승인 번호를 넣고 서비스 토큰으로 불러야 합니다. 두 시간 넘게 남았으면 승인 없이 사용자 토큰으로 만들 수 있습니다. " +
+            "X-Approval-Id 머리글에 schedule_create_urgent_draft 툴로 승인된 번호를 넣고 서비스 토큰으로 불러야 하며, 실행 직전에 governance 에 승인 상태와 작품 번호를 다시 묻습니다. 두 시간 넘게 남았으면 승인 없이 사용자 토큰으로 만들 수 있습니다. " +
             "저장하기 전에 채널을 잠그고 편성 충돌 규칙을 검사합니다. 같은 채널에서 취소되지 않은 다른 편성과 시간이 겹치거나, 숨김 처리된 작품이거나, " +
             "작품 등급이 채널의 minRatingAfter22 등급 이상인데 밤 10시부터 새벽 6시 사이 안에 다 들어가지 않으면 CONFLICT 로 거절하고 걸린 규칙 설명을 모두 이어 붙여 알려 줍니다. " +
             "성공하면 schedule.draft.create 감사 기록을 남깁니다. " +
@@ -303,7 +303,7 @@ class ScheduleController(private val scheduleService: ScheduleService) {
             ApiResponse(
                 responseCode = "403",
                 description = "PERMISSION_DENIED schedule:draft 권한이 없으면 납니다. SCOPE_DENIED 채널이 내 담당 채널이 아니면 납니다. " +
-                    "APPROVAL_REQUIRED 시작까지 두 시간이 안 남았는데 X-Approval-Id 가 없거나 1 보다 작거나, 서비스 토큰이 아닌 토큰으로 부르면 납니다.",
+                    "APPROVAL_REQUIRED 시작까지 두 시간이 안 남았는데 X-Approval-Id 가 없거나 1 보다 작거나, 서비스 토큰이 아닌 토큰으로 부르거나, governance 에서 급한 초안 툴로 승인된 요청이 아니면 납니다.",
                 content = [Content(schema = Schema(implementation = ErrorResponse::class))],
             ),
             ApiResponse(

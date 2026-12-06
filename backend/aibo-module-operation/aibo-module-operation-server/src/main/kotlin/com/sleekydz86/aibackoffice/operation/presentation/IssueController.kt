@@ -249,7 +249,7 @@ class IssueController(private val issueService: IssueService) {
         description = "이슈에 담당자를 배정하고 상태를 ASSIGNED 로 바꿉니다. 이미 담당자가 있으면 새 담당자로 바꿉니다. " +
             "필요한 권한은 issue:write 입니다. 승인은 필요 없습니다. 이슈에 담당 채널이 적혀 있으면 그 채널을 맡은 사람만 할 수 있고, 채널이 없는 공통 이슈는 권한만 있으면 됩니다. " +
             "OPEN 이나 ASSIGNED 상태에서만 배정할 수 있고, RESOLVED 상태면 INVALID_STATE 로 거절합니다. " +
-            "assigneeId 는 1 이상이어야 하며, 그 번호의 사용자가 실제로 있는지는 검사하지 않습니다. " +
+            "assigneeId 는 1 이상이어야 합니다. 배정하기 전에 auth 에 그 번호의 계정이 있는지, 사용 중인 계정인지, issue:read 권한이 있는지 확인하고 하나라도 아니면 배정하지 않습니다. " +
             "같은 이슈를 동시에 바꾸지 않게 이슈를 잠그고 처리합니다. 성공하면 바뀌기 전과 후를 담아 issue.assign 감사 기록을 남깁니다. " +
             "Idempotency-Key 머리글은 넣지 않아도 됩니다. 넣으면 앞뒤 공백을 지운 값이 64자를 넘으면 안 되고, 실제 사용자 기준으로 따로 저장합니다. " +
             "같은 키로 같은 이슈 번호와 본문을 다시 보내면 다시 실행하지 않고 처음 성공 결과를 그대로 돌려줍니다. " +
@@ -260,7 +260,7 @@ class IssueController(private val issueService: IssueService) {
             ApiResponse(responseCode = "200", description = "담당자가 배정된 이슈를 돌려줍니다."),
             ApiResponse(
                 responseCode = "400",
-                description = "VALIDATION_FAILED 본문을 읽을 수 없거나, assigneeId 가 없거나 1 보다 작거나, issueId 가 숫자가 아니거나, 멱등 키가 64자를 넘으면 납니다.",
+                description = "VALIDATION_FAILED 본문을 읽을 수 없거나, assigneeId 가 없거나 1 보다 작거나, issueId 가 숫자가 아니거나, 멱등 키가 64자를 넘으면 납니다. 담당자 계정이 auth 에 없거나, 승인 대기나 정지나 탈퇴 상태거나, issue:read 권한이 없어도 납니다.",
                 content = [Content(schema = Schema(implementation = ErrorResponse::class))],
             ),
             ApiResponse(
@@ -291,6 +291,16 @@ class IssueController(private val issueService: IssueService) {
             ApiResponse(
                 responseCode = "500",
                 description = "INTERNAL_ERROR 같은 멱등 키로 저장된 처음 결과가 비어 있거나 예상하지 못한 오류가 나면 납니다.",
+                content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+            ),
+            ApiResponse(
+                responseCode = "502",
+                description = "UPSTREAM_FAILED auth 에 담당자를 확인하지 못하면 납니다. 이때는 배정하지 않습니다.",
+                content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+            ),
+            ApiResponse(
+                responseCode = "503",
+                description = "SERVICE_NOT_CONFIGURED 담당자를 확인할 auth 주소가 설정되지 않았으면 납니다.",
                 content = [Content(schema = Schema(implementation = ErrorResponse::class))],
             ),
         ],

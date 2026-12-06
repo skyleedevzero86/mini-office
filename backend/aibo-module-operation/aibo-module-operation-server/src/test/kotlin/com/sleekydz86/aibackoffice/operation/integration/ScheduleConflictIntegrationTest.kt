@@ -96,6 +96,7 @@ class ScheduleConflictIntegrationTest : OperationIntegrationTestSupport() {
             createDraft(token, draftJson("TVN", nextContentId(), "12", day.atTime(17, 0), day.atTime(18, 0)))
                 .andExpect(status().isOk).andReturn(),
         )
+        GOVERNANCE.approval(801, "schedule_cancel_slot", """{"slotId":$slotId}""")
         mockMvc.perform(
             post("/api/operation/schedule-slots/$slotId/cancel")
                 .header(HttpHeaders.AUTHORIZATION, serviceBearer(executor, listOf("TVN")))
@@ -118,6 +119,7 @@ class ScheduleConflictIntegrationTest : OperationIntegrationTestSupport() {
         // given
         val token = bearer("7", planner, listOf("TVN"))
         val contentId = nextContentId()
+        GOVERNANCE.approval(802, "exposure_hide_content", """{"contentId":$contentId}""")
         mockMvc.perform(
             post("/api/operation/exposures/$contentId/hide")
                 .header(HttpHeaders.AUTHORIZATION, serviceBearer(executor, listOf("TVN")))
@@ -161,6 +163,7 @@ class ScheduleConflictIntegrationTest : OperationIntegrationTestSupport() {
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value("CONFLICT"))
 
+        GOVERNANCE.approval(803, "exposure_restore_content", """{"contentId":$contentId}""")
         // when
         mockMvc.perform(
             post("/api/operation/exposures/$contentId/restore")
@@ -234,6 +237,8 @@ class ScheduleConflictIntegrationTest : OperationIntegrationTestSupport() {
                 .andExpect(status().isOk).andReturn(),
         )
         val service = serviceBearer(executor, listOf("TVN"))
+        GOVERNANCE.approval(804, "exposure_hide_content", """{"contentId":$contentId}""")
+        GOVERNANCE.approval(805, "schedule_publish_slot", """{"slotId":$slotId}""")
         mockMvc.perform(
             post("/api/operation/exposures/$contentId/hide")
                 .header(HttpHeaders.AUTHORIZATION, service)
@@ -270,6 +275,7 @@ class ScheduleConflictIntegrationTest : OperationIntegrationTestSupport() {
                 .andExpect(status().isOk).andReturn(),
         )
         val service = serviceBearer(executor, listOf("TVN"))
+        GOVERNANCE.approval(806, "schedule_publish_slot", """{"slotId":$slotId}""")
 
         // when
         val first = mockMvc.perform(
