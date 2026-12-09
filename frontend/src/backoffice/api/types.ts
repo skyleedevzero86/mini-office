@@ -415,6 +415,29 @@ export interface TmdbTitle {
   posterUrl: string | null
   releaseDate: string | null
   tmdbUrl: string | null
+  seasons?: number | null
+  episodes?: number | null
+}
+
+export interface EpisodeDraft {
+  episodeNo: number
+  episodeName: string | null
+  airDate: string | null
+  runtimeMin: number | null
+}
+
+export interface EpisodeGap {
+  titleId: number
+  tmdbId: number
+  seasonNo: number
+  seasonName: string | null
+  seasonAirDate: string | null
+  seasonExists: boolean
+  recordedEpisodes: number | null
+  tmdbEpisodes: number
+  internalEpisodes: number
+  missing: EpisodeDraft[]
+  extra: number[]
 }
 
 export interface TmdbCandidate {
@@ -474,4 +497,72 @@ export interface ContentStatistics {
   byProvider: LabelCount[]
   byLanguage: LabelCount[]
   issuesByType: LabelCount[]
+}
+
+export type OperatorTokenStatus = 'UNUSED' | 'IN_USE' | 'EXPIRED' | 'REVOKED'
+
+export interface OperatorToken {
+  tokenId: number
+  tokenHint: string
+  holderName: string
+  memo: string | null
+  issuedBy: string
+  issuedAt: string
+  expiresAt: string
+  firstUsedAt: string | null
+  lastUsedAt: string | null
+  useCount: number
+  revokedAt: string | null
+  revokedBy: string | null
+  status: OperatorTokenStatus
+}
+
+export interface IssuedOperatorToken {
+  tokenId: number
+  token: string
+  tokenHint: string
+  holderName: string
+  expiresAt: string
+}
+
+export interface ApprovalDailyPoint {
+  date: string
+  requested: number
+  approved: number
+  rejected: number
+}
+
+export interface ApprovalStats {
+  byStatus: Record<string, number>
+  daily: ApprovalDailyPoint[]
+}
+
+export type NoticeAudience = 'BACKOFFICE' | 'ALL'
+
+export interface Notice {
+  id: number
+  title: string
+  body: string
+  audience: NoticeAudience
+  pinned: boolean
+  authorName: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NoticeCommand {
+  title: string
+  body: string
+  audience: NoticeAudience
+}
+
+export interface NoticeAttachment {
+  id: number
+  noticeId: number
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  createdAt: string
+  downloadUrl: string | null
+  downloadExpiresAt: string | null
 }

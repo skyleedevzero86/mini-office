@@ -378,3 +378,18 @@ export interface TmdbApplyResult {
   posterPath: string | null
   imdbId: string | null
 }
+
+export interface PublicNotice {
+  id: number
+  title: string
+  body: string
+  pinned: boolean
+  createdAt: string
+}
+
+export interface PublicNoticeFile {
+  id: number
+  fileName: string
+  sizeBytes: number
+  downloadUrl: string | null
+}

@@ -9,6 +9,7 @@ import com.sleekydz86.aibackoffice.governance.api.ApprovalResponse
 import com.sleekydz86.aibackoffice.governance.api.ToolPolicyResponse
 import com.sleekydz86.aibackoffice.governance.application.ApprovalDecisionCommand
 import com.sleekydz86.aibackoffice.governance.application.ApprovalFilter
+import com.sleekydz86.aibackoffice.governance.application.ApprovalStats
 import com.sleekydz86.aibackoffice.governance.application.ApprovalService
 import com.sleekydz86.aibackoffice.governance.application.ApprovalSubmitCommand
 import com.sleekydz86.aibackoffice.governance.application.ToolPolicyService
@@ -161,11 +162,33 @@ class GovernanceController(
         @RequestParam(required = false) status: ApprovalStatus?,
         @Parameter(description = "true 면 내가 올린 요청만 봅니다. 기본값은 false 입니다. approval:decide 권한이 없으면 이 값과 상관없이 내 요청만 봅니다.", example = "false")
         @RequestParam(required = false, defaultValue = "false") mine: Boolean,
+        @Parameter(description = "이 글자가 툴 이름, 요청한 사람 이름, 사유에 들어간 요청만 봅니다. 앞뒤 공백을 빼고 100자까지 쓰며 비우면 모두 봅니다.", example = "편성")
+        @RequestParam(required = false) q: String?,
         @Parameter(hidden = true) query: ListQuery,
     ): ResponseEntity<List<ApprovalResponse>> {
-        val page = approvalService.list(SecurityFrameworkUtils.loginUser(), ApprovalFilter(status, mine), query)
+        val page = approvalService.list(SecurityFrameworkUtils.loginUser(), ApprovalFilter(status, mine, q), query)
         return ListResponses.of(page.items, page.total)
     }
+
+    @Operation(
+        summary = "승인 요청 집계",
+        description = "상태별 승인 요청 수와 날짜별 요청, 승인, 반려 수를 돌려줍니다. 대시보드 차트에 씁니다. " +
+            "approval:decide 권한이 있으면 모든 요청을 세고, 없으면 내가 올린 요청만 셉니다. 날짜는 서울 시간 기준이며 요청이 없는 날도 0으로 채웁니다. " +
+            "승인 수에는 승인 뒤 실행에 성공하거나 실패한 요청도 결정한 날에 들어갑니다.",
+    )
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "상태별 수와 날짜별 수를 돌려줍니다."),
+        ApiResponse(
+            responseCode = "401",
+            description = "UNAUTHORIZED 액세스 토큰이 없거나 올바르지 않으면 납니다.",
+            content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+        ),
+    )
+    @GetMapping("/approvals/stats")
+    fun approvalStats(
+        @Parameter(description = "오늘까지 며칠을 셀지 정합니다. 7일부터 90일까지이며 밖의 값은 가까운 끝값으로 바꿉니다. 기본값은 14일입니다.", example = "14")
+        @RequestParam(required = false, defaultValue = "14") days: Int,
+    ): ApprovalStats = approvalService.stats(SecurityFrameworkUtils.loginUser(), days)
 
     @Operation(
         summary = "승인 요청 상세 조회",

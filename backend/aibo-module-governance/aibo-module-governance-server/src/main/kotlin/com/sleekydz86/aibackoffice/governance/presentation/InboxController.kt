@@ -107,9 +107,11 @@ class InboxController(private val inboxService: InboxService) {
         @RequestParam(defaultValue = "inbox") box: String,
         @Parameter(description = "true 면 받은 메시지함에서 읽지 않은 메시지만 봅니다. 보낸 메시지함에서는 쓰지 않습니다. 기본값은 false 입니다.", example = "false")
         @RequestParam(defaultValue = "false") unread: Boolean,
+        @Parameter(description = "이 글자가 본문이나 보낸 사람 이름에 들어간 메시지만 봅니다. 앞뒤 공백을 빼고 100자까지 쓰며 비우면 모두 봅니다.", example = "편성")
+        @RequestParam(required = false) q: String?,
         @Parameter(hidden = true) query: ListQuery,
     ): ResponseEntity<List<MessageView>> {
-        val page = inboxService.messages(SecurityFrameworkUtils.loginUser(), box(box), unread, query)
+        val page = inboxService.messages(SecurityFrameworkUtils.loginUser(), box(box), unread, query, q)
         return ListResponses.of(page.items, page.total)
     }
 
@@ -225,9 +227,11 @@ class InboxController(private val inboxService: InboxService) {
     fun notifications(
         @Parameter(description = "true 면 읽지 않은 알림만 봅니다. 기본값은 false 입니다.", example = "false")
         @RequestParam(defaultValue = "false") unread: Boolean,
+        @Parameter(description = "이 글자가 제목에 들어간 알림만 봅니다. 앞뒤 공백을 빼고 100자까지 쓰며 비우면 모두 봅니다.", example = "승인")
+        @RequestParam(required = false) q: String?,
         @Parameter(hidden = true) query: ListQuery,
     ): ResponseEntity<List<NotificationView>> {
-        val page = inboxService.notifications(SecurityFrameworkUtils.loginUser(), unread, query)
+        val page = inboxService.notifications(SecurityFrameworkUtils.loginUser(), unread, query, q)
         return ListResponses.of(page.items, page.total)
     }
 

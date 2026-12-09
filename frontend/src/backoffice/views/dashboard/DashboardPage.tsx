@@ -6,14 +6,20 @@ import { contentApi } from '@/backoffice/api/content'
 import { governanceApi } from '@/backoffice/api/governance'
 import { operationApi } from '@/backoffice/api/operation'
 import type { QualityResultRow, Severity } from '@/backoffice/api/types'
-import { BarRankChart, DonutChart } from '@/backoffice/components/charts/StatCharts'
+import { BarRankChart, CHART_COLORS, DonutChart, MultiTrendChart } from '@/backoffice/components/charts/StatCharts'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
-import { actorTypeColor, actorTypeLabel, auditResultColor, auditResultLabel, severityColor, severityLabel, statsTypeLabel } from '@/backoffice/utils/labels'
+import { actorTypeColor, actorTypeLabel, approvalStatusLabel, auditResultColor, auditResultLabel, severityColor, severityLabel, statsTypeLabel } from '@/backoffice/utils/labels'
 import { fmtDateTime } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
 
 const severities: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
+const approvalStatuses = ['PENDING', 'APPROVED', 'EXECUTED', 'FAILED', 'REJECTED', 'EXPIRED']
+const approvalSeries = [
+  { key: 'requested', name: '요청', color: CHART_COLORS[0] ?? '#1677ff' },
+  { key: 'approved', name: '승인', color: CHART_COLORS[1] ?? '#52c41a' },
+  { key: 'rejected', name: '반려', color: CHART_COLORS[3] ?? '#f5222d' },
+]
 
 export function DashboardPage() {
   const { can } = usePermission()
@@ -27,9 +33,12 @@ export function DashboardPage() {
   const conversations = useQuery({ queryKey: ['agent', 'conversations'], queryFn: agentApi.conversations, enabled: !canAudit })
   const quality = useQuery({ queryKey: ['dashboard', 'quality'], queryFn: contentApi.latestQuality, enabled: canContent })
   const stats = useQuery({ queryKey: ['content', 'statistics'], queryFn: contentApi.statistics, enabled: canContent })
+  const approvalStats = useQuery({ queryKey: ['dashboard', 'approvalStats'], queryFn: () => governanceApi.approvalStats(14) })
 
   const issuePoints = severities.map((s) => ({ name: severityLabel[s] ?? s, value: summary.data?.openIssuesBySeverity?.[s] ?? 0 }))
   const typePoints = (stats.data?.byType ?? []).map((row) => ({ name: statsTypeLabel[row.label] ?? row.label, value: row.cnt }))
+  const approvalPoints = approvalStatuses.map((s) => ({ name: approvalStatusLabel[s] ?? s, value: approvalStats.data?.byStatus?.[s] ?? 0 }))
+  const approvalTrend = (approvalStats.data?.daily ?? []).map((d) => ({ name: d.date.slice(5).replace('-', '.'), requested: d.requested, approved: d.approved, rejected: d.rejected }))
   const genrePoints = [...(stats.data?.byGenre ?? [])].sort((a, b) => b.cnt - a.cnt).slice(0, 8).map((row) => ({ name: row.label, value: row.cnt }))
 
   return (
@@ -68,6 +77,20 @@ export function DashboardPage() {
       </Row>
 
       {summary.error && <Alert type="error" message={errorMessage(summary.error)} />}
+
+      {approvalStats.error && <Alert type="error" message={errorMessage(approvalStats.error)} />}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={10}>
+          <Card title="승인 요청 상태" extra={<Link to={boPath('/approvals')}>승인함 보기</Link>}>
+            <BarRankChart data={approvalPoints} loading={approvalStats.isLoading} horizontal height={260} />
+          </Card>
+        </Col>
+        <Col xs={24} lg={14}>
+          <Card title="최근 14일 승인 추이">
+            <MultiTrendChart data={approvalTrend} series={approvalSeries} loading={approvalStats.isLoading} height={260} />
+          </Card>
+        </Col>
+      </Row>
 
       {(canOps || canContent) && (
         <Row gutter={[16, 16]}>

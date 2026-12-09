@@ -7,8 +7,9 @@ import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Notice, Pagination, type Tone } from '@/components/ui'
 import { fmtDateTime, fmtDuration, fmtMinutes, fmtNumber } from '@/lib/format'
 import { modeLabel, readSourceLabel, runStatusLabel } from '@/lib/labels'
+import { LIST_SIZE, matchesKeyword } from '@/lib/list'
 
-const PAGE = 15
+const PAGE = LIST_SIZE
 
 export const runTone: Record<RunStatus, Tone> = {
   CREATED: 'plain', RUNNING: 'info', COMPLETED: 'good', COMPLETED_WITH_ISSUES: 'warn', FAILED: 'bad',
@@ -22,6 +23,7 @@ export function MigrationPage() {
   const [batchSize, setBatchSize] = useState(500)
   const [description, setDescription] = useState('')
   const [page, setPage] = useState(0)
+  const [keyword, setKeyword] = useState('')
 
   const runs = useQuery({ queryKey: ['migration-runs'], queryFn: () => migrationApi.runs(200) })
   const overview = useQuery({ queryKey: ['dashboard', 'overview'], queryFn: dashboardApi.overview })
@@ -43,7 +45,7 @@ export function MigrationPage() {
 
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
   const o = overview.data
-  const all = runs.data ?? []
+  const all = (runs.data ?? []).filter((r) => matchesKeyword(keyword, r.runId, r.description, modeLabel[r.mode], runStatusLabel[r.status]))
 
   return (
     <>
@@ -102,7 +104,7 @@ export function MigrationPage() {
         </form>
       </Card>
 
-      <Card title="이관 작업 기록">
+      <Card title="이관 작업 기록" actions={<input className="search-box" type="search" placeholder="번호, 설명, 작업 종류 검색" aria-label="번호, 설명, 작업 종류 검색" value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(0) }} />}>
         {runs.isPending ? <Loading /> : all.length === 0 ? <Empty>작업이 없습니다</Empty> : (
           <>
             <div className="table-wrap">

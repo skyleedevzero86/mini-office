@@ -15,6 +15,7 @@ interface NotificationMapper {
         @Param("perms") perms: List<String>,
         @Param("scopes") scopes: List<String>,
         @Param("unreadOnly") unreadOnly: Boolean,
+        @Param("keyword") keyword: String?,
         @Param("offset") offset: Int,
         @Param("limit") limit: Int,
     ): List<Notification>
@@ -24,6 +25,7 @@ interface NotificationMapper {
         @Param("perms") perms: List<String>,
         @Param("scopes") scopes: List<String>,
         @Param("unreadOnly") unreadOnly: Boolean,
+        @Param("keyword") keyword: String?,
     ): Long
 
     fun countVisible(

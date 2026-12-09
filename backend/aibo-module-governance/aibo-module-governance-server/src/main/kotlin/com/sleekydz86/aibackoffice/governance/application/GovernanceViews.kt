@@ -74,7 +74,11 @@ data class ApprovalDecisionCommand(
     val comment: String? = null,
 )
 
-data class ApprovalFilter(val status: ApprovalStatus? = null, val mine: Boolean = false)
+data class ApprovalFilter(val status: ApprovalStatus? = null, val mine: Boolean = false, val keyword: String? = null)
+
+data class ApprovalDailyPoint(val date: java.time.LocalDate, val requested: Long, val approved: Long, val rejected: Long)
+
+data class ApprovalStats(val byStatus: Map<String, Long>, val daily: List<ApprovalDailyPoint>)
 
 data class ApprovalPage(val items: List<ApprovalResponse>, val total: Long)
 

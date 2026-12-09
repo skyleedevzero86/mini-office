@@ -29,6 +29,7 @@
                 WHERE sender_id = #{userId}
             </otherwise>
         </choose>
+        <if test="keyword != null">AND (body LIKE #{keyword} OR sender_name LIKE #{keyword})</if>
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">

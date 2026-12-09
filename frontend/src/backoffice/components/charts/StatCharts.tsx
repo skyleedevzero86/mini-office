@@ -9,6 +9,8 @@ import {
   CartesianGrid,
   Cell,
   Legend,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -131,6 +133,29 @@ export function TrendChart({ data, loading, height = 300 }: { data: ChartPoint[]
         <Tooltip />
         <Area type="monotone" dataKey="value" name="건수" stroke={CHART_COLORS[0]} fill="url(#trendFill)" strokeWidth={2} />
       </AreaChart>
+    </ChartBody>
+  )
+}
+
+export interface ChartSeries {
+  key: string
+  name: string
+  color: string
+}
+
+export function MultiTrendChart({ data, series, loading, height = 300 }: { data: Record<string, string | number>[]; series: ChartSeries[]; loading?: boolean; height?: number }) {
+  return (
+    <ChartBody loading={loading} empty={data.length === 0} height={height}>
+      <LineChart data={data} margin={{ right: 16 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="name" />
+        <YAxis allowDecimals={false} />
+        <Tooltip />
+        <Legend />
+        {series.map((s) => (
+          <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} />
+        ))}
+      </LineChart>
     </ChartBody>
   )
 }

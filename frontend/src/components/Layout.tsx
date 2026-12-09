@@ -7,6 +7,7 @@ import { Badge } from './ui'
 
 const nav = [
   { group: '운영', items: [
+    { to: '/notices', label: '공지사항' },
     { to: '/', label: '대시보드', end: true },
     { to: '/monitoring', label: '모니터링' },
     { to: '/migration', label: '이관' },
@@ -23,6 +24,7 @@ const titles: Record<string, string> = {
   '/statistics': '콘텐츠 통계',
   '/monitoring': '모니터링',
   '/migration': '이관',
+  '/notices': '공지사항',
 }
 
 export function Layout() {

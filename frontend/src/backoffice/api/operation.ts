@@ -1,6 +1,6 @@
-import { http } from '@/backoffice/platform'
+import { http, withQuery } from '@/backoffice/platform'
 import type {
-  Attachment, Channel, Conflict, Exposure, Issue, IssueCreateCommand, IssueDetail, OperationSummary, ScheduleSlot, SlotDraftCommand, SlotStatus, IssueStatus, IssueType, Severity,
+  Attachment, Channel, Conflict, Exposure, Issue, IssueCreateCommand, IssueDetail, Notice, NoticeAttachment, NoticeAudience, NoticeCommand, OperationSummary, ScheduleSlot, SlotDraftCommand, SlotStatus, IssueStatus, IssueType, Severity,
 } from './types'
 
 const O = '/api/operation'
@@ -35,6 +35,15 @@ export interface IssueQuery {
 }
 
 export const operationApi = {
+  notices: (q: { audience?: NoticeAudience; q?: string; _start: number; _end: number }) => http.list<Notice>(`${O}/notices`, q),
+  notice: (id: number) => http.get<Notice>(`${O}/notices/${id}`),
+  createNotice: (command: NoticeCommand) => http.post<Notice>(`${O}/notices`, command),
+  updateNotice: (id: number, command: NoticeCommand) => http.put<Notice>(`${O}/notices/${id}`, command),
+  deleteNotice: (id: number) => http.delete<null>(`${O}/notices/${id}`),
+  noticeAttachments: (id: number) => http.get<NoticeAttachment[]>(`${O}/notices/${id}/attachments`),
+  uploadNoticeAttachment: (id: number, file: File) => http.upload<NoticeAttachment>(`${O}/notices/${id}/attachments`, file),
+  deleteNoticeAttachment: (id: number, attachmentId: number) => http.delete<null>(`${O}/notices/${id}/attachments/${attachmentId}`),
+  pinNotice: (id: number, pinned: boolean) => http.put<Notice>(withQuery(`${O}/notices/${id}/pin`, { pinned })),
   channels: () => http.get<Channel[]>(`${O}/channels`),
   slots: (q: SlotQuery) => http.list<ScheduleSlot>(`${O}/schedule-slots`, { ...q, _start: 0, _end: 100, _sort: 'startAt', _order: 'asc' }),
   slot: (id: number) => http.get<ScheduleSlot>(`${O}/schedule-slots/${id}`),

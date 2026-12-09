@@ -1,6 +1,7 @@
 package com.sleekydz86.contentmeta.catalog.application;
 
 import com.sleekydz86.contentmeta.catalog.infrastructure.CatalogMapper;
+import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeCudCall;
 import com.sleekydz86.contentmeta.catalog.infrastructure.ExternalIdCudCall;
 import com.sleekydz86.contentmeta.catalog.infrastructure.LocalizationCudCall;
 import com.sleekydz86.contentmeta.global.error.BusinessException;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogEditService {
 
     private static final Set<String> OPERATIONS = Set.of("C", "U", "D");
+    private static final Set<String> EPISODE_OPERATIONS = Set.of("C", "D");
 
     private final CatalogMapper mapper;
 
@@ -51,6 +53,36 @@ public class CatalogEditService {
                 command.overview());
         mapper.localizationCud(call);
         call.verify();
+    }
+
+    @Transactional
+    public void episode(EpisodeCommand command) {
+        String operation = operation(command.operation());
+        if (!EPISODE_OPERATIONS.contains(operation)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "회차 작업 구분은 C 또는 D여야 합니다: " + command.operation());
+        }
+        Worker worker = WorkerContext.current();
+        EpisodeCudCall call = new EpisodeCudCall(
+                operation,
+                worker.name(),
+                worker.ip(),
+                command.titleId(),
+                command.seasonNo(),
+                command.episodeNo(),
+                command.episodeName(),
+                command.airDate(),
+                command.runtimeMin(),
+                command.seasonName(),
+                command.seasonAirDate(),
+                command.seasonEpisodeCount(),
+                command.dropEmptySeason() ? 1 : 0);
+        mapper.episodeCud(call);
+        call.verify();
+    }
+
+    public SeasonEpisodes episodes(long titleId, int seasonNo) {
+        boolean exists = mapper.findSeasons(titleId).stream().anyMatch(row -> row.getSeasonNo() == seasonNo);
+        return new SeasonEpisodes(exists, mapper.findEpisodes(titleId, seasonNo));
     }
 
     private static String operation(String value) {

@@ -28,7 +28,7 @@ public abstract class IntegrationTestSupport {
             "content_episode", "content_season", "content_credit", "content_person", "content_localization",
             "content_title_region", "content_title_country", "content_title_genre", "content_external_id", "content_title",
             "migration_issue", "migration_work_key", "migration_verify", "migration_run", "legacy_change_log",
-            "dq_result", "batch_job_run", "work_log", "movies", "MergedTVShow", "cartoon_video");
+            "dq_result", "batch_job_run", "operator_token", "work_log", "movies", "MergedTVShow", "cartoon_video");
 
     protected static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0.40")
             .withDatabaseName("content_meta")

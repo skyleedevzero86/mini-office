@@ -1,0 +1,91 @@
+import { useQuery } from '@tanstack/react-query'
+import { Alert, Button, Card, Descriptions, Select, Space, Table, Tag, Typography } from 'antd'
+import { useState } from 'react'
+import { contentApi } from '@/backoffice/api/content'
+import type { EpisodeDraft } from '@/backoffice/api/types'
+import { RequestApprovalModal } from '@/backoffice/components/RequestApprovalModal'
+import { errorMessage } from '@/backoffice/platform'
+import { fmtDate } from '@/backoffice/utils/time'
+
+const MAX_PER_REQUEST = 50
+
+export function EpisodeGapCard({ titleId, seasons, canWrite }: { titleId: number; seasons: number; canWrite: boolean }) {
+  const [seasonNo, setSeasonNo] = useState(1)
+  const [selected, setSelected] = useState<number[]>([])
+  const [asking, setAsking] = useState(false)
+  const gap = useQuery({
+    queryKey: ['content', 'episodeGap', titleId, seasonNo],
+    queryFn: () => contentApi.episodeGap(titleId, seasonNo),
+    retry: false,
+  })
+  const g = gap.data
+  const chosen = selected.length > 0 ? selected : (g?.missing ?? []).slice(0, MAX_PER_REQUEST).map((m) => m.episodeNo)
+  const options = Array.from({ length: Math.max(seasons, 1) }, (_, i) => ({ value: i + 1, label: `시즌 ${i + 1}` }))
+
+  return (
+    <Card
+      title="시즌과 회차 비교"
+      extra={
+        <Select
+          aria-label="비교할 시즌"
+          value={seasonNo}
+          options={options}
+          style={{ width: 120 }}
+          onChange={(v) => {
+            setSeasonNo(v)
+            setSelected([])
+          }}
+        />
+      }
+    >
+      {gap.error && <Alert type="error" showIcon message={errorMessage(gap.error)} />}
+      {g && (
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Descriptions size="small" column={{ xs: 1, md: 4 }}>
+            <Descriptions.Item label="TMDB 회차">{g.tmdbEpisodes}개</Descriptions.Item>
+            <Descriptions.Item label="내부 회차">{g.internalEpisodes}개</Descriptions.Item>
+            <Descriptions.Item label="시즌에 적힌 회차 수">{g.recordedEpisodes ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="내부 시즌">{g.seasonExists ? <Tag color="green">있음</Tag> : <Tag>없음, 넣을 때 만듦</Tag>}</Descriptions.Item>
+          </Descriptions>
+          <Typography.Text strong>내부에 빠진 회차 {g.missing.length}개</Typography.Text>
+          <Table<EpisodeDraft>
+            size="small"
+            rowKey="episodeNo"
+            pagination={{ pageSize: 10, hideOnSinglePage: true }}
+            dataSource={g.missing}
+            locale={{ emptyText: '빠진 회차가 없습니다' }}
+            rowSelection={canWrite ? {
+              selectedRowKeys: selected,
+              onChange: (keys) => setSelected((keys as number[]).slice(0, MAX_PER_REQUEST)),
+            } : undefined}
+            columns={[
+              { title: '회차', dataIndex: 'episodeNo', width: 70 },
+              { title: 'TMDB 제목', dataIndex: 'episodeName', render: (v: string | null) => v ?? '-' },
+              { title: '방영일', dataIndex: 'airDate', width: 120, render: (v: string | null) => fmtDate(v) },
+              { title: '길이', dataIndex: 'runtimeMin', width: 80, render: (v: number | null) => (v ? `${v}분` : '-') },
+            ]}
+          />
+          <Space wrap>
+            <Typography.Text strong>TMDB에 없는 내부 회차</Typography.Text>
+            {g.extra.length === 0 ? <Typography.Text type="secondary">없음</Typography.Text> : g.extra.map((no) => <Tag key={no} color="orange">{no}회</Tag>)}
+          </Space>
+          {canWrite && g.missing.length > 0 && (
+            <Button type="primary" onClick={() => setAsking(true)}>
+              {selected.length > 0 ? `고른 ${chosen.length}개` : `빠진 회차 ${chosen.length}개`} 넣기 승인 요청
+            </Button>
+          )}
+        </Space>
+      )}
+      {asking && (
+        <RequestApprovalModal
+          open
+          toolName="content_add_missing_episodes"
+          title={`시즌 ${seasonNo} 빠진 회차 넣기 승인 요청`}
+          args={{ titleId, seasonNo, episodeNos: chosen }}
+          reasonArg="reason"
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </Card>
+  )
+}

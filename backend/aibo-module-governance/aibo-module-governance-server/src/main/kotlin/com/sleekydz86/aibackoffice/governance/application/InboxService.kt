@@ -117,10 +117,11 @@ class InboxService(
     }
 
     @Transactional(readOnly = true)
-    fun messages(user: LoginUser, box: MessageBox, unreadOnly: Boolean, query: ListQuery): PageOf<MessageView> {
+    fun messages(user: LoginUser, box: MessageBox, unreadOnly: Boolean, query: ListQuery, keyword: String? = null): PageOf<MessageView> {
         val me = person(user)
-        val items = messages.list(me, box, unreadOnly, query.offset, query.limit).map(::view)
-        return PageOf(items, messages.count(me, box, unreadOnly))
+        val pattern = Keywords.likePattern(keyword)
+        val items = messages.list(me, box, unreadOnly, query.offset, query.limit, pattern).map(::view)
+        return PageOf(items, messages.count(me, box, unreadOnly, pattern))
     }
 
     @Transactional
@@ -139,10 +140,11 @@ class InboxService(
     }
 
     @Transactional(readOnly = true)
-    fun notifications(user: LoginUser, unreadOnly: Boolean, query: ListQuery): PageOf<NotificationView> {
+    fun notifications(user: LoginUser, unreadOnly: Boolean, query: ListQuery, keyword: String? = null): PageOf<NotificationView> {
         val reader = reader(user)
-        val items = notifications.list(reader, unreadOnly, query.offset, query.limit).map(::view)
-        return PageOf(items, notifications.count(reader, unreadOnly))
+        val pattern = Keywords.likePattern(keyword)
+        val items = notifications.list(reader, unreadOnly, query.offset, query.limit, pattern).map(::view)
+        return PageOf(items, notifications.count(reader, unreadOnly, pattern))
     }
 
     @Transactional

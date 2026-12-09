@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.contentmeta.operation.infrastructure.OperatorTokenMapper">
+
+    <update id="callOperatorTokenCud" statementType="CALLABLE">
+        {call sp_operator_token_cud(
+            #{operation, mode=IN, jdbcType=CHAR},
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{tokenId, mode=IN, jdbcType=BIGINT},
+            #{tokenHash, mode=IN, jdbcType=CHAR},
+            #{tokenHint, mode=IN, jdbcType=VARCHAR},
+            #{holderName, mode=IN, jdbcType=VARCHAR},
+            #{memo, mode=IN, jdbcType=VARCHAR},
+            #{validDays, mode=IN, jdbcType=INTEGER},
+            #{outTokenId, mode=INOUT, jdbcType=BIGINT},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <sql id="statusColumn">
+        CASE
+            WHEN revoked_at IS NOT NULL THEN 'REVOKED'
+            WHEN expires_at &lt;= CURRENT_TIMESTAMP(3) THEN 'EXPIRED'
+            WHEN first_used_at IS NULL THEN 'UNUSED'
+            ELSE 'IN_USE'
+        END
+    </sql>
+
+    <sql id="tokenFilter">
+        <where>
+            <if test="status != null and status != ''">
+                <choose>
+                    <when test="status == 'ENDED'"><include refid="statusColumn"/> IN ('EXPIRED', 'REVOKED')</when>
+                    <otherwise><include refid="statusColumn"/> = #{status}</otherwise>
+                </choose>
+            </if>
+            <if test="keyword != null">
+                AND (holder_name LIKE #{keyword} OR memo LIKE #{keyword} OR token_hint LIKE #{keyword} OR issued_by LIKE #{keyword})
+            </if>
+        </where>
+    </sql>
+
+    <select id="findTokens" resultType="com.sleekydz86.contentmeta.operation.infrastructure.OperatorTokenRow">
+        SELECT token_id, token_hint, holder_name, memo, issued_by, issued_at, expires_at, first_used_at, last_used_at,
+               use_count, revoked_at, revoked_by, <include refid="statusColumn"/> AS status
+          FROM operator_token
+        <include refid="tokenFilter"/>
+         ORDER BY token_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTokens" resultType="long">
+        SELECT COUNT(*)
+          FROM operator_token
+        <include refid="tokenFilter"/>
+    </select>
+
+    <select id="countByStatus" resultType="com.sleekydz86.contentmeta.operation.infrastructure.OperatorTokenStatusCount">
+        SELECT <include refid="statusColumn"/> AS status, COUNT(*) AS cnt
+          FROM operator_token
+         GROUP BY 1
+    </select>
+
+    <select id="findUsableTokenId" resultType="java.lang.Long">
+        SELECT token_id
+          FROM operator_token
+         WHERE token_hash = #{tokenHash}
+           AND revoked_at IS NULL
+           AND expires_at &gt; CURRENT_TIMESTAMP(3)
+    </select>
+
+    <update id="touch">
+        UPDATE operator_token
+           SET first_used_at = COALESCE(first_used_at, CURRENT_TIMESTAMP(3)),
+               last_used_at = CURRENT_TIMESTAMP(3),
+               use_count = use_count + 1
+         WHERE token_id = #{tokenId}
+           AND (last_used_at IS NULL OR last_used_at &lt; CURRENT_TIMESTAMP(3) - INTERVAL 1 MINUTE)
+    </update>
+</mapper>

@@ -1,8 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Alert, Card, Segmented, Space, Table, Typography } from 'antd'
+import { Alert, Card, Input, Segmented, Space, Table, Typography } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router'
 import { governanceApi } from '@/backoffice/api/governance'
 import type { Approval, ApprovalStatus } from '@/backoffice/api/types'
+import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { boPath } from '@/backoffice/routes'
@@ -18,12 +19,13 @@ export function ApprovalListPage() {
   const [params, setParams] = useSearchParams()
   const view = (params.get('view') as View | null) ?? (canDecide ? 'PENDING' : 'MINE')
   const page = Number(params.get('page') ?? 1)
-  const size = 20
+  const size = LIST_PAGE_SIZE
+  const q = params.get('q') ?? ''
 
   const status: ApprovalStatus | undefined = view === 'PENDING' ? 'PENDING' : undefined
   const list = useQuery({
-    queryKey: ['approvals', view, page],
-    queryFn: () => governanceApi.approvals({ status, mine: view === 'MINE', _start: (page - 1) * size, _end: page * size, _order: 'desc' }),
+    queryKey: ['approvals', view, q, page],
+    queryFn: () => governanceApi.approvals({ status, mine: view === 'MINE', q: q || undefined, _start: (page - 1) * size, _end: page * size, _order: 'desc' }),
     placeholderData: keepPreviousData,
   })
 
@@ -41,6 +43,7 @@ export function ApprovalListPage() {
               { value: 'MINE', label: '내 요청' },
             ]}
           />
+          <Input.Search allowClear defaultValue={q} placeholder="사유, 요청자, 툴 이름 검색" style={{ width: 260 }} onSearch={(v) => set({ q: v.trim(), page: '1' })} />
           {!canDecide && <Typography.Text type="secondary">승인 권한이 없어 내가 올린 요청만 보입니다.</Typography.Text>}
         </Space>
         {list.error && <Alert type="error" message={errorMessage(list.error)} />}
@@ -49,7 +52,8 @@ export function ApprovalListPage() {
           loading={list.isFetching}
           dataSource={list.data?.data ?? []}
           onRow={(r) => ({ onClick: () => navigate(boPath(`/approvals/${r.id}`)), style: { cursor: 'pointer' } })}
-          pagination={{ current: page, pageSize: size, total: list.data?.total ?? 0, onChange: (p) => set({ page: String(p) }) }}
+          scroll={LIST_SCROLL}
+          pagination={listPagination(page, list.data?.total ?? 0, (p) => set({ page: String(p) }))}
           locale={{ emptyText: view === 'PENDING' ? '기다리는 승인 요청이 없습니다' : '승인 요청이 없습니다' }}
           columns={[
             { title: '번호', dataIndex: 'id', width: 80 },

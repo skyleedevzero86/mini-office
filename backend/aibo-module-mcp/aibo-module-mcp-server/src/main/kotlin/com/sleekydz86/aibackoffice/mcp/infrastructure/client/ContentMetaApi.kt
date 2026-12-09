@@ -46,6 +46,15 @@ interface ContentMetaApi {
     @PostExchange("/admin/tmdb/titles/{titleId}/apply")
     fun applyTmdb(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long): Map<String, Any?>
 
+    @GetExchange("/admin/tmdb/titles/{titleId}/seasons/{seasonNo}/episode-gap")
+    fun episodeGap(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long, @PathVariable seasonNo: Int): Map<String, Any?>
+
+    @GetExchange("/admin/catalog/titles/{titleId}/seasons/{seasonNo}/episodes")
+    fun episodes(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long, @PathVariable seasonNo: Int): Map<String, Any?>
+
+    @PostExchange("/admin/catalog/episodes")
+    fun episode(@RequestHeader(WORKER) worker: String, @RequestBody command: EpisodeRequest): ResponseEntity<Void>
+
     @GetExchange("/admin/dashboard/quality/latest")
     fun qualityLatest(@RequestHeader(WORKER) worker: String): Any?
 
@@ -78,4 +87,18 @@ data class LocalizationRequest(
     val langCode: String,
     val localTitle: String?,
     val overview: String?,
+)
+
+data class EpisodeRequest(
+    val operation: String,
+    val titleId: Long,
+    val seasonNo: Int,
+    val episodeNo: Int,
+    val episodeName: String? = null,
+    val airDate: String? = null,
+    val runtimeMin: Int? = null,
+    val seasonName: String? = null,
+    val seasonAirDate: String? = null,
+    val seasonEpisodeCount: Int? = null,
+    val dropEmptySeason: Boolean = false,
 )

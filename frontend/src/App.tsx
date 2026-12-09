@@ -8,6 +8,7 @@ import { MonitoringPage } from './pages/MonitoringPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { StatisticsPage } from './pages/StatisticsPage'
 import { TitleDetailPage } from './pages/TitleDetailPage'
+import { NoticeListPage } from './pages/NoticeListPage'
 import { TitleListPage } from './pages/TitleListPage'
 
 const BackofficeApp = lazy(() => import('./backoffice/BackofficeApp'))
@@ -19,6 +20,7 @@ export function App() {
         <Route path="bo/*" element={<Suspense fallback={null}><BackofficeApp /></Suspense>} />
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="notices" element={<NoticeListPage />} />
           <Route path="titles" element={<TitleListPage />} />
           <Route path="titles/:titleId" element={<TitleDetailPage />} />
           <Route path="statistics" element={<StatisticsPage />} />

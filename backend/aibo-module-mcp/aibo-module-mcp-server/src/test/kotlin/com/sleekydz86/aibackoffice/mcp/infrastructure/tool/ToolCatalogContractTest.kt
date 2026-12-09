@@ -26,6 +26,8 @@ class ToolCatalogContractTest {
         ContentApplyTmdbTool(clients),
         ContentGetQualityReportTool(clients),
         ContentGetMigrationStatusTool(clients),
+        ContentFindMissingEpisodesTool(clients),
+        ContentAddMissingEpisodesTool(clients),
         ScheduleListSlotsTool(clients),
         ScheduleFindConflictsTool(clients),
         ScheduleCreateDraftTool(clients),
@@ -49,13 +51,13 @@ class ToolCatalogContractTest {
 
     private fun seededPolicies(): Map<String, String> {
         val folder = Path.of("../../aibo-module-governance/aibo-module-governance-server/src/main/resources/db/migration")
-        val seeds = listOf("V2__seed.sql", "V4__revert_tool_policy.sql", "V7__urgent_draft_tool_policy.sql").map { Files.readString(folder.resolve(it)) }
+        val seeds = listOf("V2__seed.sql", "V4__revert_tool_policy.sql", "V7__urgent_draft_tool_policy.sql", "V8__episode_tool_policy.sql").map { Files.readString(folder.resolve(it)) }
         val row = Regex("""\('([a-z_]+)',\s*'([a-z]+)',\s*'([A-Z_]+)'""")
         return seeds.flatMap { row.findAll(it).toList() }.associate { it.groupValues[1] to it.groupValues[3] }
     }
 
     @Test
-    @DisplayName("등록한 툴 28개 이름이 governance 툴 정책 기준 데이터와 똑같다")
+    @DisplayName("등록한 툴 30개 이름이 governance 툴 정책 기준 데이터와 똑같다")
     fun namesMatchPolicySeed() {
         // given
         val seeded = seededPolicies()
@@ -64,12 +66,12 @@ class ToolCatalogContractTest {
         val names = ToolCatalog(handlers).all().map { it.definition.name }.toSet()
 
         // then
-        assertEquals(28, names.size)
+        assertEquals(30, names.size)
         assertEquals(seeded.keys, names)
     }
 
     @Test
-    @DisplayName("승인이 필요한 툴은 정확히 일곱 개이고 모두 승인 요청 이유를 받을 수 있다")
+    @DisplayName("승인이 필요한 툴은 정확히 여덟 개이고 모두 승인 요청 이유를 받을 수 있다")
     fun approvalToolsAcceptReason() {
         // given
         val high = seededPolicies().filterValues { it == "WRITE_HIGH" }.keys
@@ -82,7 +84,7 @@ class ToolCatalogContractTest {
         }
 
         // then
-        assertEquals(setOf("content_link_external_id", "schedule_create_urgent_draft", "schedule_publish_slot", "schedule_cancel_slot", "exposure_hide_content", "exposure_restore_content", "revert_change"), high)
+        assertEquals(setOf("content_link_external_id", "content_add_missing_episodes", "schedule_create_urgent_draft", "schedule_publish_slot", "schedule_cancel_slot", "exposure_hide_content", "exposure_restore_content", "revert_change"), high)
         assertTrue(reasonless.isEmpty(), "이유 칸이 없는 승인 툴: ${reasonless.map { it.definition.name }}")
     }
 

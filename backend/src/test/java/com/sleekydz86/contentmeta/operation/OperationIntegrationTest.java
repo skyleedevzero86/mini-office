@@ -39,7 +39,7 @@ class OperationIntegrationTest extends IntegrationTestSupport {
 
         assertTrue(report.outcome().success());
         assertEquals(0, report.failedRules());
-        assertEquals(9, report.rules().size());
+        assertEquals(10, report.rules().size());
     }
 
     @Test
@@ -60,6 +60,42 @@ class OperationIntegrationTest extends IntegrationTestSupport {
                 .filter(rule -> "FAIL".equals(rule.getResult())).map(rule -> rule.getRuleCode()).collect(Collectors.toSet()));
         assertEquals("TITLE:" + titleId + "=tt12", report.rules().stream()
                 .filter(rule -> "DQ001".equals(rule.getRuleCode())).findFirst().orElseThrow().getSampleKeys());
+    }
+
+    @Test
+    @DisplayName("시즌에 적힌 회차 수보다 들어간 회차가 적으면 시즌 회차 모자람 규칙에 잡힌다")
+    void seasonShortOfEpisodes() {
+        // given
+        backfillAll();
+        long seasonId = count("SELECT MIN(season_id) FROM content_season");
+        jdbc.update("DELETE FROM content_episode WHERE season_id = ? AND episode_no = (SELECT max_no FROM (SELECT MAX(episode_no) AS max_no FROM content_episode WHERE season_id = ?) m)", seasonId, seasonId);
+
+        // when
+        QualityReport report = operationService.qualityCheck();
+
+        // then
+        var rule = report.rules().stream().filter(r -> "DQ010".equals(r.getRuleCode())).findFirst().orElseThrow();
+        assertEquals("season:" + seasonId, rule.getSampleKeys());
+        assertEquals("PASS", rule.getResult());
+    }
+
+    @Test
+    @DisplayName("한 규칙에 문제가 많아도 점검이 실패하지 않고 예시 번호는 앞쪽 10개만 남긴다")
+    void manyViolationsKeepTenSamples() {
+        // given
+        backfillAll();
+        for (int i = 0; i < 300; i++) {
+            jdbc.update("INSERT INTO content_person (person_name, name_only, origin_system, origin_key) VALUES (?, 1, 'LEGACY_NAME', ?)",
+                    "점검용 인물 " + i, "점검용 인물 " + i);
+        }
+
+        // when
+        QualityReport report = operationService.qualityCheck();
+
+        // then
+        assertTrue(report.outcome().success());
+        String samples = report.rules().stream().filter(rule -> "DQ007".equals(rule.getRuleCode())).findFirst().orElseThrow().getSampleKeys();
+        assertEquals(10, samples.split(", ").length);
     }
 
     @Test

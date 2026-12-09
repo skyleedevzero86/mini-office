@@ -36,6 +36,7 @@
         <where>
             <if test="status != null">AND status = #{status}</if>
             <if test="requesterId != null">AND requester_id = #{requesterId}</if>
+            <if test="keyword != null">AND (tool_name LIKE #{keyword} OR requester_name LIKE #{keyword} OR reason LIKE #{keyword})</if>
         </where>
     </sql>
 
@@ -103,4 +104,46 @@
          LIMIT #{limit}
     </select>
 
+    <resultMap id="statusCount" type="com.sleekydz86.aibackoffice.governance.domain.ApprovalStatusCount">
+        <constructor>
+            <arg name="status" column="status" javaType="java.lang.String"/>
+            <arg name="count" column="total" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="dailyCount" type="com.sleekydz86.aibackoffice.governance.domain.ApprovalDailyCount">
+        <constructor>
+            <arg name="day" column="day" javaType="java.time.LocalDate"/>
+            <arg name="requested" column="requested" javaType="_long"/>
+            <arg name="approved" column="approved" javaType="_long"/>
+            <arg name="rejected" column="rejected" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="countByStatus" resultMap="statusCount">
+        SELECT status, COUNT(*) AS total
+          FROM approval_requests
+        <where>
+            <if test="requesterId != null">requester_id = #{requesterId}</if>
+        </where>
+         GROUP BY status
+    </select>
+
+    <select id="dailyCounts" resultMap="dailyCount">
+        SELECT day, SUM(requested) AS requested, SUM(approved) AS approved, SUM(rejected) AS rejected
+          FROM (
+                SELECT DATE(created_at) AS day, 1 AS requested, 0 AS approved, 0 AS rejected
+                  FROM approval_requests
+                 WHERE created_at &gt;= #{from}
+                   <if test="requesterId != null">AND requester_id = #{requesterId}</if>
+                UNION ALL
+                SELECT DATE(decided_at), 0, CASE WHEN status = 'REJECTED' THEN 0 ELSE 1 END, CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END
+                  FROM approval_requests
+                 WHERE decided_at &gt;= #{from}
+                   AND status IN ('APPROVED', 'EXECUTED', 'FAILED', 'REJECTED')
+                   <if test="requesterId != null">AND requester_id = #{requesterId}</if>
+               ) t
+         GROUP BY day
+         ORDER BY day
+    </select>
 </mapper>

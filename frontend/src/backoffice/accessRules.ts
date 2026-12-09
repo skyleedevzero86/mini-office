@@ -10,5 +10,7 @@ export const ACCESS_RULES: AccessRules = {
   automation: { list: 'audit:read' },
   policies: { list: 'policy:write' },
   members: { list: 'policy:write' },
+  'operator-tokens': { list: 'policy:write' },
   inbox: { list: null },
+  notices: { list: null },
 }

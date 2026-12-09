@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Form, Input, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { authApi, type MemberAction } from '@/backoffice/api/auth'
 import type { UserStatus, UserView } from '@/backoffice/api/types'
+import { includesKeyword, LIST_SCROLL, localPagination } from '@/backoffice/components/listTable'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { userStatusColor, userStatusLabel } from '@/backoffice/utils/labels'
@@ -87,6 +88,7 @@ export function MemberPage() {
   const { isMe } = usePermission()
   const [filter, setFilter] = useState<UserStatus | 'ALL'>('PENDING')
   const [editing, setEditing] = useState<UserView | null>(null)
+  const [keyword, setKeyword] = useState('')
   const users = useQuery({ queryKey: ['auth', 'users'], queryFn: authApi.users })
   const change = useMutation({
     mutationFn: ({ id, action }: { id: number; action: MemberAction }) => authApi.changeMember(id, action),
@@ -98,11 +100,11 @@ export function MemberPage() {
   })
 
   const rows = useMemo(() => {
-    const all = users.data ?? []
+    const all = (users.data ?? []).filter((u) => includesKeyword(keyword, u.name, u.email, u.employeeNo))
     if (filter === 'ALL') return all
     if (filter === 'SUSPENDED') return all.filter((u) => u.status === 'SUSPENDED' || u.status === 'LOCKED')
     return all.filter((u) => u.status === filter)
-  }, [users.data, filter])
+  }, [users.data, filter, keyword])
   const pendingCount = (users.data ?? []).filter((u) => u.status === 'PENDING').length
 
   return (
@@ -112,18 +114,21 @@ export function MemberPage() {
           가입 신청을 승인하고 역할과 담당 채널을 넣어 줍니다. 정지하거나 탈퇴 처리하면 그 사람은 바로 로그아웃됩니다.
         </Typography.Text>
         {users.error && <Alert type="error" message={errorMessage(users.error)} />}
-        <Segmented
-          value={filter}
-          onChange={(v) => setFilter(v as UserStatus | 'ALL')}
-          options={FILTERS.map((f) => ({ value: f.value, label: f.value === 'PENDING' && pendingCount > 0 ? `${f.label} ${pendingCount}` : f.label }))}
-        />
+        <Space wrap>
+          <Segmented
+            value={filter}
+            onChange={(v) => setFilter(v as UserStatus | 'ALL')}
+            options={FILTERS.map((f) => ({ value: f.value, label: f.value === 'PENDING' && pendingCount > 0 ? `${f.label} ${pendingCount}` : f.label }))}
+          />
+          <Input.Search allowClear placeholder="이름, 이메일, 사원번호 검색" style={{ width: 260 }} onSearch={(v) => setKeyword(v)} />
+        </Space>
         <Table<UserView>
           rowKey="id"
           size="small"
           loading={users.isLoading}
           dataSource={rows}
-          pagination={{ pageSize: 20, showTotal: (total) => `전체 ${total}건` }}
-          scroll={{ x: 1100 }}
+          pagination={localPagination}
+          scroll={{ x: 1100, ...LIST_SCROLL }}
           columns={[
             { title: '이름', dataIndex: 'name', width: 110 },
             { title: '이메일', dataIndex: 'email', width: 200 },

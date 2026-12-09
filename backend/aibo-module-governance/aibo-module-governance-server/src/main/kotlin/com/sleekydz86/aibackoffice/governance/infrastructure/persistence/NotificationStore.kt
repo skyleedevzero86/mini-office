@@ -13,11 +13,11 @@ class NotificationStore(private val mapper: NotificationMapper) {
         mapper.insertAll(notifications)
     }
 
-    fun list(reader: Reader, unreadOnly: Boolean, offset: Int, limit: Int): List<Notification> =
-        mapper.selectList(reader.userId, reader.perms.sorted(), reader.scopes.sorted(), unreadOnly, offset, limit)
+    fun list(reader: Reader, unreadOnly: Boolean, offset: Int, limit: Int, keyword: String? = null): List<Notification> =
+        mapper.selectList(reader.userId, reader.perms.sorted(), reader.scopes.sorted(), unreadOnly, keyword, offset, limit)
 
-    fun count(reader: Reader, unreadOnly: Boolean): Long =
-        mapper.count(reader.userId, reader.perms.sorted(), reader.scopes.sorted(), unreadOnly)
+    fun count(reader: Reader, unreadOnly: Boolean, keyword: String? = null): Long =
+        mapper.count(reader.userId, reader.perms.sorted(), reader.scopes.sorted(), unreadOnly, keyword)
 
     fun visibleExists(reader: Reader, id: Long): Boolean =
         mapper.countVisible(reader.userId, reader.perms.sorted(), reader.scopes.sorted(), id) > 0

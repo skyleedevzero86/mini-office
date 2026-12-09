@@ -3,13 +3,15 @@ import { useState } from 'react'
 import { dashboardApi, operationApi } from '@/api/endpoints'
 import type { BatchJob, BatchOutcome } from '@/api/types'
 import { BatchTrendChart } from '@/components/BatchTrendChart'
+import { JobDurationChart, MonitoringKpis, QualityRuleChart } from '@/components/MonitoringAnalysis'
 import { SlaTable } from '@/components/SlaTable'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Pagination } from '@/components/ui'
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { jobLabel, sourceTableLabel } from '@/lib/labels'
+import { LIST_SIZE, matchesKeyword } from '@/lib/list'
 
-const RUNS_PAGE = 15
+const RUNS_PAGE = LIST_SIZE
 
 function outcomeMessage(o: BatchOutcome): [string, string | null] {
   if (o.skipped) return [`${jobLabel[o.job]}: 건너뜀`, o.message]
@@ -22,6 +24,7 @@ export function MonitoringPage() {
   const queryClient = useQueryClient()
   const [job, setJob] = useState<BatchJob | ''>('')
   const [page, setPage] = useState(0)
+  const [keyword, setKeyword] = useState('')
   const [days, setDays] = useState(7)
 
   const sla = useQuery({ queryKey: ['sla'], queryFn: operationApi.sla, refetchInterval: 30_000 })
@@ -47,7 +50,7 @@ export function MonitoringPage() {
   })
 
   if (sla.isError) return <ErrorState error={sla.error} onRetry={() => sla.refetch()} />
-  const allRuns = runs.data ?? []
+  const allRuns = (runs.data ?? []).filter((r) => matchesKeyword(keyword, r.jobRunId, jobLabel[r.jobName], r.worker, r.errorMessage))
   const pageRuns = allRuns.slice(page * RUNS_PAGE, (page + 1) * RUNS_PAGE)
 
   return (
@@ -75,15 +78,25 @@ export function MonitoringPage() {
           </select>
         </label>
       </div>
-      {trend.data ? <BatchTrendChart rows={trend.data} days={days} /> : <Card title="정기 작업 실행 추이"><Loading /></Card>}
+      {trend.data ? (
+        <>
+          <MonitoringKpis rows={trend.data} days={days} quality={quality.data} />
+          <BatchTrendChart rows={trend.data} days={days} />
+          <div className="grid grid-2">
+            <JobDurationChart rows={trend.data} days={days} />
+            <QualityRuleChart quality={quality.data} />
+          </div>
+        </>
+      ) : <Card title="정기 작업 실행 추이"><Loading /></Card>}
 
       <Card title="정기 작업 기록" sub="같은 작업은 겹쳐 돌지 않고, 정한 시간의 3배가 지나도 실행 중이면 멈춘 것으로 처리합니다"
-        actions={
+        actions={<div className="btn-row">
+          <input className="search-box" type="search" placeholder="번호, 작업, 서버, 사유 검색" aria-label="번호, 작업, 서버, 사유 검색" value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(0) }} />
           <select value={job} onChange={(e) => { setJob(e.target.value as BatchJob | ''); setPage(0) }} aria-label="작업 필터">
             <option value="">전체 작업</option>
             {(['LEGACY_SYNC', 'LEGACY_VERIFY', 'QUALITY_CHECK'] as const).map((j) => <option key={j} value={j}>{jobLabel[j]}</option>)}
           </select>
-        }>
+        </div>}>
         {runs.isPending ? <Loading /> : allRuns.length === 0 ? <Empty>실행 기록이 없습니다. 위의 "지금 실행"으로 한 번 돌려 보세요</Empty> : (
           <>
             <div className="table-wrap">

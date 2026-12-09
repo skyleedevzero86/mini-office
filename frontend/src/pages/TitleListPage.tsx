@@ -3,10 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { catalogApi } from '@/api/endpoints'
 import type { TitleListItem, TitleSort } from '@/api/types'
+import { PinnedNotices } from '@/components/PinnedNotices'
 import { Badge, Card, Empty, ErrorState, Loading, Pagination, Poster } from '@/components/ui'
 import { fmtDate } from '@/lib/format'
 import { posterUrl } from '@/lib/format'
 import { label, providerLabel, titleStatusLabel, titleTypeLabel } from '@/lib/labels'
+import { LIST_SIZE } from '@/lib/list'
 
 const sorts: Array<{ value: TitleSort; label: string }> = [
   { value: 'RELEASE_DESC', label: '공개일 최신순' },
@@ -29,7 +31,7 @@ export function TitleListPage() {
   const animation = params.get('animation') ?? ''
   const sort = (params.get('sort') as TitleSort | null) ?? 'RELEASE_DESC'
   const page = Number(params.get('page') ?? 0)
-  const size = Number(params.get('size') ?? 20)
+  const size = LIST_SIZE
   const view = params.get('view') === 'grid' ? 'grid' : 'table'
   const [draft, setDraft] = useState(query)
 
@@ -70,6 +72,8 @@ export function TitleListPage() {
           <button className={`btn sm ${view === 'grid' ? 'primary' : ''}`} onClick={() => update({ view: 'grid' }, false)}>포스터</button>
         </div>
       </div>
+
+      <PinnedNotices />
 
       <Card>
         <form className="toolbar" onSubmit={onSearch}>
@@ -168,7 +172,7 @@ export function TitleListPage() {
         )}
         {list.data && (
           <Pagination page={list.data.page} totalPages={list.data.totalPages} total={list.data.total} size={list.data.size}
-            onPage={(p) => update({ page: p }, false)} onSize={(s) => update({ size: s })} />
+            onPage={(p) => update({ page: p }, false)} />
         )}
       </Card>
     </>

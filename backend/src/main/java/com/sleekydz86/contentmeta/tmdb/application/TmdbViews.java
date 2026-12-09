@@ -140,4 +140,45 @@ public final class TmdbViews {
             String imdbId
     ) {
     }
+
+    @Schema(description = "TMDB에는 있는데 내부에 없는 회차 하나입니다. 승인을 받아 넣을 초안입니다.")
+    public record EpisodeDraft(
+            @Schema(description = "회차 번호입니다.", example = "3")
+            int episodeNo,
+            @Schema(description = "TMDB 회차 제목입니다. TMDB가 서버 설정 언어로 준 값입니다.", example = "Lord Snow")
+            String episodeName,
+            @Schema(description = "방영일입니다. 모르면 비어 있습니다.", example = "2011-05-01")
+            String airDate,
+            @Schema(description = "회차 길이입니다. 분 단위이고 모르면 비어 있습니다.", example = "58")
+            Integer runtimeMin
+    ) {
+    }
+
+    @Schema(description = "TMDB 시즌 회차와 내부 회차를 견준 결과입니다.")
+    public record EpisodeGap(
+            @Schema(description = "작품 ID입니다.", example = "9")
+            long titleId,
+            @Schema(description = "연결된 TMDB 시리즈 ID입니다.", example = "1399")
+            long tmdbId,
+            @Schema(description = "시즌 번호입니다.", example = "1")
+            int seasonNo,
+            @Schema(description = "TMDB 시즌 이름입니다.", example = "Season 1")
+            String seasonName,
+            @Schema(description = "TMDB 시즌 첫 방영일입니다.", example = "2011-04-17")
+            String seasonAirDate,
+            @Schema(description = "내부에 이 시즌이 이미 있으면 true입니다.", example = "false")
+            boolean seasonExists,
+            @Schema(description = "내부 시즌에 적힌 원본 회차 수입니다. 시즌이 없거나 비어 있으면 비어 있습니다.", example = "10")
+            Integer recordedEpisodes,
+            @Schema(description = "TMDB 회차 수입니다.", example = "10")
+            int tmdbEpisodes,
+            @Schema(description = "내부 회차 수입니다.", example = "0")
+            int internalEpisodes,
+            @Schema(description = "TMDB에는 있는데 내부에 없는 회차 목록입니다. 회차 번호 순서입니다.")
+            List<EpisodeDraft> missing,
+            @ArraySchema(arraySchema = @Schema(description = "내부에는 있는데 TMDB에 없는 회차 번호 목록입니다. 넣지도 지우지도 않고 알려만 줍니다."),
+                    schema = @Schema(example = "11"))
+            List<Integer> extra
+    ) {
+    }
 }

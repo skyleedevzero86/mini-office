@@ -47,3 +47,7 @@ data class ApprovalRequest(
 
     fun expiredAt(now: LocalDateTime): Boolean = status == ApprovalStatus.PENDING && !now.isBefore(expiresAt)
 }
+
+data class ApprovalStatusCount(val status: String, val count: Long)
+
+data class ApprovalDailyCount(val day: java.time.LocalDate, val requested: Long, val approved: Long, val rejected: Long)

@@ -9,6 +9,7 @@ import com.sleekydz86.aibackoffice.governance.application.ApprovalService
 import com.sleekydz86.aibackoffice.governance.support.GovernanceIntegrationTestSupport
 import java.time.LocalDateTime
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -48,12 +49,12 @@ class ApprovalFlowIntegrationTest : GovernanceIntegrationTestSupport() {
         whenever(executor.execute(any(), any())).thenReturn(mapOf("ok" to true, "slotId" to 10))
     }
 
-    private fun submit(token: String, slotId: Long = 10): Long {
+    private fun submit(token: String, slotId: Long = 10, reason: String = "주말 편성 게시"): Long {
         val result = mockMvc.perform(
             post("/api/governance/approvals")
                 .header(HttpHeaders.AUTHORIZATION, token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"toolName":"schedule_publish_slot","arguments":{"slotId":$slotId,"channelCode":"TVN"},"reason":"주말 편성 게시"}"""),
+                .content("""{"toolName":"schedule_publish_slot","arguments":{"slotId":$slotId,"channelCode":"TVN"},"reason":"$reason"}"""),
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value("PENDING"))
@@ -232,5 +233,54 @@ class ApprovalFlowIntegrationTest : GovernanceIntegrationTestSupport() {
 
         // then
         assertEquals("PENDING", statusOf(id))
+    }
+
+    @Test
+    @DisplayName("승인 요청 목록은 검색어가 사유나 툴 이름에 들어간 요청만 돌려주고 퍼센트 기호는 글자 그대로 찾는다")
+    fun listFiltersByKeyword() {
+        // given
+        val requester = bearer("21", requesterPerms, listOf("TVN"))
+        val decider = bearer("31", deciderPerms, listOf("TVN"))
+        submit(requester, slotId = 41, reason = "검색확인 연말 특집")
+        submit(requester, slotId = 42, reason = "다른 사유")
+
+        // when
+        val found = mockMvc.perform(get("/api/governance/approvals").param("q", "검색확인").header(HttpHeaders.AUTHORIZATION, decider))
+        val literal = mockMvc.perform(get("/api/governance/approvals").param("q", "%").header(HttpHeaders.AUTHORIZATION, decider))
+
+        // then
+        found.andExpect(status().isOk)
+            .andExpect(jsonPath("$", hasSize<Any>(1)))
+            .andExpect(jsonPath("$[0].reason").value("검색확인 연말 특집"))
+        literal.andExpect(status().isOk).andExpect(jsonPath("$", hasSize<Any>(0)))
+    }
+
+    @Test
+    @DisplayName("승인 집계는 결정 권한이 있으면 모든 요청을, 없으면 내 요청만 세고 날짜별로 요청과 승인 수를 채운다")
+    fun statsCountsByStatusAndDay() {
+        // given
+        val requester = bearer("21", requesterPerms, listOf("TVN"))
+        val other = bearer("23", requesterPerms, listOf("TVN"))
+        val decider = bearer("31", deciderPerms, listOf("TVN"))
+        val first = submit(requester, slotId = 51)
+        submit(requester, slotId = 52)
+        submit(other, slotId = 53)
+        approve(decider, first).andExpect(status().isOk)
+
+        // when
+        val all = mockMvc.perform(get("/api/governance/approvals/stats").header(HttpHeaders.AUTHORIZATION, decider))
+        val mine = mockMvc.perform(get("/api/governance/approvals/stats").param("days", "3").header(HttpHeaders.AUTHORIZATION, requester))
+
+        // then
+        all.andExpect(status().isOk)
+            .andExpect(jsonPath("$.byStatus.PENDING").value(2))
+            .andExpect(jsonPath("$.byStatus.REJECTED").value(0))
+            .andExpect(jsonPath("$.daily", hasSize<Any>(14)))
+            .andExpect(jsonPath("$.daily[13].requested").value(3))
+            .andExpect(jsonPath("$.daily[13].approved").value(1))
+        mine.andExpect(status().isOk)
+            .andExpect(jsonPath("$.byStatus.PENDING").value(1))
+            .andExpect(jsonPath("$.daily", hasSize<Any>(7)))
+            .andExpect(jsonPath("$.daily[6].requested").value(2))
     }
 }

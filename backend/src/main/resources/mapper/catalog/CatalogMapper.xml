@@ -180,4 +180,32 @@
             #{errMsg, mode=INOUT, jdbcType=VARCHAR}
         )}
     </update>
+
+    <select id="findEpisodes" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeRow">
+        SELECT e.episode_id, e.episode_no, e.episode_name, e.air_date, e.runtime_min
+          FROM content_episode e
+          JOIN content_season s ON s.season_id = e.season_id
+         WHERE s.title_id = #{titleId} AND s.season_no = #{seasonNo}
+         ORDER BY e.episode_no
+    </select>
+
+    <update id="episodeCud" statementType="CALLABLE">
+        {call sp_episode_cud(
+            #{operation, mode=IN, jdbcType=CHAR},
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{seasonNo, mode=IN, jdbcType=SMALLINT},
+            #{episodeNo, mode=IN, jdbcType=SMALLINT},
+            #{episodeName, mode=IN, jdbcType=VARCHAR},
+            #{airDate, mode=IN, jdbcType=DATE},
+            #{runtimeMin, mode=IN, jdbcType=SMALLINT},
+            #{seasonName, mode=IN, jdbcType=VARCHAR},
+            #{seasonAirDate, mode=IN, jdbcType=DATE},
+            #{seasonEpisodeCount, mode=IN, jdbcType=SMALLINT},
+            #{dropEmptySeason, mode=IN, jdbcType=TINYINT},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
 </mapper>

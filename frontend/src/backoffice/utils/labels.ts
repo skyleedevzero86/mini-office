@@ -47,6 +47,8 @@ export const toolLabel: Record<string, string> = {
   content_link_external_id: '외부 ID 연결',
   content_update_localization: '현지화 수정',
   content_apply_tmdb: 'TMDB 반영',
+  content_find_missing_episodes: '빠진 회차 찾기',
+  content_add_missing_episodes: '빠진 회차 넣기',
   schedule_create_draft: '편성 초안 작성',
   schedule_create_urgent_draft: '급한 편성 초안 작성',
   schedule_publish_slot: '편성 게시',

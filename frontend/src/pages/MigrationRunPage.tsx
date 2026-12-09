@@ -7,9 +7,10 @@ import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Kpi, Loading, Pagination } from '@/components/ui'
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { issueTypeLabel, modeLabel, runStatusLabel, sourceTableLabel } from '@/lib/labels'
+import { LIST_SIZE, matchesKeyword } from '@/lib/list'
 import { runTone } from './MigrationPage'
 
-const ISSUE_PAGE = 20
+const ISSUE_PAGE = LIST_SIZE
 
 export function MigrationRunPage() {
   const runId = Number(useParams().runId)
@@ -17,6 +18,7 @@ export function MigrationRunPage() {
   const queryClient = useQueryClient()
   const [severity, setSeverity] = useState('')
   const [page, setPage] = useState(0)
+  const [keyword, setKeyword] = useState('')
   const [maxChunks, setMaxChunks] = useState(20)
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null)
 
@@ -57,7 +59,7 @@ export function MigrationRunPage() {
   if (run.isError) return <ErrorState error={run.error} onRetry={() => run.refetch()} />
   const r = run.data
   const busy = precheck.isPending || backfill.isPending || sync.isPending || verify.isPending
-  const list = issues.data ?? []
+  const list = (issues.data ?? []).filter((i) => matchesKeyword(keyword, i.sourceKey, i.message, issueTypeLabel[i.issueType]))
 
   return (
     <>
@@ -121,11 +123,12 @@ export function MigrationRunPage() {
             </table>
           )}
         </Card>
-        <Card title="확인할 문제 목록" actions={
+        <Card title="확인할 문제 목록" actions={<div className="btn-row">
+          <input className="search-box" type="search" placeholder="예전 번호, 내용 검색" aria-label="예전 번호, 내용 검색" value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(0) }} />
           <select value={severity} onChange={(e) => { setSeverity(e.target.value); setPage(0) }} aria-label="중요도">
             <option value="">전체</option><option value="ERROR">옮기지 못함</option><option value="INFO">참고</option>
           </select>
-        }>
+        </div>}>
           {issues.isPending ? <Loading /> : list.length === 0 ? <Empty>없음</Empty> : (
             <>
               <div className="table-wrap">

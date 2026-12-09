@@ -136,4 +136,30 @@ public class TmdbController {
             @PathVariable long titleId) {
         return tmdbService.apply(titleId);
     }
+
+    @Operation(
+            summary = "빠진 회차 찾기",
+            description = "작품에 연결된 TMDB_TV 시리즈의 한 시즌 회차와 내부 회차를 견주어, TMDB에는 있는데 내부에 없는 회차를 초안으로 돌려줍니다. "
+                    + "X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 작품에 TMDB_TV 연결이 없으면 D002, TMDB 키가 없으면 D001 오류를 냅니다. "
+                    + "TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고 응답은 정해진 시간 동안 보관합니다. 데이터를 바꾸지 않습니다. 넣기는 회차 넣기 주소로 따로 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "견준 결과입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT 시즌 번호가 범위를 벗어나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없거나 삭제되었으면, D002 TMDB_TV 연결이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않거나 그 시즌이 TMDB에 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "D001 서버에 TMDB 키가 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/titles/{titleId}/seasons/{seasonNo}/episode-gap")
+    public TmdbViews.EpisodeGap episodeGap(
+            @Parameter(description = "작품 ID입니다.", example = "9", required = true) @PathVariable long titleId,
+            @Parameter(description = "시즌 번호입니다. 0은 스페셜입니다.", example = "1", required = true) @PathVariable int seasonNo) {
+        return tmdbService.episodeGap(titleId, seasonNo);
+    }
 }

@@ -9,6 +9,7 @@ import { RequestApprovalModal } from '@/backoffice/components/RequestApprovalMod
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { label, titleTypeLabel } from '@/backoffice/utils/labels'
 import { ContentErrorAlert } from './ContentErrorAlert'
+import { EpisodeGapCard } from './EpisodeGapCard'
 import { fmtDate } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
 
@@ -205,6 +206,10 @@ export function ContentDetailPage() {
           }}
         />
       </Card>
+
+      {tmdb.data?.provider === 'TMDB_TV' && (
+        <EpisodeGapCard titleId={titleId} seasons={tmdb.data.seasons ?? 1} canWrite={canWrite} />
+      )}
 
       <Card title="현지화">
         <Table<LocalizationRow>

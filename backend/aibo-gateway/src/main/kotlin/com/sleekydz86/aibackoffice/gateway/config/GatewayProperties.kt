@@ -13,6 +13,8 @@ data class GatewayProperties(
         "/api/auth/refresh",
         "/api/auth/signup",
         "/api/auth/teams",
+        "/api/operation/notices/public",
+        "/api/operation/notices/public/*/attachments",
         "/actuator/health/**",
     ),
 )

@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { authApi } from '@/backoffice/api/auth'
 import { governanceApi } from '@/backoffice/api/governance'
 import type { MessageBox, MessageView, NotificationView } from '@/backoffice/api/types'
+import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { boPath } from '@/backoffice/routes'
@@ -14,7 +15,7 @@ import { fmtDateTime } from '@/backoffice/utils/time'
 
 export const INBOX_POLL_MS = 15_000
 export const UNREAD_KEY = ['inbox', 'unread'] as const
-const PAGE = 20
+const PAGE = LIST_PAGE_SIZE
 
 function useDirectory() {
   return useQuery({ queryKey: ['auth', 'directory'], queryFn: authApi.directory, staleTime: 300_000 })
@@ -68,13 +69,14 @@ function MessageTab() {
   const directory = useDirectory()
   const [box, setBox] = useState<MessageBox>('inbox')
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [keyword, setKeyword] = useState('')
   const [page, setPage] = useState(1)
   const [opened, setOpened] = useState<MessageView | null>(null)
   const [composing, setComposing] = useState<{ to?: number } | null>(null)
   const names = useMemo(() => new Map((directory.data ?? []).map((d) => [String(d.id), d.name])), [directory.data])
   const list = useQuery({
-    queryKey: ['inbox', 'messages', box, unreadOnly, page],
-    queryFn: () => governanceApi.messages({ box, unread: box === 'inbox' && unreadOnly, _start: (page - 1) * PAGE, _end: page * PAGE }),
+    queryKey: ['inbox', 'messages', box, unreadOnly, keyword, page],
+    queryFn: () => governanceApi.messages({ box, unread: box === 'inbox' && unreadOnly, q: keyword || undefined, _start: (page - 1) * PAGE, _end: page * PAGE }),
     refetchInterval: INBOX_POLL_MS,
   })
   const read = useMutation({
@@ -118,6 +120,15 @@ function MessageTab() {
             <Typography.Text>안 읽은 것만</Typography.Text>
           </Space>
         )}
+        <Input.Search
+          allowClear
+          placeholder="내용, 보낸 사람 검색"
+          style={{ width: 240 }}
+          onSearch={(v) => {
+            setKeyword(v.trim())
+            setPage(1)
+          }}
+        />
       </Space>
         <Button type="primary" icon={<SendOutlined />} onClick={() => setComposing({})}>
           메시지 보내기
@@ -130,7 +141,8 @@ function MessageTab() {
         loading={list.isLoading}
         dataSource={list.data?.data ?? []}
         onRow={(m) => ({ onClick: () => open(m), style: { cursor: 'pointer' } })}
-        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false, showTotal: (total) => `전체 ${total}건` }}
+        scroll={LIST_SCROLL}
+        pagination={listPagination(page, list.data?.total ?? 0, setPage)}
         columns={[
           {
             title: '',
@@ -195,10 +207,11 @@ function NotificationTab() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [keyword, setKeyword] = useState('')
   const [page, setPage] = useState(1)
   const list = useQuery({
-    queryKey: ['inbox', 'notifications', unreadOnly, page],
-    queryFn: () => governanceApi.notifications({ unread: unreadOnly, _start: (page - 1) * PAGE, _end: page * PAGE }),
+    queryKey: ['inbox', 'notifications', unreadOnly, keyword, page],
+    queryFn: () => governanceApi.notifications({ unread: unreadOnly, q: keyword || undefined, _start: (page - 1) * PAGE, _end: page * PAGE }),
     refetchInterval: INBOX_POLL_MS,
   })
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['inbox'] })
@@ -232,6 +245,15 @@ function NotificationTab() {
           />
           <Typography.Text>안 읽은 것만</Typography.Text>
         </Space>
+        <Input.Search
+          allowClear
+          placeholder="알림 제목 검색"
+          style={{ width: 240 }}
+          onSearch={(v) => {
+            setKeyword(v.trim())
+            setPage(1)
+          }}
+        />
         <Button onClick={() => readAll.mutate()} loading={readAll.isPending}>
           모두 읽음
         </Button>
@@ -243,7 +265,8 @@ function NotificationTab() {
         loading={list.isLoading}
         dataSource={list.data?.data ?? []}
         onRow={(n) => ({ onClick: () => open(n), style: { cursor: 'pointer' } })}
-        pagination={{ current: page, pageSize: PAGE, total: list.data?.total ?? 0, onChange: setPage, showSizeChanger: false, showTotal: (total) => `전체 ${total}건` }}
+        scroll={LIST_SCROLL}
+        pagination={listPagination(page, list.data?.total ?? 0, setPage)}
         columns={[
           { title: '', key: 'read', width: 28, render: (_, n) => (n.read ? null : <Badge status="error" />) },
           {

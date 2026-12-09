@@ -23,6 +23,7 @@ import com.sleekydz86.aibackoffice.governance.infrastructure.config.GovernancePr
 import com.sleekydz86.aibackoffice.governance.infrastructure.persistence.ApprovalStore
 import com.sleekydz86.aibackoffice.governance.infrastructure.persistence.ToolPolicyStore
 import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import org.slf4j.LoggerFactory
@@ -56,8 +57,24 @@ class ApprovalService(
 
     fun list(user: LoginUser, filter: ApprovalFilter, query: ListQuery): ApprovalPage {
         val requesterId = if (filter.mine || !user.has(Permissions.APPROVAL_DECIDE)) user.effectiveUserId else null
-        val items = approvals.list(filter.status, requesterId, query.offset, query.limit, query.ascending)
-        return ApprovalPage(items.map(views::approval), approvals.count(filter.status, requesterId))
+        val keyword = Keywords.likePattern(filter.keyword)
+        val items = approvals.list(filter.status, requesterId, query.offset, query.limit, query.ascending, keyword)
+        return ApprovalPage(items.map(views::approval), approvals.count(filter.status, requesterId, keyword))
+    }
+
+    fun stats(user: LoginUser, days: Int): ApprovalStats {
+        val span = days.coerceIn(7, 90)
+        val requesterId = if (user.has(Permissions.APPROVAL_DECIDE)) null else user.effectiveUserId
+        val today = LocalDate.now(clock)
+        val first = today.minusDays(span - 1L)
+        val counts = approvals.dailyCounts(requesterId, first.atStartOfDay()).associateBy { it.day }
+        val daily = (0 until span).map { offset ->
+            val day = first.plusDays(offset.toLong())
+            val row = counts[day]
+            ApprovalDailyPoint(day, row?.requested ?: 0, row?.approved ?: 0, row?.rejected ?: 0)
+        }
+        val byStatus = ApprovalStatus.entries.associate { it.name to 0L } + approvals.countByStatus(requesterId).associate { it.status to it.count }
+        return ApprovalStats(byStatus, daily)
     }
 
     fun get(user: LoginUser, approvalId: Long): ApprovalResponse = views.approval(visible(user, approvalId))

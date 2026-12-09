@@ -2,7 +2,7 @@ import { http } from './client'
 import type {
   BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, DashboardOverview,
   ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
-  PageResponse, PrecheckResult, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
+  PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
@@ -16,6 +16,11 @@ export interface TitlePageQuery {
   page?: number
   size?: number
   lang?: string
+}
+
+export const noticeApi = {
+  list: (limit = 10) => http.get<PublicNotice[]>('/api/operation/notices/public', { limit }),
+  files: (id: number) => http.get<PublicNoticeFile[]>(`/api/operation/notices/public/${id}/attachments`),
 }
 
 export const catalogApi = {

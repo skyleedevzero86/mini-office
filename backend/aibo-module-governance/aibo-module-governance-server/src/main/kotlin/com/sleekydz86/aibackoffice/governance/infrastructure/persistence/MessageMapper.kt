@@ -16,6 +16,7 @@ interface MessageMapper {
         @Param("userId") userId: String,
         @Param("inbox") inbox: Boolean,
         @Param("unreadOnly") unreadOnly: Boolean,
+        @Param("keyword") keyword: String?,
         @Param("offset") offset: Int,
         @Param("limit") limit: Int,
     ): List<Message>
@@ -24,6 +25,7 @@ interface MessageMapper {
         @Param("userId") userId: String,
         @Param("inbox") inbox: Boolean,
         @Param("unreadOnly") unreadOnly: Boolean,
+        @Param("keyword") keyword: String?,
     ): Long
 
     fun markRead(@Param("id") id: Long, @Param("recipientId") recipientId: String, @Param("at") at: LocalDateTime): Int

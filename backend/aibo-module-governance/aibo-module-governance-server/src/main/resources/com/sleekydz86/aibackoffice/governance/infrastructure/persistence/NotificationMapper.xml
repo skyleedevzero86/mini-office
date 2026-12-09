@@ -25,6 +25,7 @@
 
     <sql id="unread">
         <if test="unreadOnly">AND r.notification_id IS NULL</if>
+        <if test="keyword != null">AND n.title LIKE #{keyword}</if>
     </sql>
 
     <sql id="visible">

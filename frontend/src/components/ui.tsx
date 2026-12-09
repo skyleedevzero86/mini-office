@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '@/api/client'
 import { fmtNumber } from '@/lib/format'
+import { settings } from '@/lib/settings'
 
 export function Card({ title, sub, actions, children, className = '' }: {
   title?: ReactNode
@@ -78,6 +80,26 @@ export function Notice({ tone, title, children, actions }: { tone: 'info' | 'war
   )
 }
 
+function TokenForm() {
+  const queryClient = useQueryClient()
+  const [token, setToken] = useState('')
+  return (
+    <form
+      className="token-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!token.trim()) return
+        settings.save(token, settings.worker())
+        setToken('')
+        void queryClient.invalidateQueries()
+      }}
+    >
+      <input className="search-box" type="password" autoComplete="off" placeholder="운영 토큰 붙여 넣기" aria-label="운영 토큰" value={token} onChange={(event) => setToken(event.target.value)} />
+      <button className="btn primary sm" type="submit" disabled={!token.trim()}>토큰 저장</button>
+    </form>
+  )
+}
+
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (error instanceof ApiError) {
     if (error.code === 'M005') {
@@ -90,8 +112,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     }
     if (error.code === 'C401') {
       return (
-        <Notice tone="warn" title="운영 토큰이 필요합니다">
-          운영 기능은 관리자가 발급한 운영 토큰이 있어야 쓸 수 있습니다. 관리자에게 요청하세요.
+        <Notice tone="warn" title={settings.adminToken() ? '운영 토큰이 맞지 않거나 기간이 끝났습니다' : '운영 토큰이 필요합니다'}>
+          운영 기능은 관리자가 발급한 운영 토큰이 있어야 쓸 수 있습니다. 받은 토큰을 아래 칸에 넣어 주세요. 토큰이 없으면 관리자에게 요청하세요.
+          <TokenForm />
         </Notice>
       )
     }
@@ -103,7 +126,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   }
   return (
     <Notice tone="bad" title="서버에 연결하지 못했습니다" actions={onRetry && <button className="btn sm" onClick={onRetry}>다시 시도</button>}>
-      백엔드(기본 http://localhost:8086)가 떠 있는지 확인하세요. {error instanceof Error ? error.message : ''}
+      잠시 뒤 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.
     </Notice>
   )
 }

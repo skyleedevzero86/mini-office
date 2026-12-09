@@ -1,6 +1,8 @@
 package com.sleekydz86.contentmeta.global.security;
 
 import com.sleekydz86.contentmeta.global.config.AppProperties;
+import com.sleekydz86.contentmeta.operation.application.OperatorTokenService;
+import com.sleekydz86.contentmeta.operation.presentation.OperatorTokenController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -15,9 +17,11 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
     public static final String HEADER = "X-Admin-Token";
 
     private final AppProperties properties;
+    private final OperatorTokenService operatorTokens;
 
-    public AdminTokenInterceptor(AppProperties properties) {
+    public AdminTokenInterceptor(AppProperties properties, OperatorTokenService operatorTokens) {
         this.properties = properties;
+        this.operatorTokens = operatorTokens;
     }
 
     @Override
@@ -26,7 +30,11 @@ public class AdminTokenInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        if (matches(properties.adminToken(), request.getHeader(HEADER))) {
+        String given = request.getHeader(HEADER);
+        if (matches(properties.adminToken(), given)) {
+            return true;
+        }
+        if (!request.getRequestURI().startsWith(OperatorTokenController.PATH) && operatorTokens.authenticate(given)) {
             return true;
         }
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

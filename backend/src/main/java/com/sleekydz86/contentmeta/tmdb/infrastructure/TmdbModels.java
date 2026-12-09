@@ -110,4 +110,22 @@ public final class TmdbModels {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SearchPage(int page, List<SearchItem> results, @JsonProperty("total_results") int totalResults) {
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Season(
+            @JsonProperty("season_number") int seasonNumber,
+            String name,
+            @JsonProperty("air_date") String airDate,
+            List<SeasonEpisode> episodes
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SeasonEpisode(
+            @JsonProperty("episode_number") int episodeNumber,
+            String name,
+            @JsonProperty("air_date") String airDate,
+            Integer runtime
+    ) {
+    }
 }

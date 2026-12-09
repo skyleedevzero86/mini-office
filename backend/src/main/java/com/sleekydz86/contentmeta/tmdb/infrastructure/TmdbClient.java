@@ -53,6 +53,11 @@ public class TmdbClient {
                 .queryParam("append_to_response", "credits,external_ids")).build(tvId), TmdbModels.Tv.class, "tv " + tvId);
     }
 
+    public TmdbModels.Season tvSeason(long tvId, int seasonNo, String language) {
+        return get(uri -> withAuth(uri.path("/tv/{id}/season/{season}")
+                .queryParam("language", language)).build(tvId, seasonNo), TmdbModels.Season.class, "tv " + tvId + " season " + seasonNo);
+    }
+
     public TmdbModels.SearchPage search(String type, String query, Integer year, String language) {
         String yearParam = "tv".equals(type) ? "first_air_date_year" : "year";
         return get(uri -> {

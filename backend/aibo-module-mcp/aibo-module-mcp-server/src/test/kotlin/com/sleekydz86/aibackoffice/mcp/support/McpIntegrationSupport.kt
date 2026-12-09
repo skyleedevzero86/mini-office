@@ -229,6 +229,8 @@ abstract class McpIntegrationSupport {
             policy("content_apply_tmdb", "content", "WRITE_LOW", "content:write"),
             policy("content_get_quality_report", "content", "READ", "content:read"),
             policy("content_get_migration_status", "content", "READ", "content:read"),
+            policy("content_find_missing_episodes", "content", "READ", "content:read"),
+            policy("content_add_missing_episodes", "content", "WRITE_HIGH", "content:write"),
             policy("schedule_list_slots", "schedule", "READ", "schedule:read"),
             policy("schedule_find_conflicts", "schedule", "READ", "schedule:read"),
             policy("schedule_create_draft", "schedule", "WRITE_LOW", "schedule:draft"),

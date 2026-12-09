@@ -1,6 +1,6 @@
 import '@ant-design/v5-patch-for-react-19'
 import {
-  AuditOutlined, BarChartOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
+  AuditOutlined, BarChartOutlined, KeyOutlined, NotificationOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
 import { ErrorComponent, useNotificationProvider } from '@refinedev/antd'
 import { Authenticated, Refine } from '@refinedev/core'
@@ -29,6 +29,8 @@ import { MemberPage } from './views/members/MemberPage'
 import { ToolPolicyPage } from './views/policies/ToolPolicyPage'
 import { SchedulePage } from './views/schedule/SchedulePage'
 import { StatisticsPage } from './views/statistics/StatisticsPage'
+import { OperatorTokenPage } from './views/tokens/OperatorTokenPage'
+import { NoticePage } from './views/notices/NoticePage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,7 +46,9 @@ const accessControlProvider = createAccessControlProvider(ACCESS_RULES)
 
 const resources = [
   { name: 'dashboard', list: boPath('/'), meta: { label: '대시보드', icon: <DashboardOutlined /> } },
+  { name: 'notices', list: boPath('/notices'), meta: { label: '공지사항', icon: <NotificationOutlined /> } },
   { name: 'members', list: boPath('/members'), meta: { label: '회원 관리', icon: <TeamOutlined /> } },
+  { name: 'operator-tokens', list: boPath('/operator-tokens'), meta: { label: '운영 토큰', icon: <KeyOutlined /> } },
   { name: 'inbox', list: boPath('/inbox'), meta: { label: '메시지와 알림', icon: <MailOutlined /> } },
   { name: 'contents', list: boPath('/contents'), show: boPath('/contents/:id'), meta: { label: '콘텐츠', icon: <VideoCameraOutlined /> } },
   { name: 'statistics', list: boPath('/statistics'), meta: { label: '콘텐츠 통계', icon: <BarChartOutlined /> } },
@@ -89,7 +93,9 @@ export default function BackofficeApp() {
               <Route path="audit" element={<AuditLogPage />} />
               <Route path="automation" element={<AutomationPage />} />
               <Route path="policies" element={<ToolPolicyPage />} />
+              <Route path="notices" element={<NoticePage />} />
               <Route path="members" element={<MemberPage />} />
+              <Route path="operator-tokens" element={<OperatorTokenPage />} />
               <Route path="inbox" element={<InboxPage />} />
               <Route path="*" element={<ErrorComponent />} />
             </Route>

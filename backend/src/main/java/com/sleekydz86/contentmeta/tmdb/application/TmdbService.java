@@ -1,7 +1,9 @@
 package com.sleekydz86.contentmeta.tmdb.application;
 
 import com.sleekydz86.contentmeta.catalog.infrastructure.CatalogMapper;
+import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.ExternalIdRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.SeasonRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleRow;
 import com.sleekydz86.contentmeta.global.config.AppProperties;
 import com.sleekydz86.contentmeta.global.error.BusinessException;
@@ -17,10 +19,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -36,6 +40,7 @@ public class TmdbService {
     private static final int CAST_LIMIT = 12;
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
+    private static final int MAX_SEASON = 999;
     private static final int DETAIL_LIMIT = 5;
     private static final String KOREA = "KR";
     private static final int THEATRICAL = 3;
@@ -179,6 +184,44 @@ public class TmdbService {
             call.verify();
         });
         return new TmdbViews.ApplyResult(titleId, call.getNote(), posterPath, blankToNull(imdbId));
+    }
+
+    public TmdbViews.EpisodeGap episodeGap(long titleId, int seasonNo) {
+        if (seasonNo < 0 || seasonNo > MAX_SEASON) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "시즌 번호는 0부터 " + MAX_SEASON + "까지입니다.");
+        }
+        requireTitle(titleId);
+        ExternalIdRow link = tmdbLink(titleId)
+                .filter(row -> "TMDB_TV".equals(row.getProvider()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "회차를 견주려면 작품에 TMDB_TV 연결이 있어야 합니다. title_id=" + titleId));
+        long tmdbId = Long.parseLong(link.getExternalId());
+        TmdbModels.Season season = cached("tv-season:" + tmdbId + ":" + seasonNo + ":" + properties.language(),
+                () -> client.tvSeason(tmdbId, seasonNo, properties.language()));
+        List<EpisodeRow> internal = catalogMapper.findEpisodes(titleId, seasonNo);
+        Optional<SeasonRow> internalSeason = catalogMapper.findSeasons(titleId).stream().filter(row -> row.getSeasonNo() == seasonNo).findFirst();
+        boolean seasonExists = internalSeason.isPresent();
+        Set<Integer> have = new HashSet<>();
+        internal.forEach(row -> have.add(row.getEpisodeNo()));
+        List<TmdbModels.SeasonEpisode> episodes = season.episodes() == null ? List.of() : season.episodes();
+        Set<Integer> remote = new HashSet<>();
+        List<TmdbViews.EpisodeDraft> missing = new ArrayList<>();
+        episodes.stream()
+                .filter(episode -> episode.episodeNumber() > 0)
+                .sorted(Comparator.comparingInt(TmdbModels.SeasonEpisode::episodeNumber))
+                .forEach(episode -> {
+                    remote.add(episode.episodeNumber());
+                    if (!have.contains(episode.episodeNumber())) {
+                        missing.add(new TmdbViews.EpisodeDraft(episode.episodeNumber(), blankToNull(episode.name()),
+                                blankToNull(episode.airDate()), positive(episode.runtime())));
+                    }
+                });
+        List<Integer> extra = internal.stream().map(EpisodeRow::getEpisodeNo).filter(no -> !remote.contains(no)).sorted().toList();
+        return new TmdbViews.EpisodeGap(titleId, tmdbId, seasonNo, blankToNull(season.name()), blankToNull(season.airDate()), seasonExists,
+                internalSeason.map(SeasonRow::getEpisodeCount).orElse(null), remote.size(), internal.size(), missing, extra);
+    }
+
+    private static Integer positive(Integer value) {
+        return value == null || value <= 0 ? null : value;
     }
 
     private void requireTitle(long titleId) {

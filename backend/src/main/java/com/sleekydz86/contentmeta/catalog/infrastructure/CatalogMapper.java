@@ -40,4 +40,8 @@ public interface CatalogMapper {
     void externalIdCud(ExternalIdCudCall call);
 
     void localizationCud(LocalizationCudCall call);
+
+    List<EpisodeRow> findEpisodes(@Param("titleId") long titleId, @Param("seasonNo") int seasonNo);
+
+    void episodeCud(EpisodeCudCall call);
 }

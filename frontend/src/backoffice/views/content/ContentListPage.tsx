@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Card, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router'
+import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { contentApi } from '@/backoffice/api/content'
 import type { TitleListItem } from '@/backoffice/api/types'
 import { label, titleTypeLabel } from '@/backoffice/utils/labels'
@@ -14,7 +15,7 @@ export function ContentListPage() {
   const query = params.get('query') ?? ''
   const type = params.get('type') ?? ''
   const page = Number(params.get('page') ?? 0)
-  const size = Number(params.get('size') ?? 20)
+  const size = LIST_PAGE_SIZE
 
   const update = (patch: Record<string, string | number | null>) => {
     const next = new URLSearchParams(params)
@@ -60,14 +61,8 @@ export function ContentListPage() {
         loading={list.isFetching}
         dataSource={list.data?.items ?? []}
         onRow={(r) => ({ onClick: () => navigate(boPath(`/contents/${r.titleId}`)), style: { cursor: 'pointer' } })}
-        pagination={{
-          current: page + 1,
-          pageSize: size,
-          total: list.data?.total ?? 0,
-          showSizeChanger: true,
-          showTotal: (t) => `전체 ${t.toLocaleString()}건`,
-          onChange: (p, s) => update({ page: p - 1, size: s }),
-        }}
+        scroll={LIST_SCROLL}
+        pagination={listPagination(page + 1, list.data?.total ?? 0, (p) => update({ page: p - 1 }))}
         columns={[
           { title: 'ID', dataIndex: 'titleId', width: 90 },
           {

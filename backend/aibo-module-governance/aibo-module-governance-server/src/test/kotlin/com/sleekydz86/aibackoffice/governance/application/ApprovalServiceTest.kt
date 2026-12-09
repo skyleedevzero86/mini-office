@@ -294,7 +294,7 @@ class ApprovalServiceTest {
     @DisplayName("승인 권한이 없으면 목록에서 내 요청만 본다")
     fun listShowsOnlyMineWithoutDecide() {
         // given
-        whenever(approvals.list(anyOrNull(), anyOrNull(), any(), any(), any())).thenReturn(emptyList())
+        whenever(approvals.list(anyOrNull(), anyOrNull(), any(), any(), any(), anyOrNull())).thenReturn(emptyList())
 
         // when
         service.list(requester, ApprovalFilter(), ListQuery())

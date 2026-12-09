@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Input, Select, Space, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { operationApi } from '@/backoffice/api/operation'
 import type { Issue, IssueStatus, IssueType, Severity } from '@/backoffice/api/types'
 import { StatusTag } from '@/backoffice/components/StatusTag'
@@ -25,7 +26,7 @@ export function IssueListPage() {
   const q = params.get('q') ?? ''
   const channelCode = params.get('channelCode') ?? undefined
   const page = Number(params.get('page') ?? 1)
-  const size = Number(params.get('size') ?? 20)
+  const size = LIST_PAGE_SIZE
 
   const update = (patch: Record<string, string | number | null | undefined>) => {
     const next = new URLSearchParams(params)
@@ -75,14 +76,8 @@ export function IssueListPage() {
         loading={list.isFetching}
         dataSource={list.data?.data ?? []}
         onRow={(r) => ({ onClick: () => navigate(boPath(`/issues/${r.id}`)), style: { cursor: 'pointer' } })}
-        pagination={{
-          current: page,
-          pageSize: size,
-          total: list.data?.total ?? 0,
-          showSizeChanger: true,
-          showTotal: (t) => `전체 ${t.toLocaleString()}건`,
-          onChange: (p, s) => update({ page: p, size: s }),
-        }}
+        scroll={LIST_SCROLL}
+        pagination={listPagination(page, list.data?.total ?? 0, (p) => update({ page: p }))}
         columns={[
           { title: '번호', dataIndex: 'id', width: 80 },
           { title: '심각도', dataIndex: 'severity', width: 90, render: (v: string) => <StatusTag value={v} labels={severityLabel} colors={severityColor} /> },

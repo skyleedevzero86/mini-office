@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, InputNumber, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { governanceApi } from '@/backoffice/api/governance'
 import type { RiskLevel, ToolPolicy, ToolPolicyCommand } from '@/backoffice/api/types'
+import { includesKeyword, LIST_SCROLL, localPagination } from '@/backoffice/components/listTable'
 import { StatusTag } from '@/backoffice/components/StatusTag'
 import { errorMessage, usePermission } from '@/backoffice/platform'
 import { label, riskColor, riskLabel, toolLabel } from '@/backoffice/utils/labels'
@@ -76,7 +77,9 @@ export function ToolPolicyPage() {
   const { can } = usePermission()
   const canWrite = can('policy:write')
   const [editing, setEditing] = useState<ToolPolicy | null>(null)
+  const [keyword, setKeyword] = useState('')
   const policies = useQuery({ queryKey: ['tool-policies'], queryFn: governanceApi.toolPolicies })
+  const rows = (policies.data ?? []).filter((p) => includesKeyword(keyword, p.toolName, toolLabel[p.toolName], p.domain, p.requiredPermission))
 
   return (
     <Card title="툴 정책">
@@ -85,12 +88,14 @@ export function ToolPolicyPage() {
           에이전트와 MCP가 쓰는 툴마다 위험 등급, 필요 권한, 승인 유효 시간을 정합니다. 승인과 반려는 툴로 주지 않습니다.
         </Typography.Text>
         {policies.error && <Alert type="error" message={errorMessage(policies.error)} />}
+        <Input.Search allowClear placeholder="툴 이름, 영역, 권한 검색" style={{ width: 260 }} onSearch={(v) => setKeyword(v)} />
         <Table<ToolPolicy>
           rowKey="toolName"
           size="small"
           loading={policies.isLoading}
-          dataSource={policies.data ?? []}
-          pagination={false}
+          dataSource={rows}
+          scroll={LIST_SCROLL}
+          pagination={localPagination}
           columns={[
             { title: '영역', dataIndex: 'domain', width: 100, filters: [...new Set((policies.data ?? []).map((p) => p.domain))].map((d) => ({ text: d, value: d })), onFilter: (v, r) => r.domain === v },
             {

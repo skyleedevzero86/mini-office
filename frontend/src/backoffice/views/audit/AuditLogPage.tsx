@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Card, DatePicker, Input, Select, Space, Table, Timeline, Typography } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useSearchParams } from 'react-router'
+import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { governanceApi } from '@/backoffice/api/governance'
 import type { ActorType, AuditFilter, AuditLog, AuditResult } from '@/backoffice/api/types'
 import { StatusTag } from '@/backoffice/components/StatusTag'
@@ -51,7 +52,7 @@ export function AuditLogPage() {
   }
   const tracing = !!filter.traceId
   const page = Number(params.get('page') ?? 1)
-  const size = tracing ? 100 : 20
+  const size = tracing ? 100 : LIST_PAGE_SIZE
 
   const update = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params)
@@ -144,7 +145,8 @@ export function AuditLogPage() {
           loading={logs.isFetching}
           dataSource={logs.data?.data ?? []}
           expandable={{ expandedRowRender: (log) => <Values log={log} /> }}
-          pagination={{ current: page, pageSize: size, total: logs.data?.total ?? 0, onChange: (p) => update({ page: String(p) }) }}
+          scroll={LIST_SCROLL}
+          pagination={{ ...listPagination(page, logs.data?.total ?? 0, (p) => update({ page: String(p) })), pageSize: size }}
           columns={[
             { title: '일시', dataIndex: 'createdAt', width: 150, render: (v: string) => fmtDateTime(v) },
             { title: '서비스', dataIndex: 'service', width: 100 },
