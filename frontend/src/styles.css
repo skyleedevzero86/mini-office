@@ -167,6 +167,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft
 .btn.danger { color: var(--status-critical-text); border-color: #f1c2c2; }
 .btn.sm { padding: 4px 10px; min-height: 28px; font-size: 12.5px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-head > .btn-row { margin-left: auto; justify-content: flex-end; }
 
 /* ---- 페이지네이션 ---- */
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }

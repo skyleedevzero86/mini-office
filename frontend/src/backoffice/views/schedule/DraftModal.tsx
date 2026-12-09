@@ -99,7 +99,7 @@ export function DraftModal({ channelCode, minRatingAfter22, startAt, onClose, on
       if (approval) {
         message.success(
           <span>
-            승인 요청 #{approval.id}를 올렸습니다. 승인되면 초안이 만들어집니다. <Link to={boPath(`/approvals/${approval.id}`)}>승인함에서 보기</Link>
+            승인 요청 {approval.id}번을 올렸습니다. 승인되면 초안이 만들어집니다. <Link to={boPath(`/approvals/${approval.id}`)}>승인함에서 보기</Link>
           </span>,
         )
         onClose()

@@ -48,16 +48,16 @@ const resources = [
   { name: 'dashboard', list: boPath('/'), meta: { label: '대시보드', icon: <DashboardOutlined /> } },
   { name: 'notices', list: boPath('/notices'), meta: { label: '공지사항', icon: <NotificationOutlined /> } },
   { name: 'members', list: boPath('/members'), meta: { label: '회원 관리', icon: <TeamOutlined /> } },
-  { name: 'operator-tokens', list: boPath('/operator-tokens'), meta: { label: '운영 토큰', icon: <KeyOutlined /> } },
+  { name: 'operator-tokens', list: boPath('/operator-tokens'), meta: { label: '운영 열쇠', icon: <KeyOutlined /> } },
   { name: 'inbox', list: boPath('/inbox'), meta: { label: '메시지와 알림', icon: <MailOutlined /> } },
   { name: 'contents', list: boPath('/contents'), show: boPath('/contents/:id'), meta: { label: '콘텐츠', icon: <VideoCameraOutlined /> } },
   { name: 'statistics', list: boPath('/statistics'), meta: { label: '콘텐츠 통계', icon: <BarChartOutlined /> } },
   { name: 'schedule', list: boPath('/schedule'), meta: { label: '편성표', icon: <ScheduleOutlined /> } },
   { name: 'issues', list: boPath('/issues'), show: boPath('/issues/:id'), meta: { label: '이슈', icon: <ExclamationCircleOutlined /> } },
   { name: 'approvals', list: boPath('/approvals'), show: boPath('/approvals/:id'), meta: { label: '승인함', icon: <CheckSquareOutlined /> } },
-  { name: 'audit', list: boPath('/audit'), meta: { label: '감사 로그', icon: <AuditOutlined /> } },
+  { name: 'audit', list: boPath('/audit'), meta: { label: '작업 기록', icon: <AuditOutlined /> } },
   { name: 'automation', list: boPath('/automation'), meta: { label: '자동화 후보', icon: <RobotOutlined /> } },
-  { name: 'policies', list: boPath('/policies'), meta: { label: '툴 정책', icon: <SafetyOutlined /> } },
+  { name: 'policies', list: boPath('/policies'), meta: { label: 'AI 할 일 정책', icon: <SafetyOutlined /> } },
 ]
 
 export default function BackofficeApp() {

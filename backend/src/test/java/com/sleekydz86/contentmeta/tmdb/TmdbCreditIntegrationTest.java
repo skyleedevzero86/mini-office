@@ -117,7 +117,7 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("시리즈는 모든 시즌을 합친 출연진을 받아 기획, 배우 배역, 감독과 작가를 나눠 저장한다")
+    @DisplayName("시리즈는 모든 시즌을 합친 출연진을 받아 기획, 배우 배역, 감독과 작가를 나누고 제작진은 주요 일만 저장한다")
     void applySeriesCredits() {
         // given
         backfillAll();
@@ -132,7 +132,9 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
                 List.of(new TmdbModels.AggregateCrew(9813L, "David Benioff", null, "Writing",
                                 List.of(new TmdbModels.CrewJob("Writer", 24), new TmdbModels.CrewJob("Director", 2))),
                         new TmdbModels.AggregateCrew(5555L, "Ramin Djawadi", null, "Sound",
-                                List.of(new TmdbModels.CrewJob("Original Music Composer", 73)))));
+                                List.of(new TmdbModels.CrewJob("Original Music Composer", 73))),
+                        new TmdbModels.AggregateCrew(7777L, "Boom Person", null, "Sound",
+                                List.of(new TmdbModels.CrewJob("Boom Operator", 10)))));
         when(tmdbClient.configured()).thenReturn(true);
         when(tmdbClient.tv(1399L, "ko-KR")).thenReturn(tv);
         when(tmdbClient.tvCredits(1399L, "ko-KR")).thenReturn(credits);
@@ -151,6 +153,7 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
         assertEquals(62, count("""
                 SELECT c.episode_count FROM content_tmdb_credit c JOIN content_person p ON p.person_id = c.person_id
                  WHERE p.origin_key = '239019' AND c.character_name = 'Jon Snow'"""));
+        assertEquals(0, count("SELECT COUNT(*) FROM content_person WHERE origin_system = 'TMDB' AND origin_key = '7777'"));
         assertEquals("Kit Harington", jdbc.queryForObject(
                 "SELECT original_name FROM content_person WHERE origin_system = 'TMDB' AND origin_key = '239019'", String.class));
     }

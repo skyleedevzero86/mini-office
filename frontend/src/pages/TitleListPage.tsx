@@ -102,7 +102,7 @@ export function TitleListPage() {
             <select value={genre} onChange={(e) => update({ genre: e.target.value })}>
               <option value="">전체</option>
               {genres.data?.filter((g) => g.titleCount > 0).map((g) => (
-                <option key={g.genreCode} value={g.genreCode}>{g.nameKo} ({g.titleCount})</option>
+                <option key={g.genreCode} value={g.genreCode}>{g.nameKo} {g.titleCount}편</option>
               ))}
             </select>
           </label>
@@ -138,7 +138,7 @@ export function TitleListPage() {
               <thead>
                 <tr>
                   <th>작품</th><th>유형</th><th>공개일</th><th>상태</th><th className="num">평점</th>
-                  <th>장르</th><th>외부 ID</th><th className="num">시즌</th>
+                  <th>장르</th><th>이어 둔 사이트</th><th className="num">시즌</th>
                 </tr>
               </thead>
               <tbody>

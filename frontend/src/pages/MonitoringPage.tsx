@@ -125,14 +125,14 @@ export function MonitoringPage() {
       </Card>
 
       <div className="grid grid-2">
-        <Card title="최근 데이터 품질 점검" sub={quality.data ? `점검 ${quality.data.jobRunId}번 · 문제가 허용 건수를 넘으면 기준 미달` : undefined}>
+        <Card title="최근 데이터 품질 점검" sub="문제가 정한 건수를 넘으면 기준 미달입니다">
           {quality.isPending ? <Loading /> : !quality.data ? <Empty>점검 기록이 없습니다</Empty> : (
             <div className="table-wrap">
               <table>
                 <thead><tr><th>규칙</th><th>중요도</th><th className="num">문제 건수</th><th className="num">허용</th><th>판정</th><th>예시</th></tr></thead>
                 <tbody>{quality.data.rules.map((r) => (
                   <tr key={r.ruleCode}>
-                    <td><span className="mono muted">{r.ruleCode}</span> {r.ruleName}</td>
+                    <td>{r.ruleName}</td>
                     <td>{r.severity === 'HIGH' ? <Badge tone="warn">HIGH</Badge> : <Badge>LOW</Badge>}</td>
                     <td className="num">{fmtNumber(r.violationCount)}</td>
                     <td className="num">{fmtNumber(r.threshold)}</td>
@@ -144,7 +144,7 @@ export function MonitoringPage() {
             </div>
           )}
         </Card>
-        <Card title="최근 옮긴 자료 맞춰 보기" sub={verify.data ? `작업 ${verify.data.latest.runId}번 · ${fmtDateTime(verify.data.latest.finishedAt)} · 건수와 내용이 같은지 비교` : undefined}>
+        <Card title="최근 옮긴 자료 맞춰 보기" sub={verify.data ? `${fmtDateTime(verify.data.latest.finishedAt)} · 예전 자료와 옮긴 자료의 건수와 내용이 같은지 견줍니다` : undefined}>
           {verify.isPending ? <Loading /> : !verify.data ? <Empty>맞춰 본 기록이 없습니다</Empty> : (
             <table>
               <thead><tr><th>원본 테이블</th><th className="num">원본</th><th className="num">신규</th><th className="num">누락</th><th className="num">불일치</th><th className="num">고아</th></tr></thead>

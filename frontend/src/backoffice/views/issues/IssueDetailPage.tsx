@@ -163,7 +163,7 @@ export function IssueDetailPage() {
                 title={
                   <Space>
                     {c.author}
-                    {c.source === 'AGENT' && <Tag color="purple">에이전트</Tag>}
+                    {c.source === 'AGENT' && <Tag color="purple">AI 도우미</Tag>}
                     <Typography.Text type="secondary">{fmtDateTime(c.createdAt)}</Typography.Text>
                   </Space>
                 }

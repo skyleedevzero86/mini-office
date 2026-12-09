@@ -26,9 +26,9 @@ export function StatisticsPage() {
 
       {c && (
         <div className="grid grid-4">
-          <Kpi label="외부 ID 연결률" value={fmtPercent(c.titlesWithExternalId, c.totalTitles)} ratio={c.totalTitles ? c.titlesWithExternalId / c.totalTitles : 0} />
+          <Kpi label="다른 사이트와 이은 작품" value={fmtPercent(c.titlesWithExternalId, c.totalTitles)} ratio={c.totalTitles ? c.titlesWithExternalId / c.totalTitles : 0} />
           <Kpi label="한국어 제목이 있는 작품 비율" value={fmtPercent(c.titlesWithKo, c.totalTitles)} ratio={c.totalTitles ? c.titlesWithKo / c.totalTitles : 0} />
-          <Kpi label="외부 ID로 확인된 인물" value={fmtPercent(c.personCount - c.nameOnlyPersonCount, c.personCount)} ratio={c.personCount ? 1 - c.nameOnlyPersonCount / c.personCount : 0} />
+          <Kpi label="다른 사이트로 확인된 인물" value={fmtPercent(c.personCount - c.nameOnlyPersonCount, c.personCount)} ratio={c.personCount ? 1 - c.nameOnlyPersonCount / c.personCount : 0} />
           <Kpi label="시리즈당 평균 에피소드" value={c.seriesCount ? (c.episodeCount / c.seriesCount).toFixed(1) : '-'} />
         </div>
       )}
@@ -41,7 +41,7 @@ export function StatisticsPage() {
       <div className="grid grid-2">
         <HBarCard title="많은 장르 20개" data={s.byGenre} tall />
         <div className="grid">
-          <HBarCard title="외부 ID 제공처별" data={s.byProvider} labelOf={(l) => providerLabel[l] ?? l} />
+          <HBarCard title="사이트별로 이은 작품" data={s.byProvider} labelOf={(l) => providerLabel[l] ?? l} />
           <HBarCard title="제목 언어별" data={s.byLanguage} />
         </div>
       </div>

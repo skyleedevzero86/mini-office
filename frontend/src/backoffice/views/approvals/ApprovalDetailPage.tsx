@@ -96,7 +96,7 @@ export function ApprovalDetailPage() {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card
         loading={approval.isLoading}
-        title={a ? `승인 요청 #${a.id} · ${label(toolLabel, a.toolName)}` : '승인 요청'}
+        title={a ? `승인 요청 ${a.id}번 · ${label(toolLabel, a.toolName)}` : '승인 요청'}
         extra={<Link to={boPath('/approvals')}>승인함</Link>}
       >
         {a && (
@@ -107,7 +107,7 @@ export function ApprovalDetailPage() {
             <Descriptions.Item label="위험">
               <StatusTag value={a.riskLevel} labels={riskLabel} colors={riskColor} />
             </Descriptions.Item>
-            <Descriptions.Item label="툴">
+            <Descriptions.Item label="할 일">
               <Typography.Text code>{a.toolName}</Typography.Text>
             </Descriptions.Item>
             <Descriptions.Item label="채널">{a.scopeChannel ?? '-'}</Descriptions.Item>
@@ -127,7 +127,7 @@ export function ApprovalDetailPage() {
                 '-'
               )}
             </Descriptions.Item>
-            {a.conversationId && <Descriptions.Item label="에이전트 대화">{a.conversationId}</Descriptions.Item>}
+            {a.conversationId && <Descriptions.Item label="AI 도우미 대화">{a.conversationId}</Descriptions.Item>}
             <Descriptions.Item label="이유" span={2}>
               <span style={{ whiteSpace: 'pre-wrap' }}>{a.reason ?? '-'}</span>
             </Descriptions.Item>

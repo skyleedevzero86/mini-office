@@ -33,7 +33,7 @@ export function MigrationPage() {
   const create = useMutation({
     mutationFn: () => migrationApi.createRun(mode, batchSize, description || undefined),
     onSuccess: (run) => {
-      toast.ok(`이관 작업 #${run.runId} (${modeLabel[run.mode]})을 만들었습니다`)
+      toast.ok(`${modeLabel[run.mode]} 작업 ${run.runId}번을 만들었습니다`)
       queryClient.invalidateQueries({ queryKey: ['migration-runs'] })
       navigate(`/migration/${run.runId}`)
     },
@@ -64,7 +64,7 @@ export function MigrationPage() {
             <div className="hstack">
               <Badge tone={o.readSource === 'NEW' ? 'good' : 'info'}>현재 {o.readSource}</Badge>
               {o.latestVerify ? (
-                <span className="secondary">최근 맞춰 보기 작업 {o.latestVerify.runId}번: 빠짐 {o.latestVerify.missing} · 다름 {o.latestVerify.mismatch} · 새 쪽에만 있음 {o.latestVerify.orphan} ({fmtMinutes(o.latestVerify.ageMinutes)} 전)</span>
+                <span className="secondary">최근 맞춰 보기 작업 {o.latestVerify.runId}번: 빠짐 {o.latestVerify.missing} · 다름 {o.latestVerify.mismatch} · 새 쪽에만 있음 {o.latestVerify.orphan} · {fmtMinutes(o.latestVerify.ageMinutes)} 전</span>
               ) : <span className="secondary">맞춰 본 기록 없음</span>}
             </div>
             {signedIn && <div className="btn-row">

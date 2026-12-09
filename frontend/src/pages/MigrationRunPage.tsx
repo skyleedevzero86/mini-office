@@ -68,8 +68,8 @@ export function MigrationRunPage() {
       <div className="between"><Link to="/migration">← 이관 작업 기록</Link></div>
       <div className="page-head">
         <div>
-          <h1>작업 #{r.runId} · {modeLabel[r.mode]} <Badge tone={runTone[r.status]}>{runStatusLabel[r.status]}</Badge></h1>
-          <p>{r.description} · 생성 {fmtDateTime(r.createdAt)} · 시작 {fmtDateTime(r.startedAt)} · 종료 {fmtDateTime(r.finishedAt)} ({fmtDuration(r.startedAt, r.finishedAt)})</p>
+          <h1>작업 {r.runId}번 · {modeLabel[r.mode]} <Badge tone={runTone[r.status]}>{runStatusLabel[r.status]}</Badge></h1>
+          <p>{r.description} · 생성 {fmtDateTime(r.createdAt)} · 시작 {fmtDateTime(r.startedAt)} · 종료 {fmtDateTime(r.finishedAt)} · 걸린 시간 {fmtDuration(r.startedAt, r.finishedAt)}</p>
         </div>
         {signedIn && <div className="btn-row">
           {r.mode === 'BACKFILL' && (

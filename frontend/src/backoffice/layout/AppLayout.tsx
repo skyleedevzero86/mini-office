@@ -96,7 +96,7 @@ function ChatDrawer() {
   const screens = Grid.useBreakpoint()
   return (
     <Drawer
-      title="AI 운영 에이전트"
+      title="AI 운영 도우미"
       placement="right"
       width={screens.sm === false ? '100%' : 460}
       open={open}

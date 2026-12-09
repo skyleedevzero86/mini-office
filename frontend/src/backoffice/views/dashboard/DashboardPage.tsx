@@ -137,7 +137,7 @@ export function DashboardPage() {
 
         <Col xs={24} md={12}>
           {canAudit ? (
-            <Card title="최근 에이전트 실행" extra={<Link to={boPath('/audit?actorType=AGENT')}>감사 로그</Link>}>
+            <Card title="최근 AI 도우미 실행" extra={<Link to={boPath('/audit?actorType=AGENT')}>작업 기록</Link>}>
               <List
                 loading={agentRuns.isLoading}
                 dataSource={agentRuns.data ?? []}

@@ -29,7 +29,7 @@ export function RequestApprovalModal({ open, toolName, args, current, title, rea
     onSuccess: (approval) => {
       message.success(
         <span>
-          승인 요청 #{approval.id}를 올렸습니다. <Link to={boPath(`/approvals/${approval.id}`)}>승인함에서 보기</Link>
+          승인 요청 {approval.id}번을 올렸습니다. <Link to={boPath(`/approvals/${approval.id}`)}>승인함에서 보기</Link>
         </span>,
       )
       form.resetFields()

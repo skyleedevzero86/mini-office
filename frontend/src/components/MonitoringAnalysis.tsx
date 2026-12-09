@@ -19,7 +19,7 @@ export function MonitoringKpis({ rows, days, quality }: { rows: BatchTrendRow[];
       <Kpi label={`최근 ${days}일 실행`} value={total} foot={`성공 ${fmtNumber(success)}건`} ratio={total ? success / total : undefined} />
       <Kpi label="실패" value={failed} foot={total ? `전체의 ${Math.round((failed / total) * 100)}%` : '실행 기록 없음'} />
       <Kpi label="정한 시간을 넘김" value={late} foot="한 번 실행이 허용 시간보다 오래 걸린 횟수" />
-      <Kpi label="품질 점검 통과" value={rules.length ? `${passed} / ${rules.length}` : '-'} foot={quality ? `점검 ${quality.jobRunId}번 기준` : '점검 기록 없음'} ratio={rules.length ? passed / rules.length : undefined} />
+      <Kpi label="품질 점검 통과" value={rules.length ? `${passed} / ${rules.length}` : '-'} foot={quality ? '가장 최근 점검 기준' : '점검 기록 없음'} ratio={rules.length ? passed / rules.length : undefined} />
     </div>
   )
 }
@@ -55,7 +55,7 @@ export function JobDurationChart({ rows, days }: { rows: BatchTrendRow[]; days: 
 export function QualityRuleChart({ quality }: { quality: QualityDetail | null | undefined }) {
   const data = (quality?.rules ?? []).map((r) => ({ name: r.ruleName, 문제: r.violationCount, 허용: r.threshold }))
   return (
-    <ChartCard title="품질 규칙별 문제 건수" sub={quality ? `점검 ${quality.jobRunId}번 · 문제가 허용보다 많으면 기준 미달` : undefined}
+    <ChartCard title="품질 규칙별 문제 건수" sub="문제가 정한 건수보다 많으면 기준 미달입니다"
       rows={data.map((d) => ({ name: d.name, bad: fmtNumber(d.문제), ok: fmtNumber(d.허용) }))}
       columns={[{ key: 'name', label: '규칙' }, { key: 'bad', label: '문제', num: true }, { key: 'ok', label: '허용', num: true }]}>
       <ResponsiveContainer width="100%" height="100%">

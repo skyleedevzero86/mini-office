@@ -83,7 +83,7 @@ export function AuditLogPage() {
 
   return (
     <Card
-      title="감사 로그"
+      title="작업 기록"
       extra={
         <Button icon={<DownloadOutlined />} loading={exporting.isPending} onClick={() => exporting.mutate()}>
           CSV 내보내기
@@ -91,9 +91,9 @@ export function AuditLogPage() {
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
-        <Select allowClear placeholder="행위자" style={{ width: 120 }} value={filter.actorType} onChange={(v) => update({ actorType: v })} options={options(actorTypeLabel)} />
+        <Select allowClear placeholder="한 사람" style={{ width: 120 }} value={filter.actorType} onChange={(v) => update({ actorType: v })} options={options(actorTypeLabel)} />
         <Select allowClear placeholder="결과" style={{ width: 120 }} value={filter.result} onChange={(v) => update({ result: v })} options={options(auditResultLabel)} />
-        <Input.Search allowClear placeholder="행위자 번호" defaultValue={filter.actorId} style={{ width: 140 }} onSearch={(v) => update({ actorId: v.trim() })} />
+        <Input.Search allowClear placeholder="한 사람 번호" defaultValue={filter.actorId} style={{ width: 140 }} onSearch={(v) => update({ actorId: v.trim() })} />
         <Input.Search allowClear placeholder="작업 이름" defaultValue={filter.action} style={{ width: 200 }} onSearch={(v) => update({ action: v.trim() })} />
         <Input.Search allowClear placeholder="대상 유형" defaultValue={filter.resourceType} style={{ width: 140 }} onSearch={(v) => update({ resourceType: v.trim() })} />
         <Input.Search allowClear placeholder="추적 번호" defaultValue={filter.traceId} style={{ width: 280 }} onSearch={(v) => update({ traceId: v.trim() })} />
@@ -152,7 +152,7 @@ export function AuditLogPage() {
             { title: '서비스', dataIndex: 'service', width: 100 },
             { title: '작업', dataIndex: 'action', render: (v: string) => <code>{v}</code> },
             {
-              title: '행위자',
+              title: '한 사람',
               width: 180,
               render: (_, log) => (
                 <Space>

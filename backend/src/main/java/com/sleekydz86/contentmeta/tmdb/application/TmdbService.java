@@ -45,6 +45,7 @@ public class TmdbService {
     private static final int CREDIT_CAST_LIMIT = 200;
     private static final int CREDIT_LIMIT = 500;
     private static final Set<String> WRITING_JOBS = Set.of("Screenplay", "Writer", "Story", "Novel", "Teleplay", "Author", "Original Story", "Original Concept");
+    private static final Set<String> KEY_CREW_JOBS = Set.of("Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor", "Casting");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
@@ -271,7 +272,10 @@ public class TmdbService {
         return limitCredits(rows);
     }
 
-    private static List<TmdbCreditRow> limitCredits(List<TmdbCreditRow> rows) {
+    private static List<TmdbCreditRow> limitCredits(List<TmdbCreditRow> all) {
+        List<TmdbCreditRow> rows = all.stream()
+                .filter(row -> !"CREW".equals(row.role()) || KEY_CREW_JOBS.contains(row.job()))
+                .toList();
         List<TmdbCreditRow> kept = rows.stream().filter(row -> !"CREW".equals(row.role())).limit(CREDIT_LIMIT).toList();
         int room = CREDIT_LIMIT - kept.size();
         List<TmdbCreditRow> result = new ArrayList<>(kept);

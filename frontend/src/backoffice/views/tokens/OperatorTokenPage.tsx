@@ -21,7 +21,7 @@ function IssueModal({ onClose, onIssued }: { onClose: () => void; onIssued: (tok
   const [form] = Form.useForm<{ holderName: string; memo?: string; validDays: number }>()
   const issue = useMutation({ mutationFn: contentApi.issueOperatorToken, onSuccess: onIssued })
   return (
-    <Modal open title="운영 토큰 발급" okText="발급" cancelText="닫기" onCancel={onClose} onOk={() => form.submit()} confirmLoading={issue.isPending}>
+    <Modal open title="운영 열쇠 발급" okText="발급" cancelText="닫기" onCancel={onClose} onOk={() => form.submit()} confirmLoading={issue.isPending}>
       {issue.error && <Alert type="error" message={errorMessage(issue.error)} style={{ marginBottom: 12 }} />}
       <Form form={form} layout="vertical" initialValues={{ validDays: 30 }} onFinish={(v) => issue.mutate({ ...v, memo: v.memo?.trim() || undefined })}>
         <Form.Item name="holderName" label="받는 사람" rules={[{ required: true, whitespace: true, message: '받는 사람을 적어 주세요' }]}>
@@ -40,15 +40,15 @@ function IssueModal({ onClose, onIssued }: { onClose: () => void; onIssued: (tok
 
 function IssuedModal({ token, onClose }: { token: IssuedOperatorToken; onClose: () => void }) {
   return (
-    <Modal open title="운영 토큰을 발급했습니다" footer={<Button type="primary" onClick={onClose}>확인했습니다</Button>} onCancel={onClose}>
+    <Modal open title="운영 열쇠를 발급했습니다" footer={<Button type="primary" onClick={onClose}>확인했습니다</Button>} onCancel={onClose}>
       <Space direction="vertical" style={{ width: '100%' }}>
-        <Alert type="warning" showIcon message="이 토큰은 지금 한 번만 보입니다. 복사해서 받는 사람에게 바로 전달하세요." />
+        <Alert type="warning" showIcon message="이 열쇠는 지금 한 번만 보입니다. 복사해서 받는 사람에게 바로 전달하세요." />
         <Typography.Text>받는 사람: {token.holderName}</Typography.Text>
         <Typography.Text>끝나는 일시: {fmtDateTime(token.expiresAt)}</Typography.Text>
         <Typography.Paragraph copyable={{ text: token.token, tooltips: ['복사', '복사했습니다'] }} code style={{ wordBreak: 'break-all' }}>
           {token.token}
         </Typography.Paragraph>
-        <Typography.Text type="secondary">받는 사람은 content-meta 화면의 운영 토큰 입력 칸에 이 토큰을 넣으면 됩니다.</Typography.Text>
+        <Typography.Text type="secondary">받는 사람은 콘텐츠 보기 화면의 운영 열쇠 칸에 이 열쇠를 넣으면 됩니다.</Typography.Text>
       </Space>
     </Modal>
   )
@@ -73,7 +73,7 @@ export function OperatorTokenPage() {
   const revoke = useMutation({
     mutationFn: contentApi.revokeOperatorToken,
     onSuccess: () => {
-      message.success('토큰을 폐기했습니다. 이 토큰으로는 더 이상 운영 화면을 쓸 수 없습니다.')
+      message.success('열쇠를 폐기했습니다. 이 열쇠로는 더 이상 운영 화면을 쓸 수 없습니다.')
       refresh()
     },
     onError: (e) => message.error(errorMessage(e)),
@@ -83,10 +83,10 @@ export function OperatorTokenPage() {
   const ended = counts ? counts.EXPIRED + counts.REVOKED : undefined
 
   return (
-    <Card title="운영 토큰" extra={<Button type="primary" icon={<KeyOutlined />} onClick={() => setIssuing(true)}>토큰 발급</Button>}>
+    <Card title="운영 열쇠" extra={<Button type="primary" icon={<KeyOutlined />} onClick={() => setIssuing(true)}>열쇠 발급</Button>}>
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text type="secondary">
-          content-meta 운영 화면을 쓸 사람에게 토큰을 발급합니다. 토큰 원문은 저장하지 않아 발급할 때 한 번만 보이며, 끝 네 글자로 어떤 토큰인지 알아봅니다.
+          콘텐츠 보기 화면에서 자료를 바꿀 사람에게 운영 열쇠를 발급합니다. 열쇠 원문은 저장하지 않아 발급할 때 한 번만 보이며, 끝 네 글자로 어떤 열쇠인지 알아봅니다.
         </Typography.Text>
         {(summary.error || list.error) && <Alert type="error" message={errorMessage(summary.error ?? list.error)} />}
         <Row gutter={16}>
@@ -125,7 +125,7 @@ export function OperatorTokenPage() {
           dataSource={list.data?.items ?? []}
           scroll={{ ...LIST_SCROLL, x: 1300 }}
           pagination={listPagination(page, list.data?.total ?? 0, setPage)}
-          locale={{ emptyText: '발급한 토큰이 없습니다' }}
+          locale={{ emptyText: '발급한 열쇠가 없습니다' }}
           columns={[
             { title: '번호', dataIndex: 'tokenId', width: 70 },
             { title: '상태', dataIndex: 'status', width: 100, render: (v: OperatorTokenStatus) => <Tag color={STATUS_TEXT[v].color}>{STATUS_TEXT[v].label}</Tag> },
@@ -143,7 +143,7 @@ export function OperatorTokenPage() {
               width: 80,
               render: (_, r) =>
                 r.status === 'UNUSED' || r.status === 'IN_USE' ? (
-                  <Popconfirm title="이 토큰을 폐기할까요?" description="폐기하면 바로 쓸 수 없고 되돌릴 수 없습니다." okText="폐기" cancelText="취소" onConfirm={() => revoke.mutate(r.tokenId)}>
+                  <Popconfirm title="이 열쇠를 폐기할까요?" description="폐기하면 바로 쓸 수 없고 되돌릴 수 없습니다." okText="폐기" cancelText="취소" onConfirm={() => revoke.mutate(r.tokenId)}>
                     <Button size="small" danger loading={revoke.isPending && revoke.variables === r.tokenId}>폐기</Button>
                   </Popconfirm>
                 ) : null,

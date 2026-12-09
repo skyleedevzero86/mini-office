@@ -30,7 +30,7 @@ export const approvalStatusColor: Record<string, string> = {
 export const riskLabel: Record<string, string> = { READ: '조회', WRITE_LOW: '바로 바꿈', WRITE_HIGH: '승인 뒤 바꿈' }
 export const riskColor: Record<string, string> = { READ: 'default', WRITE_LOW: 'blue', WRITE_HIGH: 'red' }
 
-export const actorTypeLabel: Record<string, string> = { HUMAN: '사람', AGENT: '에이전트', SYSTEM: '시스템' }
+export const actorTypeLabel: Record<string, string> = { HUMAN: '사람', AGENT: 'AI 도우미', SYSTEM: '시스템' }
 export const actorTypeColor: Record<string, string> = { HUMAN: 'blue', AGENT: 'purple', SYSTEM: 'default' }
 
 export const auditResultLabel: Record<string, string> = { SUCCESS: '성공', DENIED: '거부', PENDING: '승인 대기', FAILED: '실패' }
@@ -44,7 +44,7 @@ export const ratingLabel: Record<string, string> = { ALL: '전체 관람가', '1
 export const ratingCodes = ['ALL', '12', '15', '19'] as const
 
 export const toolLabel: Record<string, string> = {
-  content_link_external_id: '외부 ID 연결',
+  content_link_external_id: '다른 사이트와 잇기',
   content_update_localization: '현지화 수정',
   content_apply_tmdb: 'TMDB 반영',
   content_find_missing_episodes: '빠진 회차 찾기',
@@ -64,14 +64,14 @@ export const toolLabel: Record<string, string> = {
 
 export const argLabel: Record<string, string> = {
   slotId: '편성 슬롯',
-  contentId: '콘텐츠 ID',
-  titleId: '작품 ID',
-  issueId: '이슈 ID',
+  contentId: '콘텐츠 번호',
+  titleId: '작품 번호',
+  issueId: '문제 번호',
   channelCode: '채널',
   startAt: '시작',
   endAt: '종료',
   provider: '제공처',
-  externalId: '외부 ID',
+  externalId: '다른 사이트 번호',
   reason: '사유',
   entityType: '대상 유형',
   entityId: '대상 번호',

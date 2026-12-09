@@ -79,7 +79,7 @@ export function DashboardPage() {
         <Kpi label="아직 옮기지 않은 변경" value={c.pendingChanges}
           foot={c.oldestPendingChangeAt ? `가장 오래된 변경 ${fmtDateTime(c.oldestPendingChangeAt)}` : '모두 반영됨'} />
         <Kpi label="데이터 품질" value={o.latestQuality ? (o.latestQuality.failedRules === 0 ? '전부 통과' : `기준 미달 ${o.latestQuality.failedRules}개`) : '점검 전'}
-          foot={o.latestQuality ? `규칙 ${o.latestQuality.totalRules}개 · 점검 #${o.latestQuality.jobRunId}` : '모니터링에서 품질 점검 실행'} />
+          foot={o.latestQuality ? `규칙 ${o.latestQuality.totalRules}개로 점검함` : '모니터링에서 점검을 돌려 주세요'} />
       </div>
 
       <Card title="정기 작업이 제때 돌았는지" sub="마지막 성공 뒤 정한 시간이 지나면 늦어짐으로 표시">
@@ -91,7 +91,7 @@ export function DashboardPage() {
       {stats.data && (
         <div className="grid grid-2">
           <HBarCard title="유형별 작품 수" data={stats.data.byType} labelOf={(l) => titleTypeLabel[l] ?? l} />
-          <HBarCard title="외부 ID 제공처별 연결 수" sub="연결이 없는 제공처도 0으로 표시" data={stats.data.byProvider} labelOf={(l) => providerLabel[l] ?? l} />
+          <HBarCard title="사이트별로 이은 작품 수" sub="이은 작품이 없는 사이트도 0으로 보여 줍니다" data={stats.data.byProvider} labelOf={(l) => providerLabel[l] ?? l} />
         </div>
       )}
     </>

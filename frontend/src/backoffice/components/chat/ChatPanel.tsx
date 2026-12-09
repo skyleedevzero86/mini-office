@@ -21,7 +21,7 @@ const toolStatus: Record<ToolStatus, { text: string; color: string }> = {
 function ToolCard({ item }: { readonly item: Extract<ChatItem, { kind: 'tool' }> }) {
   const s = toolStatus[item.status]
   return (
-    <Card size="small" className="chat-tool" title={<span>툴 호출 · <code>{item.name}</code></span>} extra={<Tag color={s.color}>{s.text}</Tag>}>
+    <Card size="small" className="chat-tool" title={<span>AI가 한 일 · <code>{item.name}</code></span>} extra={<Tag color={s.color}>{s.text}</Tag>}>
       <pre className="chat-args">{JSON.stringify(item.args ?? {}, null, 2)}</pre>
       {item.code && item.status !== 'OK' && (
         <Typography.Text type="danger">
@@ -39,7 +39,7 @@ function ApprovalCard({ item, onGo }: { readonly item: Extract<ChatItem, { kind:
     <Alert
       type="warning"
       showIcon
-      message={`승인 요청 #${item.approvalId} · ${label(toolLabel, item.toolName)}`}
+      message={`승인 요청 ${item.approvalId}번 · ${label(toolLabel, item.toolName)}`}
       description={
         <Space direction="vertical" size={4}>
           {item.reason && <span>이유: {item.reason}</span>}

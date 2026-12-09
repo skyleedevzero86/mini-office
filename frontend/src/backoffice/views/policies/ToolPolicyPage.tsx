@@ -23,7 +23,7 @@ function EditModal({ policy, onClose }: { readonly policy: ToolPolicy; readonly 
   const save = useMutation({
     mutationFn: (command: ToolPolicyCommand) => governanceApi.updateToolPolicy(policy.toolName, command),
     onSuccess: () => {
-      message.success('툴 정책을 바꿨습니다. mcp-server는 잠시 뒤 새 정책을 읽습니다.')
+      message.success('정책을 바꿨습니다. 잠시 뒤부터 새 정책이 적용됩니다.')
       void queryClient.invalidateQueries({ queryKey: ['tool-policies'] })
       onClose()
     },
@@ -33,7 +33,7 @@ function EditModal({ policy, onClose }: { readonly policy: ToolPolicy; readonly 
   return (
     <Modal
       open
-      title={`툴 정책 · ${policy.toolName}`}
+      title={`AI 할 일 정책 · ${policy.toolName}`}
       okText="저장"
       cancelText="닫기"
       confirmLoading={save.isPending}
@@ -82,13 +82,13 @@ export function ToolPolicyPage() {
   const rows = (policies.data ?? []).filter((p) => includesKeyword(keyword, p.toolName, toolLabel[p.toolName], p.domain, p.requiredPermission))
 
   return (
-    <Card title="툴 정책">
+    <Card title="AI 할 일 정책">
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text type="secondary">
-          에이전트와 MCP가 쓰는 툴마다 위험 등급, 필요 권한, 승인 유효 시간을 정합니다. 승인과 반려는 툴로 주지 않습니다.
+          AI 도우미가 하는 일마다 위험 등급, 필요한 권한, 승인이 살아 있는 시간을 정합니다. 승인과 반려는 AI 도우미에게 맡기지 않습니다.
         </Typography.Text>
         {policies.error && <Alert type="error" message={errorMessage(policies.error)} />}
-        <Input.Search allowClear placeholder="툴 이름, 영역, 권한 검색" style={{ width: 260 }} onSearch={(v) => setKeyword(v)} />
+        <Input.Search allowClear placeholder="할 일 이름, 영역, 권한으로 찾기" style={{ width: 260 }} onSearch={(v) => setKeyword(v)} />
         <Table<ToolPolicy>
           rowKey="toolName"
           size="small"
@@ -99,7 +99,7 @@ export function ToolPolicyPage() {
           columns={[
             { title: '영역', dataIndex: 'domain', width: 100, filters: [...new Set((policies.data ?? []).map((p) => p.domain))].map((d) => ({ text: d, value: d })), onFilter: (v, r) => r.domain === v },
             {
-              title: '툴',
+              title: '할 일',
               dataIndex: 'toolName',
               render: (v: string) => (
                 <Space direction="vertical" size={0}>

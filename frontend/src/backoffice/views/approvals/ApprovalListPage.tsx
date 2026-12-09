@@ -43,7 +43,7 @@ export function ApprovalListPage() {
               { value: 'MINE', label: '내 요청' },
             ]}
           />
-          <Input.Search allowClear defaultValue={q} placeholder="사유, 요청자, 툴 이름 검색" style={{ width: 260 }} onSearch={(v) => set({ q: v.trim(), page: '1' })} />
+          <Input.Search allowClear defaultValue={q} placeholder="사유, 요청자, 할 일 이름으로 찾기" style={{ width: 260 }} onSearch={(v) => set({ q: v.trim(), page: '1' })} />
           {!canDecide && <Typography.Text type="secondary">승인 권한이 없어 내가 올린 요청만 보입니다.</Typography.Text>}
         </Space>
         {list.error && <Alert type="error" message={errorMessage(list.error)} />}
@@ -58,7 +58,7 @@ export function ApprovalListPage() {
           columns={[
             { title: '번호', dataIndex: 'id', width: 80 },
             {
-              title: '툴',
+              title: '할 일',
               dataIndex: 'toolName',
               render: (v: string) => (
                 <Space direction="vertical" size={0}>
