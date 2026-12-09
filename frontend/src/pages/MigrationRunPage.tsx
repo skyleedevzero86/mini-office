@@ -9,11 +9,13 @@ import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { issueTypeLabel, modeLabel, runStatusLabel, sourceTableLabel } from '@/lib/labels'
 import { LIST_SIZE, matchesKeyword } from '@/lib/list'
 import { runTone } from './MigrationPage'
+import { useSignedIn } from '@/lib/signedIn'
 
 const ISSUE_PAGE = LIST_SIZE
 
 export function MigrationRunPage() {
   const runId = Number(useParams().runId)
+  const signedIn = useSignedIn()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [severity, setSeverity] = useState('')
@@ -69,7 +71,7 @@ export function MigrationRunPage() {
           <h1>작업 #{r.runId} · {modeLabel[r.mode]} <Badge tone={runTone[r.status]}>{runStatusLabel[r.status]}</Badge></h1>
           <p>{r.description} · 생성 {fmtDateTime(r.createdAt)} · 시작 {fmtDateTime(r.startedAt)} · 종료 {fmtDateTime(r.finishedAt)} ({fmtDuration(r.startedAt, r.finishedAt)})</p>
         </div>
-        <div className="btn-row">
+        {signedIn && <div className="btn-row">
           {r.mode === 'BACKFILL' && (
             <>
               <button className="btn" disabled={busy} onClick={() => precheck.mutate()}>미리 검사</button>
@@ -81,7 +83,7 @@ export function MigrationRunPage() {
           )}
           {r.mode === 'SYNC' && <button className="btn primary" disabled={busy} onClick={() => sync.mutate()}>바뀐 내용 옮기기</button>}
           {r.mode === 'VERIFY' && <button className="btn primary" disabled={busy} onClick={() => verify.mutate()}>맞춰 보기 실행</button>}
-        </div>
+        </div>}
       </div>
 
       {r.errorMessage && <ErrorState error={new Error(r.errorMessage)} />}

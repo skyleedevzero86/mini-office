@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { migrationApi } from '@/api/endpoints'
 import { settings } from '@/lib/settings'
 import { readSourceLabel } from '@/lib/labels'
+import { useSignedIn } from '@/lib/signedIn'
+import { BO_BASE, boPath } from '@/backoffice/routes'
 import { Badge } from './ui'
 
 const nav = [
@@ -30,6 +33,12 @@ const titles: Record<string, string> = {
 export function Layout() {
   const location = useLocation()
   const hasToken = settings.adminToken() !== ''
+  const [menuOpen, setMenuOpen] = useState(false)
+  const signedIn = useSignedIn()
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [location.pathname])
 
   const readSource = useQuery({ queryKey: ['read-source'], queryFn: migrationApi.readSource, enabled: hasToken, retry: false })
 
@@ -47,7 +56,8 @@ export function Layout() {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <div className={menuOpen ? 'nav-backdrop open' : 'nav-backdrop'} onClick={() => setMenuOpen(false)} aria-hidden />
+      <aside id="side-menu" className={menuOpen ? 'sidebar open' : 'sidebar'}>
         <Link to="/" className="brand" aria-label="첫 화면으로 가기">
           <div className="brand-mark">CM</div>
           <div>
@@ -67,6 +77,13 @@ export function Layout() {
               ))}
             </div>
           ))}
+          <div className="nav-account">
+            {signedIn ? (
+              <Link to={BO_BASE} className="nav-account-link">백오피스로 가기</Link>
+            ) : (
+              <Link to={boPath('/login')} className="nav-account-link login">로그인</Link>
+            )}
+          </div>
         </nav>
         <div className="sidebar-foot">
           <span>Copyright © 2026 궁금하면 500원</span>
@@ -74,6 +91,18 @@ export function Layout() {
       </aside>
       <div className="main">
         <header className="topbar">
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'}
+            aria-expanded={menuOpen}
+            aria-controls="side-menu"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
           <nav className="crumbs" aria-label="현재 위치">
             {crumbs.map((crumb, index) => (
               <span key={`${crumb}-${index}`} className={index === crumbs.length - 1 ? 'crumb current' : 'crumb'} aria-current={index === crumbs.length - 1 ? 'page' : undefined}>

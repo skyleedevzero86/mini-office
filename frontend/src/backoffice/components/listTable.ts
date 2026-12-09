@@ -1,6 +1,6 @@
 export const LIST_PAGE_SIZE = 10
 
-export const LIST_SCROLL = { y: 'calc(100vh - 430px)' }
+export const LIST_SCROLL = { x: 'max-content' as const, y: 'calc(100vh - 430px)' }
 
 export const listPagination = (current: number, total: number, onChange: (page: number) => void) => ({
   current,

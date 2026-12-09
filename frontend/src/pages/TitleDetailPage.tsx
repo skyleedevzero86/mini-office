@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Notice, Poster } from '@/components/ui'
 import { fmtDate, fmtNumber, posterUrl } from '@/lib/format'
 import { label, providerLabel, providerLink, roleLabel, sourceLabel, titleStatusLabel, titleTypeLabel } from '@/lib/labels'
+import { useSignedIn } from '@/lib/signedIn'
 
 function Hero({ detail, tmdb, genreName }: { detail: TitleDetail; tmdb: TmdbTitle | undefined; genreName: (code: string) => string }) {
   const t = detail.title
@@ -55,6 +56,7 @@ function TmdbPanel({ detail, tmdb, loading, error }: { detail: TitleDetail; tmdb
   const [query, setQuery] = useState(detail.localizations.find((l) => l.langCode === 'ko')?.localTitle ?? t.originalTitle)
   const [year, setYear] = useState(t.releaseDate?.slice(0, 4) ?? '')
   const type = t.titleType === 'SERIES' ? 'SERIES' : 'MOVIE'
+  const signedIn = useSignedIn()
 
   const search = useMutation({
     mutationFn: () => tmdbApi.search(type, query, year ? Number(year) : undefined),
@@ -95,12 +97,12 @@ function TmdbPanel({ detail, tmdb, loading, error }: { detail: TitleDetail; tmdb
   if (tmdb.linked) {
     return (
       <Card title="TMDB" sub={`${providerLabel[tmdb.provider ?? ''] ?? tmdb.provider} ${tmdb.tmdbId} · 바로 불러옴, 30분 동안 다시 쓰기`}
-        actions={<button className="btn primary sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
+        actions={signedIn && <button className="btn primary sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
           {apply.isPending ? '반영 중…' : 'TMDB 정보 반영'}
         </button>}>
-        <p className="secondary" style={{ marginTop: 0 }}>
+        {signedIn && <p className="secondary" style={{ marginTop: 0 }}>
           반영하면 포스터, IMDb 번호, 영어 제목과 줄거리를 저장합니다. 원제, 공개일, 상영 시간, 상태는 예전 시스템 값을 그대로 둡니다.
-        </p>
+        </p>}
         {tmdb.cast.length === 0 ? <Empty>TMDB 출연진 정보가 없습니다</Empty> : (
           <div className="cast-grid">
             {tmdb.cast.map((p) => (
@@ -117,6 +119,7 @@ function TmdbPanel({ detail, tmdb, loading, error }: { detail: TitleDetail; tmdb
       </Card>
     )
   }
+  if (!signedIn) return null
   return (
     <Card title="TMDB 연결 후보" sub="TMDB ID가 없는 작품입니다. 후보를 찾아 운영자가 확인하고 연결합니다 (자동으로 붙이지 않습니다)">
       <form className="toolbar" onSubmit={(e: FormEvent) => { e.preventDefault(); search.mutate() }}>
@@ -156,6 +159,7 @@ function TmdbPanel({ detail, tmdb, loading, error }: { detail: TitleDetail; tmdb
 function ExternalIdCard({ detail }: { detail: TitleDetail }) {
   const toast = useToast()
   const queryClient = useQueryClient()
+  const signedIn = useSignedIn()
   const [provider, setProvider] = useState<Provider>('IMDB')
   const [value, setValue] = useState('')
   const save = useMutation({
@@ -194,7 +198,7 @@ function ExternalIdCard({ detail }: { detail: TitleDetail }) {
           </table>
         </div>
       )}
-      <form className="toolbar" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); save.mutate(exists ? 'U' : 'C') }}>
+      {signedIn && <form className="toolbar" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); save.mutate(exists ? 'U' : 'C') }}>
         <label className="field">
           <span>제공처</span>
           <select value={provider} onChange={(e) => setProvider(e.target.value as Provider)}>
@@ -207,7 +211,7 @@ function ExternalIdCard({ detail }: { detail: TitleDetail }) {
         </label>
         <button className="btn primary" type="submit" disabled={!value.trim() || save.isPending}>{exists ? '변경' : '연결'}</button>
         {exists && <button className="btn danger" type="button" disabled={save.isPending} onClick={() => save.mutate('D')}>연결 해제</button>}
-      </form>
+      </form>}
     </Card>
   )
 }
@@ -215,6 +219,7 @@ function ExternalIdCard({ detail }: { detail: TitleDetail }) {
 function LocalizationCard({ detail }: { detail: TitleDetail }) {
   const toast = useToast()
   const queryClient = useQueryClient()
+  const signedIn = useSignedIn()
   const [lang, setLang] = useState('ko')
   const current = detail.localizations.find((l) => l.langCode === lang)
   const [title, setTitle] = useState(current?.localTitle ?? '')
@@ -240,7 +245,7 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
     <Card title="언어별 제목·줄거리" sub="출처: 예전 시스템, TMDB에서 가져옴, 운영자 수정 — 운영자가 고친 값은 덮이지 않습니다">
       <div className="table-wrap">
         <table>
-          <thead><tr><th>언어</th><th>제목</th><th>줄거리</th><th>출처</th><th /></tr></thead>
+          <thead><tr><th>언어</th><th>제목</th><th>줄거리</th><th>출처</th>{signedIn && <th />}</tr></thead>
           <tbody>
             {detail.localizations.map((l) => (
               <tr key={l.langCode}>
@@ -248,13 +253,13 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
                 <td><b>{l.localTitle}</b></td>
                 <td className="wrap secondary" style={{ maxWidth: 520 }}>{l.overview ?? '-'}</td>
                 <td><Badge tone={l.source === 'MANUAL' ? 'good' : l.source === 'TMDB' ? 'info' : 'plain'}>{sourceLabel[l.source] ?? l.source}</Badge></td>
-                <td><button className="btn sm" onClick={() => pick(l.langCode)}>편집</button></td>
+                {signedIn && <td><button className="btn sm" onClick={() => pick(l.langCode)}>편집</button></td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <form className="toolbar" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+      {signedIn && <form className="toolbar" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
         <label className="field" style={{ width: 100 }}>
           <span>언어 (예: ko, en)</span>
           <input value={lang} onChange={(e) => pick(e.target.value.trim())} className="mono" />
@@ -268,7 +273,7 @@ function LocalizationCard({ detail }: { detail: TitleDetail }) {
           <input value={overview} onChange={(e) => setOverview(e.target.value)} />
         </label>
         <button className="btn primary" type="submit" disabled={!title.trim() || !lang || save.isPending}>{current ? '수정' : '등록'}</button>
-      </form>
+      </form>}
     </Card>
   )
 }

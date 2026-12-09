@@ -1,6 +1,6 @@
 import { useThemedLayoutContext, type RefineThemedLayoutSiderProps } from '@refinedev/antd'
 import { useMenu, type TreeMenuItem } from '@refinedev/core'
-import { Layout, Menu, theme, type MenuProps } from 'antd'
+import { Drawer, Grid, Layout, Menu, theme, type MenuProps } from 'antd'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { ACCESS_RULES } from '@/backoffice/accessRules'
@@ -26,10 +26,36 @@ function toItems(items: TreeMenuItem[], perms: readonly string[]): MenuItem[] {
 
 export function AppSider({ Title }: RefineThemedLayoutSiderProps) {
   const { token } = theme.useToken()
-  const { siderCollapsed, setSiderCollapsed } = useThemedLayoutContext()
+  const { siderCollapsed, setSiderCollapsed, mobileSiderOpen, setMobileSiderOpen } = useThemedLayoutContext()
   const { menuItems, selectedKey, defaultOpenKeys } = useMenu()
   const { perms } = usePermission()
+  const screens = Grid.useBreakpoint()
   const items = useMemo(() => toItems(menuItems, perms), [menuItems, perms])
+  const menu = (onPick?: () => void) => (
+    <Menu
+      mode="inline"
+      selectedKeys={selectedKey ? [selectedKey] : []}
+      defaultOpenKeys={defaultOpenKeys}
+      items={items}
+      onClick={onPick}
+      style={{ border: 'none' }}
+    />
+  )
+
+  if (screens.md === false) {
+    return (
+      <Drawer
+        placement="left"
+        width={260}
+        open={mobileSiderOpen}
+        onClose={() => setMobileSiderOpen(false)}
+        title={Title && <Title collapsed={false} />}
+        styles={{ body: { padding: 0 } }}
+      >
+        {menu(() => setMobileSiderOpen(false))}
+      </Drawer>
+    )
+  }
 
   return (
     <Layout.Sider
@@ -48,16 +74,10 @@ export function AppSider({ Title }: RefineThemedLayoutSiderProps) {
         overflow: 'auto',
       }}
     >
-      <div style={{ height: 64, display: 'flex', alignItems: 'center', padding: '0 20px' }}>
+      <div style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: siderCollapsed ? 'center' : 'flex-start', padding: siderCollapsed ? 0 : '0 20px' }}>
         {Title && <Title collapsed={siderCollapsed} />}
       </div>
-      <Menu
-        mode="inline"
-        selectedKeys={selectedKey ? [selectedKey] : []}
-        defaultOpenKeys={defaultOpenKeys}
-        items={items}
-        style={{ border: 'none' }}
-      />
+      {menu()}
     </Layout.Sider>
   )
 }

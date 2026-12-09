@@ -8,6 +8,7 @@ import { Badge, Card, Empty, ErrorState, Loading, Notice, Pagination, type Tone 
 import { fmtDateTime, fmtDuration, fmtMinutes, fmtNumber } from '@/lib/format'
 import { modeLabel, readSourceLabel, runStatusLabel } from '@/lib/labels'
 import { LIST_SIZE, matchesKeyword } from '@/lib/list'
+import { useSignedIn } from '@/lib/signedIn'
 
 const PAGE = LIST_SIZE
 
@@ -16,6 +17,7 @@ export const runTone: Record<RunStatus, Tone> = {
 }
 
 export function MigrationPage() {
+  const signedIn = useSignedIn()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -65,10 +67,10 @@ export function MigrationPage() {
                 <span className="secondary">최근 맞춰 보기 작업 {o.latestVerify.runId}번: 빠짐 {o.latestVerify.missing} · 다름 {o.latestVerify.mismatch} · 새 쪽에만 있음 {o.latestVerify.orphan} ({fmtMinutes(o.latestVerify.ageMinutes)} 전)</span>
               ) : <span className="secondary">맞춰 본 기록 없음</span>}
             </div>
-            <div className="btn-row">
+            {signedIn && <div className="btn-row">
               <button className="btn primary" disabled={o.readSource === 'NEW' || !o.readSwitchAllowed || switchSource.isPending} onClick={() => switchSource.mutate('NEW')}>NEW로 전환</button>
               <button className="btn" disabled={o.readSource === 'LEGACY' || switchSource.isPending} onClick={() => switchSource.mutate('LEGACY')}>예전 시스템으로 되돌리기</button>
-            </div>
+            </div>}
           </div>
           {o.readSource === 'LEGACY' && !o.readSwitchAllowed && (
             <div style={{ marginTop: 12 }}>
@@ -82,7 +84,7 @@ export function MigrationPage() {
         </Card>
       )}
 
-      <Card title="새 이관 작업">
+      {signedIn && <Card title="새 이관 작업">
         <form className="toolbar" onSubmit={(e) => { e.preventDefault(); create.mutate() }}>
           <label className="field">
             <span>작업 종류</span>
@@ -102,7 +104,7 @@ export function MigrationPage() {
           </label>
           <button className="btn primary" type="submit" disabled={create.isPending}>작업 만들기</button>
         </form>
-      </Card>
+      </Card>}
 
       <Card title="이관 작업 기록" actions={<input className="search-box" type="search" placeholder="번호, 설명, 작업 종류 검색" aria-label="번호, 설명, 작업 종류 검색" value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(0) }} />}>
         {runs.isPending ? <Loading /> : all.length === 0 ? <Empty>작업이 없습니다</Empty> : (

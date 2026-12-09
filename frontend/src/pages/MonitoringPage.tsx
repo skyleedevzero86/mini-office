@@ -10,6 +10,7 @@ import { Badge, Card, Empty, ErrorState, Loading, Pagination } from '@/component
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { jobLabel, sourceTableLabel } from '@/lib/labels'
 import { LIST_SIZE, matchesKeyword } from '@/lib/list'
+import { useSignedIn } from '@/lib/signedIn'
 
 const RUNS_PAGE = LIST_SIZE
 
@@ -20,6 +21,7 @@ function outcomeMessage(o: BatchOutcome): [string, string | null] {
 }
 
 export function MonitoringPage() {
+  const signedIn = useSignedIn()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [job, setJob] = useState<BatchJob | ''>('')
@@ -60,11 +62,11 @@ export function MonitoringPage() {
           <h1>모니터링</h1>
           <p>정기 작업 기록과 자료 상태 · 바뀐 내용 옮기기는 1분마다, 맞춰 보기는 1시간마다, 품질 점검은 하루마다 · 30초마다 새로 고침</p>
         </div>
-        <div className="btn-row">
+        {signedIn && <div className="btn-row">
           {(['LEGACY_SYNC', 'LEGACY_VERIFY', 'QUALITY_CHECK'] as const).map((j) => (
             <button key={j} className="btn" disabled={run.isPending} onClick={() => run.mutate(j)}>{jobLabel[j]} 지금 실행</button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <Card title="정기 작업이 제때 돌았는지">{sla.isPending ? <Loading /> : <SlaTable rows={sla.data} />}</Card>

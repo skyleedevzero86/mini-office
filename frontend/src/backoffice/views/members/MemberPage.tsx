@@ -128,7 +128,7 @@ export function MemberPage() {
           loading={users.isLoading}
           dataSource={rows}
           pagination={localPagination}
-          scroll={{ x: 1100, ...LIST_SCROLL }}
+          scroll={{ ...LIST_SCROLL, x: 1100 }}
           columns={[
             { title: '이름', dataIndex: 'name', width: 110 },
             { title: '이메일', dataIndex: 'email', width: 200 },

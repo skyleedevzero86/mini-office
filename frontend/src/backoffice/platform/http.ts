@@ -111,6 +111,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
     body = {}
   }
   const traceId = body.traceId ?? res.headers.get('X-Trace-Id')
+  if (res.status >= 500 || res.status === 0) console.error(`요청 실패 ${res.status} ${res.url} 추적 번호 ${traceId ?? '없음'}`)
   return new ApiError(res.status, body.code ?? `HTTP_${res.status}`, body.message ?? statusMessage(res.status), traceId)
 }
 

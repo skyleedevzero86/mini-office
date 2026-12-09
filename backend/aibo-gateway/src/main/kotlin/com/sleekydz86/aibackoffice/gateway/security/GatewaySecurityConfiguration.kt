@@ -59,7 +59,12 @@ class GatewaySecurityConfiguration {
             exchanges.pathMatchers(*properties.publicPaths.toTypedArray()).permitAll()
             if (apiDocs.enabled) exchanges.pathMatchers(*ApiDocs.PUBLIC_PATHS.toTypedArray()).permitAll()
             exchanges.pathMatchers("/api/content/admin/operator-tokens", "/api/content/admin/operator-tokens/**").hasAuthority(Permissions.POLICY_WRITE)
-            exchanges.pathMatchers(HttpMethod.POST, "/api/content/admin/catalog/episodes").denyAll()
+            exchanges.pathMatchers(
+                HttpMethod.POST,
+                "/api/content/admin/catalog/episodes",
+                "/api/content/admin/catalog/external-ids",
+                "/api/content/admin/catalog/localizations",
+            ).denyAll()
             exchanges.pathMatchers(HttpMethod.GET, "/api/content/**").hasAuthority(Permissions.CONTENT_READ)
             exchanges.pathMatchers("/api/content/**").hasAuthority(Permissions.CONTENT_WRITE)
             exchanges.anyExchange().authenticated()

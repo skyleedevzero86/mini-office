@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Descriptions, Form, Image, Input, InputNumber, List, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Descriptions, Form, Image, Input, InputNumber, List, Row, Select, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { contentApi } from '@/backoffice/api/content'
@@ -56,9 +56,14 @@ export function ContentDetailPage() {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card loading={detail.isLoading} title={<span>#{titleId} {d?.title.originalTitle}</span>} extra={<Link to={boPath('/contents')}>목록</Link>}>
         {d && (
-          <Space align="start" size="large" wrap>
-            {tmdb.data?.posterUrl && <Image src={tmdb.data.posterUrl} width={120} alt="포스터" />}
-            <Descriptions column={{ xs: 1, md: 2 }} size="small">
+          <Row gutter={[24, 16]} wrap={true}>
+            {tmdb.data?.posterUrl && (
+              <Col flex="none" className="bo-poster">
+                <Image src={tmdb.data.posterUrl} width={120} alt="포스터" />
+              </Col>
+            )}
+            <Col flex="1 1 280px" style={{ minWidth: 0 }}>
+            <Descriptions column={{ xs: 1, sm: 1, md: 2, lg: 2, xl: 3, xxl: 3 }} size="small">
               <Descriptions.Item label="유형">{label(titleTypeLabel, d.title.titleType)}</Descriptions.Item>
               <Descriptions.Item label="원어">{d.title.originalLanguage ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="공개일">{fmtDate(d.title.releaseDate)}</Descriptions.Item>
@@ -81,7 +86,8 @@ export function ContentDetailPage() {
                 )}
               </Descriptions.Item>
             </Descriptions>
-          </Space>
+            </Col>
+          </Row>
         )}
       </Card>
 
@@ -90,6 +96,7 @@ export function ContentDetailPage() {
           size="small"
           rowKey="provider"
           pagination={false}
+          scroll={{ x: 'max-content' }}
           dataSource={d?.externalIds ?? []}
           locale={{ emptyText: '연결된 외부 ID가 없습니다' }}
           columns={[
@@ -114,7 +121,7 @@ export function ContentDetailPage() {
               />
             </Form.Item>
             <Form.Item name="externalId" rules={[{ required: true, message: '외부 ID' }]}>
-              <Input placeholder="외부 ID" style={{ width: 200 }} />
+              <Input placeholder="외부 ID" style={{ width: 200, maxWidth: '100%' }} />
             </Form.Item>
             <Button htmlType="submit" disabled={!openProviders.length}>
               직접 연결 요청
@@ -216,10 +223,12 @@ export function ContentDetailPage() {
           size="small"
           rowKey="langCode"
           pagination={false}
+          tableLayout="fixed"
+          scroll={{ x: 720 }}
           dataSource={d?.localizations ?? []}
           columns={[
-            { title: '언어', dataIndex: 'langCode', width: 80 },
-            { title: '제목', dataIndex: 'localTitle', width: 240 },
+            { title: '언어', dataIndex: 'langCode', width: 70 },
+            { title: '제목', dataIndex: 'localTitle', width: 200, ellipsis: true },
             { title: '줄거리', dataIndex: 'overview', render: (v: string | null) => <Typography.Paragraph ellipsis={{ rows: 2 }} style={{ margin: 0 }}>{v}</Typography.Paragraph> },
             { title: '출처', dataIndex: 'source', width: 100 },
           ]}

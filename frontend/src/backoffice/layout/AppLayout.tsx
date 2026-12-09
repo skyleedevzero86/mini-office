@@ -1,8 +1,8 @@
-import { BellOutlined, RobotOutlined } from '@ant-design/icons'
-import { ThemedLayout } from '@refinedev/antd'
+import { AppstoreOutlined, BellOutlined, LogoutOutlined, MenuOutlined, RobotOutlined } from '@ant-design/icons'
+import { ThemedLayout, useThemedLayoutContext } from '@refinedev/antd'
 import { useBreadcrumb, useLogout } from '@refinedev/core'
 import { useQuery } from '@tanstack/react-query'
-import { Badge, Breadcrumb, Button, Drawer, Layout, Tooltip, Typography, theme } from 'antd'
+import { Badge, Breadcrumb, Button, Drawer, Grid, Layout, Tooltip, Typography, theme } from 'antd'
 import { useEffect } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { governanceApi } from '@/backoffice/api/governance'
@@ -54,37 +54,51 @@ function Header() {
   const { user } = usePermission()
   const { toggle } = useChatDrawer()
   const { mutate: logout } = useLogout()
+  const navigate = useNavigate()
+  const { setMobileSiderOpen } = useThemedLayoutContext()
+  const screens = Grid.useBreakpoint()
+  const mobile = screens.md === false
   return (
     <Layout.Header
+      className="bo-header"
       style={{
         background: token.colorBgElevated,
         display: 'flex',
-        justifyContent: 'flex-end',
         alignItems: 'center',
-        gap: 12,
-        padding: '0 24px',
+        gap: mobile ? 8 : 12,
+        padding: mobile ? '0 12px' : '0 24px',
         position: 'sticky',
         top: 0,
         zIndex: 10,
       }}
     >
-      <InboxBell />
-      <Typography.Text strong>{user?.name ?? ''}</Typography.Text>
-      <Button type="primary" icon={<RobotOutlined />} onClick={toggle}>
-        AI 채팅
-      </Button>
-      <Button onClick={() => logout()}>로그아웃</Button>
+      {mobile && <Button type="text" aria-label="메뉴 열기" icon={<MenuOutlined style={{ fontSize: 18 }} />} onClick={() => setMobileSiderOpen(true)} />}
+      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: mobile ? 4 : 12, minWidth: 0 }}>
+        <InboxBell />
+        <Button icon={<AppstoreOutlined />} aria-label="콘텐츠 보기" onClick={() => navigate('/')}>
+          {mobile ? null : '콘텐츠 보기'}
+        </Button>
+        <Button type="primary" icon={<RobotOutlined />} aria-label="AI 채팅" onClick={toggle}>
+          {mobile ? null : 'AI 채팅'}
+        </Button>
+        <Tooltip title={mobile ? `${user?.name ?? ''} 로그아웃` : undefined}>
+          <Button icon={mobile ? <LogoutOutlined /> : undefined} aria-label="로그아웃" onClick={() => logout()}>
+            {mobile ? null : '로그아웃'}
+          </Button>
+        </Tooltip>
+      </div>
     </Layout.Header>
   )
 }
 
 function ChatDrawer() {
   const { open, setOpen } = useChatDrawer()
+  const screens = Grid.useBreakpoint()
   return (
     <Drawer
       title="AI 운영 에이전트"
       placement="right"
-      width={460}
+      width={screens.sm === false ? '100%' : 460}
       open={open}
       mask={false}
       onClose={() => setOpen(false)}

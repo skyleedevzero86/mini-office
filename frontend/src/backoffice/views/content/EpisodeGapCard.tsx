@@ -51,6 +51,7 @@ export function EpisodeGapCard({ titleId, seasons, canWrite }: { titleId: number
           <Table<EpisodeDraft>
             size="small"
             rowKey="episodeNo"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 10, hideOnSinglePage: true }}
             dataSource={g.missing}
             locale={{ emptyText: '빠진 회차가 없습니다' }}

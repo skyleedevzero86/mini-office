@@ -184,6 +184,7 @@ export function DashboardPage() {
               rowKey="ruleCode"
               loading={quality.isLoading}
               pagination={false}
+              scroll={{ x: 'max-content' }}
               dataSource={quality.data?.rules ?? []}
               columns={[
                 { title: '규칙', dataIndex: 'ruleCode', width: 90 },
