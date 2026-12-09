@@ -27,7 +27,7 @@ export const approvalStatusColor: Record<string, string> = {
   PENDING: 'gold', APPROVED: 'blue', REJECTED: 'default', EXPIRED: 'default', EXECUTED: 'green', FAILED: 'red',
 }
 
-export const riskLabel: Record<string, string> = { READ: '조회', WRITE_LOW: '변경(즉시)', WRITE_HIGH: '변경(승인)' }
+export const riskLabel: Record<string, string> = { READ: '조회', WRITE_LOW: '바로 바꿈', WRITE_HIGH: '승인 뒤 바꿈' }
 export const riskColor: Record<string, string> = { READ: 'default', WRITE_LOW: 'blue', WRITE_HIGH: 'red' }
 
 export const actorTypeLabel: Record<string, string> = { HUMAN: '사람', AGENT: '에이전트', SYSTEM: '시스템' }
@@ -116,4 +116,12 @@ export const notificationKindColor: Record<string, string> = {
   APPROVAL_FAILED: 'red',
   ISSUE_ASSIGNED: 'purple',
   ISSUE_RESOLVED: 'green',
+}
+
+export const providerLabel: Record<string, string> = { TMDB_MOVIE: 'TMDB 영화', TMDB_TV: 'TMDB 시리즈', TMDB_PERSON: 'TMDB 인물', IMDB: 'IMDb', KOBIS: '영화진흥위원회' }
+export const linkMethodLabel: Record<string, string> = { LEGACY: '예전 자료', API: '사이트에서 찾음', MANUAL: '직접 넣음', TMDB: 'TMDB에서 가져옴' }
+export const languageLabel: Record<string, string> = { ko: '한국어', en: '영어', ja: '일본어', zh: '중국어', es: '스페인어', fr: '프랑스어', de: '독일어' }
+export const genreLabel: Record<string, string> = {
+  SF: 'SF', FAMILY: '가족', HORROR: '공포', DOCUMENTARY: '다큐멘터리', DRAMA: '드라마', ROMANCE: '로맨스', REALITY: '리얼리티', ADVENTURE: '모험', MYSTERY: '미스터리', CRIME: '범죄',
+  WESTERN: '서부', THRILLER: '스릴러', ANIMATION: '애니메이션', ACTION: '액션', HISTORY: '역사', MUSIC: '음악', WAR: '전쟁', COMEDY: '코미디', KIDS: '키즈', FANTASY: '판타지',
 }

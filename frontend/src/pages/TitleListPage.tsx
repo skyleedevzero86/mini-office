@@ -78,7 +78,7 @@ export function TitleListPage() {
       <Card>
         <form className="toolbar" onSubmit={onSearch}>
           <label className="field" style={{ flex: '1 1 240px' }}>
-            <span>검색 (원래 제목이나 한국어 제목)</span>
+            <span>작품 이름</span>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="예: 오징어, Game of Thrones" />
           </label>
           <label className="field">

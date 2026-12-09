@@ -61,19 +61,19 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <Card title="이관 단계" sub={<>지금 화면이 쓰는 곳 <b>{readSourceLabel(o.readSource)}</b> · 최근 맞춰 보기 {o.latestVerify ? `작업 ${o.latestVerify.runId}번 (${fmtDateTime(o.latestVerify.finishedAt)})` : '없음'}</>}
+      <Card title="이관 단계" sub={<>지금 화면이 쓰는 곳 <b>{readSourceLabel(o.readSource)}</b> · 최근 맞춰 보기 {o.latestVerify ? `${fmtDateTime(o.latestVerify.finishedAt)}` : '없음'}</>}
         actions={o.readSwitchAllowed && o.readSource === 'LEGACY' ? <Badge tone="good">새 시스템으로 바꿀 수 있음</Badge> : undefined}>
         <MigrationSteps o={o} />
       </Card>
 
       <div className="grid grid-4">
-        <Kpi label="작품 (삭제 제외)" value={c.totalTitles} foot={`영화 ${fmtNumber(c.movieCount)} · 시리즈 ${fmtNumber(c.seriesCount)} · 애니 ${fmtNumber(c.animationCount)}`} />
+        <Kpi label="작품" value={c.totalTitles} foot={`영화 ${fmtNumber(c.movieCount)} · 시리즈 ${fmtNumber(c.seriesCount)} · 애니 ${fmtNumber(c.animationCount)}`} />
         <Kpi label="시즌 · 에피소드" value={`${fmtNumber(c.seasonCount)} · ${fmtNumber(c.episodeCount)}`} foot={`원본에서 삭제된 작품 ${fmtNumber(c.deletedCount)}편`} />
-        <Kpi label="외부 ID 연결률 (TMDB·IMDB·KOBIS)" value={fmtPercent(c.titlesWithExternalId, c.totalTitles)}
+        <Kpi label="다른 사이트와 이은 작품" value={fmtPercent(c.titlesWithExternalId, c.totalTitles)}
           ratio={c.totalTitles ? c.titlesWithExternalId / c.totalTitles : 0} foot={`${fmtNumber(c.titlesWithExternalId)} / ${fmtNumber(c.totalTitles)}편`} />
         <Kpi label="한국어 제목이 있는 작품 비율" value={fmtPercent(c.titlesWithKo, c.totalTitles)}
           ratio={c.totalTitles ? c.titlesWithKo / c.totalTitles : 0} foot={`${fmtNumber(c.titlesWithKo)}편에 ko 제목`} />
-        <Kpi label="인물 (이름만 있는 인물)" value={c.personCount} foot={`동명이인 확인 필요 ${fmtNumber(c.nameOnlyPersonCount)}명`}
+        <Kpi label="인물" value={c.personCount} foot={`동명이인 확인 필요 ${fmtNumber(c.nameOnlyPersonCount)}명`}
           ratio={c.personCount ? 1 - c.nameOnlyPersonCount / c.personCount : 0} />
         <Kpi label="예전 시스템 자료 수" value={c.legacyRows} foot="영화, 시리즈, 애니메이션 합계" />
         <Kpi label="아직 옮기지 않은 변경" value={c.pendingChanges}

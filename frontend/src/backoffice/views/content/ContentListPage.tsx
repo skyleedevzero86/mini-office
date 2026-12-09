@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { LIST_PAGE_SIZE, LIST_SCROLL, listPagination } from '@/backoffice/components/listTable'
 import { contentApi } from '@/backoffice/api/content'
 import type { TitleListItem } from '@/backoffice/api/types'
-import { label, titleTypeLabel } from '@/backoffice/utils/labels'
+import { genreLabel, label, providerLabel, titleTypeLabel } from '@/backoffice/utils/labels'
 import { fmtDate } from '@/backoffice/utils/time'
 import { boPath } from '@/backoffice/routes'
 import { ContentErrorAlert } from './ContentErrorAlert'
@@ -39,7 +39,7 @@ export function ContentListPage() {
         <Input.Search
           allowClear
           defaultValue={query}
-          placeholder="제목·원제 검색"
+          placeholder="작품 이름 찾기"
           style={{ width: 280 }}
           onSearch={(v) => update({ query: v.trim() })}
         />
@@ -64,7 +64,7 @@ export function ContentListPage() {
         scroll={LIST_SCROLL}
         pagination={listPagination(page + 1, list.data?.total ?? 0, (p) => update({ page: p - 1 }))}
         columns={[
-          { title: 'ID', dataIndex: 'titleId', width: 90 },
+          { title: '번호', dataIndex: 'titleId', width: 80 },
           {
             title: '제목',
             render: (_, r) => (
@@ -77,11 +77,11 @@ export function ContentListPage() {
           { title: '유형', dataIndex: 'titleType', width: 90, render: (v: string) => label(titleTypeLabel, v) },
           { title: '공개일', dataIndex: 'releaseDate', width: 120, render: (v: string | null) => fmtDate(v) },
           {
-            title: '외부 ID',
+            title: '이어 둔 사이트',
             dataIndex: 'providers',
-            render: (ps: string[]) => (ps.length ? ps.map((p) => <Tag key={p}>{p}</Tag>) : <Typography.Text type="secondary">없음</Typography.Text>),
+            render: (ps: string[]) => (ps.length ? ps.map((p) => <Tag key={p}>{label(providerLabel, p)}</Tag>) : <Typography.Text type="secondary">없음</Typography.Text>),
           },
-          { title: '장르', dataIndex: 'genres', render: (gs: string[]) => gs.join(', ') },
+          { title: '장르', dataIndex: 'genres', render: (gs: string[]) => gs.map((g) => genreLabel[g] ?? g).join(', ') },
         ]}
       />
     </Card>

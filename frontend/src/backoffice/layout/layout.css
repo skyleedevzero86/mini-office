@@ -74,3 +74,23 @@
 .ant-alert-error .ant-alert-message {
   font-weight: 700;
 }
+
+.bo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bo-page .bo-actions-form {
+  justify-content: flex-end;
+  row-gap: 8px;
+}
+
+.bo-page .bo-actions-form .ant-form-item:last-of-type {
+  margin-inline-end: 8px;
+}
+
+.bo-page .ant-descriptions-item-content .ant-tag {
+  white-space: normal;
+}

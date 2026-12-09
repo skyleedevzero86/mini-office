@@ -51,8 +51,17 @@ public final class TmdbModels {
             String homepage,
             String status,
             Credits credits,
-            @JsonProperty("release_dates") ReleaseDates releaseDates
+            @JsonProperty("release_dates") ReleaseDates releaseDates,
+            Videos videos
     ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Videos(List<Video> results) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Video(String name, String key, String site, String type, @JsonProperty("iso_639_1") String language, Boolean official) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -88,7 +97,8 @@ public final class TmdbModels {
             @JsonProperty("created_by") List<Named> createdBy,
             List<Named> networks,
             @JsonProperty("external_ids") ExternalIds externalIds,
-            Credits credits
+            Credits credits,
+            Videos videos
     ) {
     }
 

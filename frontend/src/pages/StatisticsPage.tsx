@@ -39,7 +39,7 @@ export function StatisticsPage() {
       </div>
       <VBarCard title="공개 연도별" sub="올해 공개작은 주황으로 표시" data={s.byReleaseYear} highlight={(l) => l === thisYear} />
       <div className="grid grid-2">
-        <HBarCard title="장르별 (상위 20)" data={s.byGenre} tall />
+        <HBarCard title="많은 장르 20개" data={s.byGenre} tall />
         <div className="grid">
           <HBarCard title="외부 ID 제공처별" data={s.byProvider} labelOf={(l) => providerLabel[l] ?? l} />
           <HBarCard title="제목 언어별" data={s.byLanguage} />

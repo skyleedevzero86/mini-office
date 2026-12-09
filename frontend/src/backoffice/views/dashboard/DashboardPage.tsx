@@ -121,7 +121,7 @@ export function DashboardPage() {
       <Row gutter={[16, 16]}>
         {canOps && (
           <Col xs={24} md={12}>
-            <Card title="열린 이슈 (심각도별)" extra={<Link to={boPath('/issues')}>이슈 보기</Link>}>
+            <Card title="처리 중인 이슈" extra={<Link to={boPath('/issues')}>이슈 보기</Link>}>
               <Space wrap size="large">
                 {severities.map((s) => (
                   <Statistic
@@ -173,7 +173,7 @@ export function DashboardPage() {
       </Row>
 
       {canContent && (
-        <Card title="content-meta 품질 점검 (최근)">
+        <Card title="최근 자료 점검 결과">
           {quality.error ? (
             <Alert type="error" message={errorMessage(quality.error)} />
           ) : !quality.isLoading && !quality.data ? (

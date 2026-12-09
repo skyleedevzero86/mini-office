@@ -54,7 +54,7 @@ function EditModal({ policy, onClose }: { readonly policy: ToolPolicy; readonly 
         <Form.Item name="enabled" label="사용" valuePropName="checked">
           <Switch />
         </Form.Item>
-        <Form.Item name="riskLevel" label="위험 등급" extra="변경(승인)으로 두면 실행하지 않고 승인 요청을 올립니다.">
+        <Form.Item name="riskLevel" label="위험 등급" extra="승인 뒤 바꿈으로 두면 바로 하지 않고 승인을 먼저 받습니다.">
           <Select options={RISKS.map((r) => ({ value: r, label: riskLabel[r] }))} />
         </Form.Item>
         <Form.Item name="requiredPermission" label="필요 권한">

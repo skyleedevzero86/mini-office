@@ -118,7 +118,7 @@ export function DraftModal({ channelCode, minRatingAfter22, startAt, onClose, on
   return (
     <Modal
       open
-      title={`편성 초안 작성 (${channelCode})`}
+      title={`${channelCode} 편성 초안 만들기`}
       okText={urgent ? '승인 요청 보내기' : '초안 저장'}
       cancelText="닫기"
       confirmLoading={mutation.isPending}

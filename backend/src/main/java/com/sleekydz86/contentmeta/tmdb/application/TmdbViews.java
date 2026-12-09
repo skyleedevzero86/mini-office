@@ -83,18 +83,31 @@ public final class TmdbViews {
             @Schema(description = "시리즈의 전체 회차 수입니다. 영화이면 비어 있습니다.", example = "16")
             Integer episodes,
             @ArraySchema(arraySchema = @Schema(description = "시리즈를 방영한 방송사나 서비스 이름 목록입니다. 영화이면 빈 목록입니다."), schema = @Schema(example = "Netflix"))
-            List<String> networks
+            List<String> networks,
+            @Schema(description = "유튜브 예고편 목록입니다. 한국어를 먼저, 그다음 영어를 두고 최대 5개입니다.")
+            List<Trailer> trailers
     ) {
 
         public static Title notConfigured() {
             return new Title(false, false, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    List.of(), List.of(), List.of(), null, null, null, null, null, null, List.of());
+                    List.of(), List.of(), List.of(), null, null, null, null, null, null, List.of(), List.of());
         }
 
         public static Title notLinked() {
             return new Title(true, false, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    List.of(), List.of(), List.of(), null, null, null, null, null, null, List.of());
+                    List.of(), List.of(), List.of(), null, null, null, null, null, null, List.of(), List.of());
         }
+    }
+
+    @Schema(description = "유튜브 예고편 하나입니다.")
+    public record Trailer(
+            @Schema(description = "예고편 이름입니다.", example = "공식 예고편")
+            String name,
+            @Schema(description = "유튜브 영상 번호입니다.", example = "KPLWWIOCOOQ")
+            String youtubeKey,
+            @Schema(description = "예고편 언어입니다. 모르면 비어 있습니다.", example = "ko")
+            String language
+    ) {
     }
 
     @Schema(description = "TMDB 연결 후보 하나입니다.")

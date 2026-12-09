@@ -53,9 +53,9 @@ export const issueTypeLabel: Record<string, string> = {
 }
 
 export const sourceTableLabel: Record<string, string> = {
-  movies: '영화 (movies)',
+  movies: '영화',
   MergedTVShow: 'TV (MergedTVShow)',
-  cartoon_video: '애니메이션 (cartoon_video)',
+  cartoon_video: '애니메이션',
 }
 
 export const providerLabel: Record<string, string> = {
@@ -86,3 +86,19 @@ export const sourceLabel: Record<string, string> = {
 }
 
 export const readSourceLabel = (value: string | undefined) => (value === 'NEW' ? '새 시스템' : '예전 시스템')
+
+export const languageLabel: Record<string, string> = {
+  ko: '한국어',
+  en: '영어',
+  ja: '일본어',
+  zh: '중국어',
+  es: '스페인어',
+  fr: '프랑스어',
+  de: '독일어',
+}
+
+export const languageName = (code: string | null | undefined) => (code ? languageLabel[code] ?? code : '-')
+
+export const countryLabel: Record<string, string> = {
+  KR: '한국', US: '미국', GB: '영국', JP: '일본', CN: '중국', FR: '프랑스', DE: '독일', ES: '스페인', IT: '이탈리아', CA: '캐나다', AU: '호주', IN: '인도', NZ: '뉴질랜드', TW: '대만', HK: '홍콩',
+}

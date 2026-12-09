@@ -1,5 +1,6 @@
 import type { ApiErrorBody } from './types'
 import { settings } from '@/lib/settings'
+import { session } from '@/backoffice/platform/session'
 
 export class ApiError extends Error {
   readonly status: number
@@ -27,6 +28,10 @@ function withQuery(path: string, query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, options: { query?: Query; body?: unknown } = {}): Promise<T> {
+  if (method !== 'GET' && !session.get()) {
+    console.warn(`로그인하지 않아 바꾸는 요청을 보내지 않았습니다. 주소 ${path}`)
+    throw new ApiError(401, { code: 'SIGN_IN_REQUIRED', message: '로그인한 사람만 바꿀 수 있습니다.', detail: null })
+  }
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (path.startsWith('/api/admin/')) {
     headers['X-Admin-Token'] = settings.adminToken()
@@ -44,10 +49,11 @@ async function request<T>(method: string, path: string, options: { query?: Query
   const text = await response.text()
   const data: unknown = text ? JSON.parse(text) : null
   if (!response.ok) {
+    console.error(`요청 실패 ${response.status} ${path}`, data)
     const body = (data ?? {}) as Partial<ApiErrorBody>
     throw new ApiError(response.status, {
       code: body.code ?? `HTTP_${response.status}`,
-      message: body.message ?? (response.status === 401 ? '운영 토큰이 필요합니다.' : `요청 실패 (${response.status})`),
+      message: body.message ?? (response.status === 401 ? '로그인한 사람만 볼 수 있습니다.' : '요청을 처리하지 못했습니다.'),
       detail: body.detail ?? null,
     })
   }

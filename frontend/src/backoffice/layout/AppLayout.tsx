@@ -113,7 +113,7 @@ const ACTION_LABELS: Record<string, string> = { Show: '상세', List: '목록', 
 
 function PageBreadcrumb() {
   const { breadcrumbs } = useBreadcrumb()
-  const labels = ['Home', 'AI 백오피스', ...breadcrumbs.map((crumb) => ACTION_LABELS[crumb.label] ?? crumb.label)]
+  const labels = ['처음', '백오피스', ...breadcrumbs.map((crumb) => ACTION_LABELS[crumb.label] ?? crumb.label)]
   if (breadcrumbs.length === 0) labels.push('대시보드')
   return (
     <Breadcrumb

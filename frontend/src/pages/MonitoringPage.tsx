@@ -17,7 +17,7 @@ const RUNS_PAGE = LIST_SIZE
 function outcomeMessage(o: BatchOutcome): [string, string | null] {
   if (o.skipped) return [`${jobLabel[o.job]}: 건너뜀`, o.message]
   if (!o.success) return [`${jobLabel[o.job]}: 실패`, o.message]
-  return [`${jobLabel[o.job]}: 완료 (처리 ${o.processed}건)`, o.slaBreached ? '정한 시간을 넘겼습니다' : null]
+  return [`${jobLabel[o.job]} 완료, ${o.processed}건 처리`, o.slaBreached ? '정한 시간을 넘겼습니다' : null]
 }
 
 export function MonitoringPage() {

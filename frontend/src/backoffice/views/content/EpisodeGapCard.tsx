@@ -41,13 +41,13 @@ export function EpisodeGapCard({ titleId, seasons, canWrite }: { titleId: number
       {gap.error && <Alert type="error" showIcon message={errorMessage(gap.error)} />}
       {g && (
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Descriptions size="small" column={{ xs: 1, md: 4 }}>
-            <Descriptions.Item label="TMDB 회차">{g.tmdbEpisodes}개</Descriptions.Item>
-            <Descriptions.Item label="내부 회차">{g.internalEpisodes}개</Descriptions.Item>
-            <Descriptions.Item label="시즌에 적힌 회차 수">{g.recordedEpisodes ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="내부 시즌">{g.seasonExists ? <Tag color="green">있음</Tag> : <Tag>없음, 넣을 때 만듦</Tag>}</Descriptions.Item>
+          <Descriptions size="small" column={{ xs: 1, sm: 2, xl: 4 }}>
+            <Descriptions.Item label="TMDB에 있는 회차">{g.tmdbEpisodes}개</Descriptions.Item>
+            <Descriptions.Item label="우리 쪽 회차">{g.internalEpisodes}개</Descriptions.Item>
+            <Descriptions.Item label="예전 자료에 적힌 회차">{g.recordedEpisodes != null ? `${g.recordedEpisodes}개` : '-'}</Descriptions.Item>
+            <Descriptions.Item label="우리 쪽 시즌">{g.seasonExists ? <Tag color="green">있음</Tag> : <Tag>없음, 회차를 넣으면 함께 만듦</Tag>}</Descriptions.Item>
           </Descriptions>
-          <Typography.Text strong>내부에 빠진 회차 {g.missing.length}개</Typography.Text>
+          <Typography.Text strong>우리 쪽에 빠진 회차 {g.missing.length}개</Typography.Text>
           <Table<EpisodeDraft>
             size="small"
             rowKey="episodeNo"
@@ -61,19 +61,21 @@ export function EpisodeGapCard({ titleId, seasons, canWrite }: { titleId: number
             } : undefined}
             columns={[
               { title: '회차', dataIndex: 'episodeNo', width: 70 },
-              { title: 'TMDB 제목', dataIndex: 'episodeName', render: (v: string | null) => v ?? '-' },
+              { title: '회차 제목', dataIndex: 'episodeName', render: (v: string | null) => v ?? '-' },
               { title: '방영일', dataIndex: 'airDate', width: 120, render: (v: string | null) => fmtDate(v) },
-              { title: '길이', dataIndex: 'runtimeMin', width: 80, render: (v: number | null) => (v ? `${v}분` : '-') },
+              { title: '길이', dataIndex: 'runtimeMin', width: 80, align: 'right', render: (v: number | null) => (v ? `${v}분` : '-') },
             ]}
           />
           <Space wrap>
-            <Typography.Text strong>TMDB에 없는 내부 회차</Typography.Text>
+            <Typography.Text strong>TMDB에는 없고 우리 쪽에만 있는 회차</Typography.Text>
             {g.extra.length === 0 ? <Typography.Text type="secondary">없음</Typography.Text> : g.extra.map((no) => <Tag key={no} color="orange">{no}회</Tag>)}
           </Space>
           {canWrite && g.missing.length > 0 && (
-            <Button type="primary" onClick={() => setAsking(true)}>
-              {selected.length > 0 ? `고른 ${chosen.length}개` : `빠진 회차 ${chosen.length}개`} 넣기 승인 요청
-            </Button>
+            <div className="bo-actions">
+              <Button type="primary" onClick={() => setAsking(true)}>
+                {selected.length > 0 ? `고른 ${chosen.length}개` : `빠진 회차 ${chosen.length}개`} 넣기 승인 요청
+              </Button>
+            </div>
           )}
         </Space>
       )}

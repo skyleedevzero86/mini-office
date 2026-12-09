@@ -148,7 +148,7 @@ export function ChatPanel() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           autoSize={{ minRows: 2, maxRows: 6 }}
-          placeholder={closed ? '운영 시간에 이용할 수 있습니다' : '운영 요청을 적습니다 (Enter 전송, Shift+Enter 줄바꿈)'}
+          placeholder={closed ? '운영 시간에 이용할 수 있습니다' : '하고 싶은 일을 적어 주세요'}
           onPressEnter={(e) => {
             if (e.shiftKey || e.nativeEvent.isComposing) return
             e.preventDefault()

@@ -41,14 +41,14 @@ export function MigrationRunPage() {
   const backfill = useMutation({
     mutationFn: () => migrationApi.backfill(runId, maxChunks),
     onSuccess: (r) => {
-      toast.ok(r.done ? `옮기기 완료: ${r.chunks}번에 나눠 작품 ${r.titles}편 (${r.elapsedMs}ms)` : `${r.chunks}번 나눠 옮김 — 다시 누르면 멈춘 곳부터 이어 갑니다`)
+      toast.ok(r.done ? `옮기기 완료: ${r.chunks}번에 나눠 작품 ${r.titles}편을 옮겼습니다` : `${r.chunks}번 나눠 옮김 — 다시 누르면 멈춘 곳부터 이어 갑니다`)
       invalidate()
     },
     onError: (e) => { toast.error(e); invalidate() },
   })
   const sync = useMutation({
     mutationFn: () => migrationApi.sync(runId, run.data?.batchSize ?? 500),
-    onSuccess: (r) => { toast.ok(`바뀐 내용 옮기기: ${r.changes}건 (작품 ${r.titles}, 삭제 ${r.deleted}, 오류 ${r.errors})`); invalidate() },
+    onSuccess: (r) => { toast.ok(`바뀐 내용 ${r.changes}건을 옮겼습니다. 작품 ${r.titles}, 삭제 ${r.deleted}, 오류 ${r.errors}`); invalidate() },
     onError: (e) => { toast.error(e); invalidate() },
   })
   const verify = useMutation({
@@ -89,10 +89,10 @@ export function MigrationRunPage() {
       {r.errorMessage && <ErrorState error={new Error(r.errorMessage)} />}
 
       <div className="grid grid-4">
-        <Kpi label="나눈 횟수 × 한 번 건수" value={`${r.batchCount} × ${r.batchSize}`} foot={`시도 ${r.attemptCount}회 (실패 뒤 다시 실행하면 이어 감)`} />
-        <Kpi label="어디까지 옮겼는지 (영화 / 시리즈 / 애니)" value={`${r.lastMovieSeq} / ${r.lastTvSeq} / ${r.lastCartoonSeq}`} foot="예전 시스템 순번 기준" />
-        <Kpi label="옮긴 건수 (작품 · 출연 · 회차)" value={`${fmtNumber(r.upsertedTitles)} · ${fmtNumber(r.upsertedCredits)} · ${fmtNumber(r.upsertedEpisodes)}`} />
-        <Kpi label="확인할 문제 (옮기지 못함 · 참고)" value={`${fmtNumber(r.errorCount)} · ${fmtNumber(r.infoCount)}`} foot="옮기지 못함은 빠지고, 참고는 옮기고 기록만 남김" />
+        <Kpi label="나눈 횟수 × 한 번 건수" value={`${r.batchCount} × ${r.batchSize}`} foot={`시도 ${r.attemptCount}회, 멈추면 이어서 다시 합니다`} />
+        <Kpi label="영화 / 시리즈 / 애니 어디까지 옮겼나" value={`${r.lastMovieSeq} / ${r.lastTvSeq} / ${r.lastCartoonSeq}`} foot="예전 시스템 순번 기준" />
+        <Kpi label="옮긴 작품 · 출연 · 회차" value={`${fmtNumber(r.upsertedTitles)} · ${fmtNumber(r.upsertedCredits)} · ${fmtNumber(r.upsertedEpisodes)}`} />
+        <Kpi label="옮기지 못함 · 참고할 것" value={`${fmtNumber(r.errorCount)} · ${fmtNumber(r.infoCount)}`} foot="옮기지 못함은 빠지고, 참고는 옮기고 기록만 남김" />
       </div>
 
       {verifyResult && (

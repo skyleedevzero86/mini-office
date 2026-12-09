@@ -121,7 +121,7 @@ function statusMessage(status: number): string {
   if (status === 404) return '찾을 수 없습니다.'
   if (status === 409) return '다른 사람이 먼저 바꿨습니다. 새로 불러온 뒤 다시 시도하세요.'
   if (status >= 500) return '서버 오류입니다. 잠시 뒤 다시 시도하세요.'
-  return `요청 실패 (${status})`
+  return '요청을 처리하지 못했습니다.'
 }
 
 export async function rawRequest<T>(method: string, path: string, options: RequestOptions = {}): Promise<RawResponse<T>> {

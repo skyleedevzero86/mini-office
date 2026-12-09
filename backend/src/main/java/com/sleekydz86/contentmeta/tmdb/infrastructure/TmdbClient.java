@@ -16,6 +16,8 @@ import org.springframework.web.util.UriBuilder;
 @Component
 public class TmdbClient {
 
+    private static final String VIDEO_LANGUAGES = "ko,en,null";
+
     private final AppProperties.Tmdb properties;
     private final RestClient restClient;
 
@@ -38,7 +40,8 @@ public class TmdbClient {
     public TmdbModels.Movie movie(long movieId, String language) {
         return get(uri -> withAuth(uri.path("/movie/{id}")
                 .queryParam("language", language)
-                .queryParam("append_to_response", "credits")).build(movieId), TmdbModels.Movie.class, "movie " + movieId);
+                .queryParam("append_to_response", "credits,videos")
+                .queryParam("include_video_language", VIDEO_LANGUAGES)).build(movieId), TmdbModels.Movie.class, "movie " + movieId);
     }
 
     public TmdbModels.Movie movieFacts(long movieId, String language) {
@@ -50,7 +53,8 @@ public class TmdbClient {
     public TmdbModels.Tv tv(long tvId, String language) {
         return get(uri -> withAuth(uri.path("/tv/{id}")
                 .queryParam("language", language)
-                .queryParam("append_to_response", "credits,external_ids")).build(tvId), TmdbModels.Tv.class, "tv " + tvId);
+                .queryParam("append_to_response", "credits,external_ids,videos")
+                .queryParam("include_video_language", VIDEO_LANGUAGES)).build(tvId), TmdbModels.Tv.class, "tv " + tvId);
     }
 
     public TmdbModels.Season tvSeason(long tvId, int seasonNo, String language) {

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ApiError } from '@/api/client'
 import { fmtNumber } from '@/lib/format'
 import { settings } from '@/lib/settings'
+import { useSignedIn } from '@/lib/signedIn'
 
 export function Card({ title, sub, actions, children, className = '' }: {
   title?: ReactNode
@@ -94,9 +95,26 @@ function TokenForm() {
         void queryClient.invalidateQueries()
       }}
     >
-      <input className="search-box" type="password" autoComplete="off" placeholder="운영 토큰 붙여 넣기" aria-label="운영 토큰" value={token} onChange={(event) => setToken(event.target.value)} />
-      <button className="btn primary sm" type="submit" disabled={!token.trim()}>토큰 저장</button>
+      <input className="search-box" type="password" autoComplete="off" placeholder="운영 열쇠 붙여 넣기" aria-label="운영 열쇠" value={token} onChange={(event) => setToken(event.target.value)} />
+      <button className="btn primary sm" type="submit" disabled={!token.trim()}>저장</button>
     </form>
+  )
+}
+
+function SignInNotice() {
+  const signedIn = useSignedIn()
+  if (!signedIn) {
+    return (
+      <Notice tone="info" title="로그인하면 볼 수 있습니다" actions={<Link className="btn primary sm" to="/bo/login">로그인</Link>}>
+        운영 화면은 로그인한 사람만 볼 수 있습니다.
+      </Notice>
+    )
+  }
+  return (
+    <Notice tone="warn" title={settings.adminToken() ? '운영 열쇠가 맞지 않거나 기간이 끝났습니다' : '운영 열쇠가 필요합니다'}>
+      관리자에게 받은 운영 열쇠를 아래 칸에 넣어 주세요. 운영 열쇠가 없으면 관리자에게 요청하세요.
+      <TokenForm />
+    </Notice>
   )
 }
 
@@ -104,23 +122,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   if (error instanceof ApiError) {
     if (error.code === 'M005') {
       return (
-        <Notice tone="warn" title="아직 신규 메타로 읽기를 전환하지 않았습니다"
+        <Notice tone="warn" title="작품 목록을 아직 열지 않았습니다"
           actions={<Link className="btn primary sm" to="/migration">이관 화면으로</Link>}>
-          작품 목록은 옮긴 자료를 맞춰 봐서 문제가 0건이고 화면이 새 시스템을 쓰도록 바꾼 뒤에 열립니다. 이관 화면에서 옮기기, 맞춰 보기, 새 시스템으로 바꾸기를 먼저 하세요.
+          자료를 다 옮기고 맞춰 본 뒤 문제가 없으면 열립니다. 이관 화면에서 옮기기, 맞춰 보기, 새 시스템으로 바꾸기를 차례로 하세요.
         </Notice>
       )
     }
     if (error.code === 'C401') {
       return (
-        <Notice tone="warn" title={settings.adminToken() ? '운영 토큰이 맞지 않거나 기간이 끝났습니다' : '운영 토큰이 필요합니다'}>
-          운영 기능은 관리자가 발급한 운영 토큰이 있어야 쓸 수 있습니다. 받은 토큰을 아래 칸에 넣어 주세요. 토큰이 없으면 관리자에게 요청하세요.
-          <TokenForm />
-        </Notice>
+        <SignInNotice />
       )
     }
     return (
-      <Notice tone="bad" title={`[${error.code}] ${error.message}`} actions={onRetry && <button className="btn sm" onClick={onRetry}>다시 시도</button>}>
-        {error.detail}
+      <Notice tone="bad" title={error.message} actions={onRetry && <button className="btn sm" onClick={onRetry}>다시 시도</button>}>
+        잠시 뒤 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.
       </Notice>
     )
   }

@@ -358,6 +358,13 @@ export interface TmdbTitle {
   seasons: number | null
   episodes: number | null
   networks: string[]
+  trailers: TmdbTrailer[]
+}
+
+export interface TmdbTrailer {
+  name: string
+  youtubeKey: string
+  language: string | null
 }
 
 export interface TmdbCandidate {

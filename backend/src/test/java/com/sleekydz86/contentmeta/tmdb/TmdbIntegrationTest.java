@@ -50,7 +50,11 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
         return new TmdbModels.Tv(GOT, name, "Game of Thrones", overview, null, posterPath, "/backdrop.jpg", "2011-04-17",
                 List.of(60), 8, 73, 8.5, 25000, List.of(new TmdbModels.Genre(18, "드라마")), null, "Ended",
                 List.of(new TmdbModels.Named(9813L, "David Benioff")), List.of(new TmdbModels.Named(49L, "HBO")),
-                new TmdbModels.ExternalIds("tt0944947"), credits);
+                new TmdbModels.ExternalIds("tt0944947"), credits,
+                new TmdbModels.Videos(List.of(
+                        new TmdbModels.Video("Official Trailer", "en-key", "YouTube", "Trailer", "en", true),
+                        new TmdbModels.Video("메인 예고편", "ko-key", "YouTube", "Trailer", "ko", true),
+                        new TmdbModels.Video("Behind", "bts-key", "YouTube", "Featurette", "en", true))));
     }
 
     @Test
@@ -98,6 +102,7 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
         assertEquals("Jon Snow", view.cast().getFirst().character());
         assertEquals("tt0944947", view.imdbId());
         assertEquals(73, (int) view.episodes());
+        assertEquals(List.of("ko-key", "en-key"), view.trailers().stream().map(TmdbViews.Trailer::youtubeKey).toList());
         verify(tmdbClient, times(1)).tv(GOT, "ko-KR");
     }
 

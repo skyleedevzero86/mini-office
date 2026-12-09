@@ -47,8 +47,7 @@ export function Layout() {
   const parentPath = location.pathname.startsWith('/titles/') ? '/titles' : location.pathname.startsWith('/migration/') ? '/migration' : location.pathname
   const group = nav.find((g) => g.items.some((item) => item.to === parentPath))
   const crumbs = [
-    'Home',
-    'content-meta',
+    '처음',
     ...(group ? [group.group] : []),
     ...(parentPath !== location.pathname ? [titles[parentPath]] : []),
     pageTitle,

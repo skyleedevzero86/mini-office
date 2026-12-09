@@ -38,6 +38,7 @@ public class TmdbService {
 
     private static final String DETAIL_LANGUAGE_EN = "en-US";
     private static final int CAST_LIMIT = 12;
+    private static final int TRAILER_LIMIT = 5;
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
     private static final int MAX_SEASON = 999;
@@ -244,7 +245,7 @@ public class TmdbService {
                 client.imageUrl(movie.backdropPath(), "w1280"), blankToNull(movie.releaseDate()), movie.runtime(),
                 movie.voteAverage(), movie.voteCount(), genreNames(movie.genres()), directors(credits), cast(credits),
                 blankToNull(movie.imdbId()), blankToNull(movie.homepage()), "https://www.themoviedb.org/movie/" + movie.id(),
-                movie.status(), null, null, List.of());
+                movie.status(), null, null, List.of(), trailers(movie.videos()));
     }
 
     private TmdbViews.Title toView(TmdbModels.Tv tv) {
@@ -257,7 +258,30 @@ public class TmdbService {
                 client.imageUrl(tv.backdropPath(), "w1280"), blankToNull(tv.firstAirDate()), runtime,
                 tv.voteAverage(), tv.voteCount(), genreNames(tv.genres()), creators.isEmpty() ? directors(credits) : creators,
                 cast(credits), tv.externalIds() == null ? null : blankToNull(tv.externalIds().imdbId()), blankToNull(tv.homepage()),
-                "https://www.themoviedb.org/tv/" + tv.id(), tv.status(), tv.numberOfSeasons(), tv.numberOfEpisodes(), networks);
+                "https://www.themoviedb.org/tv/" + tv.id(), tv.status(), tv.numberOfSeasons(), tv.numberOfEpisodes(), networks,
+                trailers(tv.videos()));
+    }
+
+    private static List<TmdbViews.Trailer> trailers(TmdbModels.Videos videos) {
+        if (videos == null || videos.results() == null) {
+            return List.of();
+        }
+        return videos.results().stream()
+                .filter(video -> "YouTube".equals(video.site()) && video.key() != null && !video.key().isBlank())
+                .filter(video -> "Trailer".equals(video.type()) || "Teaser".equals(video.type()))
+                .sorted(Comparator.comparingInt(TmdbService::languageRank)
+                        .thenComparing(video -> !Boolean.TRUE.equals(video.official()))
+                        .thenComparing(video -> !"Trailer".equals(video.type())))
+                .limit(TRAILER_LIMIT)
+                .map(video -> new TmdbViews.Trailer(video.name(), video.key(), blankToNull(video.language())))
+                .toList();
+    }
+
+    private static int languageRank(TmdbModels.Video video) {
+        if ("ko".equals(video.language())) {
+            return 0;
+        }
+        return "en".equals(video.language()) ? 1 : 2;
     }
 
     private static List<String> genreNames(List<TmdbModels.Genre> genres) {

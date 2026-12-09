@@ -95,7 +95,7 @@ export function MigrationPage() {
             </select>
           </label>
           <label className="field" style={{ width: 130 }}>
-            <span>한 번에 옮길 건수 (1~5000)</span>
+            <span>한 번에 옮길 건수</span>
             <input type="number" min={1} max={5000} value={batchSize} onChange={(e) => setBatchSize(Number(e.target.value))} />
           </label>
           <label className="field" style={{ flex: '1 1 220px' }}>
