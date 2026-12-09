@@ -6,4 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 public interface TmdbMapper {
 
     void callTitleTmdbApply(TmdbApplyCall call);
+
+    void callTitleTmdbCreditApply(TmdbCreditCall call);
 }

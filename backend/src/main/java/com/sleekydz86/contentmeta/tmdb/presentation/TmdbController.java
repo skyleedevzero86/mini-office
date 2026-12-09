@@ -138,6 +138,31 @@ public class TmdbController {
     }
 
     @Operation(
+            summary = "TMDB 출연진 저장",
+            description = "작품에 연결된 TMDB의 배우, 감독, 작가, 기획, 그 밖의 제작진을 받아 TMDB 출연진 표에 저장합니다. "
+                    + "영화는 상세에 붙은 출연진을, 시리즈는 모든 시즌을 합친 출연진을 씁니다. TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고 저장만 프로시저 sp_title_tmdb_credit_apply 하나가 합니다. "
+                    + "사람은 TMDB 인물 번호로 가르고 이름만 같은 예전 인물과는 합치지 않습니다. 한 사람의 여러 배역과 여러 일을 모두 남깁니다. "
+                    + "작품의 TMDB 출연진을 통째로 바꾸므로 여러 번 불러도 결과가 같고, 예전 자료의 출연진은 건드리지 않습니다. 배우는 앞에서 200명까지, 전체는 500줄까지 저장합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "받은 줄 수와 저장한 줄 수입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없거나 D002 TMDB 연결이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 프로시저가 거절하면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않으면 납니다. 이때 데이터베이스는 바뀌지 않습니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/{titleId}/credits")
+    public TmdbViews.CreditResult applyCredits(
+            @Parameter(description = "출연진을 저장할 작품 번호입니다.", example = "9", required = true)
+            @PathVariable long titleId) {
+        return tmdbService.applyCredits(titleId);
+    }
+
+    @Operation(
             summary = "빠진 회차 찾기",
             description = "작품에 연결된 TMDB_TV 시리즈의 한 시즌 회차와 내부 회차를 견주어, TMDB에는 있는데 내부에 없는 회차를 초안으로 돌려줍니다. "
                     + "X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 작품에 TMDB_TV 연결이 없으면 D002, TMDB 키가 없으면 D001 오류를 냅니다. "

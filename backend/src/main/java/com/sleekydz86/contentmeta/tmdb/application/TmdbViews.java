@@ -99,6 +99,17 @@ public final class TmdbViews {
         }
     }
 
+    @Schema(description = "TMDB 출연진 저장 결과입니다.")
+    public record CreditResult(
+            @Schema(description = "작품 번호입니다.", example = "9")
+            long titleId,
+            @Schema(description = "TMDB에서 받은 줄 수입니다. 한 사람이 배역을 여럿 맡으면 줄도 여럿입니다.", example = "180")
+            int received,
+            @Schema(description = "같은 줄을 합친 뒤 저장한 줄 수입니다.", example = "176")
+            int saved
+    ) {
+    }
+
     @Schema(description = "유튜브 예고편 하나입니다.")
     public record Trailer(
             @Schema(description = "예고편 이름입니다.", example = "공식 예고편")

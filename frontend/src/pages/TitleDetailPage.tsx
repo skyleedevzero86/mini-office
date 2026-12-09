@@ -140,15 +140,25 @@ function TmdbManage({ detail, tmdb }: { detail: TitleDetail; tmdb: TmdbTitle | u
     onError: toast.error,
   })
 
+  const credits = useMutation({
+    mutationFn: () => tmdbApi.applyCredits(t.titleId),
+    onSuccess: (r) => {
+      toast.ok(`출연진 ${r.saved}명분을 저장했습니다`, '배우와 제작진을 사람별로 나눠 저장했습니다.')
+      queryClient.invalidateQueries({ queryKey: ['title', t.titleId] })
+    },
+    onError: toast.error,
+  })
+
   if (!tmdb || !tmdb.configured) return null
   if (tmdb.linked) {
     return (
       <Card title="작품 정보 가져오기">
         <p className="secondary" style={{ marginTop: 0 }}>
-          포스터, IMDb 번호, 영어 제목과 줄거리를 가져와 저장합니다. 원래 제목, 공개일, 상영 시간, 상태는 그대로 둡니다.
+          포스터, IMDb 번호, 영어 제목과 줄거리, 출연진과 제작진을 가져와 저장합니다. 원래 제목, 공개일, 상영 시간, 상태는 그대로 둡니다.
         </p>
         <div className="form-actions">
-          <button className="btn primary" disabled={apply.isPending} onClick={() => apply.mutate()}>{apply.isPending ? '가져오는 중…' : '가져오기'}</button>
+          <button className="btn" disabled={credits.isPending} onClick={() => credits.mutate()}>{credits.isPending ? '가져오는 중…' : '출연진 가져오기'}</button>
+          <button className="btn primary" disabled={apply.isPending} onClick={() => apply.mutate()}>{apply.isPending ? '가져오는 중…' : '정보 가져오기'}</button>
         </div>
       </Card>
     )

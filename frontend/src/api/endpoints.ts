@@ -3,7 +3,8 @@ import type {
   BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, DashboardOverview,
   ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
-  TitleDetail, TitleListItem, TitleSort, TmdbApplyResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
+  TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -74,4 +75,5 @@ export const tmdbApi = {
   search: (type: 'MOVIE' | 'SERIES', query: string, year?: number) =>
     http.get<TmdbCandidate[]>('/api/admin/tmdb/search', { type, query, year }),
   apply: (titleId: number) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`),
+  applyCredits: (titleId: number) => http.post<TmdbCreditResult>(`/api/admin/tmdb/titles/${titleId}/credits`),
 }

@@ -17,4 +17,16 @@
             #{errMsg, mode=INOUT, jdbcType=VARCHAR}
         )}
     </update>
+
+    <update id="callTitleTmdbCreditApply" statementType="CALLABLE">
+        {call sp_title_tmdb_credit_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{credits, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
 </mapper>

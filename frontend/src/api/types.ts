@@ -379,6 +379,12 @@ export interface TmdbCandidate {
   linkedTitleId: number | null
 }
 
+export interface TmdbCreditResult {
+  titleId: number
+  received: number
+  saved: number
+}
+
 export interface TmdbApplyResult {
   titleId: number
   note: string

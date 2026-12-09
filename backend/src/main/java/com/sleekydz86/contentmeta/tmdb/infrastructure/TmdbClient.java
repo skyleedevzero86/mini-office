@@ -57,6 +57,11 @@ public class TmdbClient {
                 .queryParam("include_video_language", VIDEO_LANGUAGES)).build(tvId), TmdbModels.Tv.class, "tv " + tvId);
     }
 
+    public TmdbModels.AggregateCredits tvCredits(long tvId, String language) {
+        return get(uri -> withAuth(uri.path("/tv/{id}/aggregate_credits")
+                .queryParam("language", language)).build(tvId), TmdbModels.AggregateCredits.class, "tv " + tvId + " credits");
+    }
+
     public TmdbModels.Season tvSeason(long tvId, int seasonNo, String language) {
         return get(uri -> withAuth(uri.path("/tv/{id}/season/{season}")
                 .queryParam("language", language)).build(tvId, seasonNo), TmdbModels.Season.class, "tv " + tvId + " season " + seasonNo);

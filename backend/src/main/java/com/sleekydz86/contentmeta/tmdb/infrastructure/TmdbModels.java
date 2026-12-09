@@ -57,6 +57,26 @@ public final class TmdbModels {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AggregateCredits(List<AggregateCast> cast, List<AggregateCrew> crew) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AggregateCast(long id, String name, @JsonProperty("original_name") String originalName, List<CastRole> roles, Integer order) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CastRole(String character, @JsonProperty("episode_count") Integer episodeCount) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AggregateCrew(long id, String name, @JsonProperty("original_name") String originalName, String department, List<CrewJob> jobs) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CrewJob(String job, @JsonProperty("episode_count") Integer episodeCount) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Videos(List<Video> results) {
     }
 

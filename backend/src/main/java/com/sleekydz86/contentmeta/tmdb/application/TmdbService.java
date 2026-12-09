@@ -13,6 +13,8 @@ import com.sleekydz86.contentmeta.global.procedure.WorkerContext;
 import com.sleekydz86.contentmeta.migration.application.ReadSourceSwitch;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbApplyCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbClient;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditCall;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditRow;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbMapper;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbModels;
 import java.time.Duration;
@@ -32,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class TmdbService {
@@ -39,6 +42,10 @@ public class TmdbService {
     private static final String DETAIL_LANGUAGE_EN = "en-US";
     private static final int CAST_LIMIT = 12;
     private static final int TRAILER_LIMIT = 5;
+    private static final int CREDIT_CAST_LIMIT = 200;
+    private static final int CREDIT_LIMIT = 500;
+    private static final Set<String> WRITING_JOBS = Set.of("Screenplay", "Writer", "Story", "Novel", "Teleplay", "Author", "Original Story", "Original Concept");
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
     private static final int MAX_SEASON = 999;
@@ -185,6 +192,105 @@ public class TmdbService {
             call.verify();
         });
         return new TmdbViews.ApplyResult(titleId, call.getNote(), posterPath, blankToNull(imdbId));
+    }
+
+    public TmdbViews.CreditResult applyCredits(long titleId) {
+        requireTitle(titleId);
+        ExternalIdRow link = tmdbLink(titleId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "title_id=" + titleId));
+        long tmdbId = Long.parseLong(link.getExternalId());
+        List<TmdbCreditRow> rows = "TMDB_TV".equals(link.getProvider()) ? tvCreditRows(tmdbId) : movieCreditRows(tmdbId);
+
+        Worker worker = WorkerContext.current();
+        TmdbCreditCall call = new TmdbCreditCall(worker.name(), worker.ip(), titleId, JSON.writeValueAsString(rows));
+        transactionTemplate.executeWithoutResult(status -> {
+            tmdbMapper.callTitleTmdbCreditApply(call);
+            call.verify();
+        });
+        int saved = call.getCount() == null ? 0 : call.getCount();
+        log.info("TMDB 출연진 저장 작품 {} 받은 줄 {} 저장한 줄 {}", titleId, rows.size(), saved);
+        return new TmdbViews.CreditResult(titleId, rows.size(), saved);
+    }
+
+    private List<TmdbCreditRow> movieCreditRows(long tmdbId) {
+        TmdbModels.Movie movie = cached("movie:" + tmdbId + ":" + properties.language(), () -> client.movie(tmdbId, properties.language()));
+        List<TmdbCreditRow> rows = new ArrayList<>();
+        TmdbModels.Credits credits = movie.credits();
+        if (credits == null) {
+            return rows;
+        }
+        if (credits.cast() != null) {
+            credits.cast().stream().limit(CREDIT_CAST_LIMIT).forEach(cast -> rows.add(new TmdbCreditRow(
+                    cast.id(), cast.name(), null, "CAST", "Acting", "", blankToEmpty(cast.character()), null, cast.order())));
+        }
+        if (credits.crew() != null) {
+            int order = 0;
+            for (TmdbModels.Crew crew : credits.crew()) {
+                rows.add(new TmdbCreditRow(crew.id(), crew.name(), null, crewRole(crew.job()), blankToEmpty(crew.department()),
+                        blankToEmpty(crew.job()), "", null, order++));
+            }
+        }
+        return limitCredits(rows);
+    }
+
+    private List<TmdbCreditRow> tvCreditRows(long tmdbId) {
+        TmdbModels.Tv tv = cached("tv:" + tmdbId + ":" + properties.language(), () -> client.tv(tmdbId, properties.language()));
+        TmdbModels.AggregateCredits credits = cached("tv-credits:" + tmdbId + ":" + properties.language(),
+                () -> client.tvCredits(tmdbId, properties.language()));
+        List<TmdbCreditRow> rows = new ArrayList<>();
+        if (tv.createdBy() != null) {
+            int order = 0;
+            for (TmdbModels.Named creator : tv.createdBy()) {
+                rows.add(new TmdbCreditRow(creator.id(), creator.name(), null, "CREATOR", "Creator", "Creator", "", null, order++));
+            }
+        }
+        if (credits == null) {
+            return limitCredits(rows);
+        }
+        if (credits.cast() != null) {
+            credits.cast().stream().limit(CREDIT_CAST_LIMIT).forEach(cast -> {
+                List<TmdbModels.CastRole> roles = cast.roles() == null || cast.roles().isEmpty()
+                        ? List.of(new TmdbModels.CastRole("", null)) : cast.roles();
+                for (TmdbModels.CastRole role : roles) {
+                    rows.add(new TmdbCreditRow(cast.id(), cast.name(), cast.originalName(), "CAST", "Acting", "",
+                            blankToEmpty(role.character()), role.episodeCount(), cast.order() == null ? 9999 : cast.order()));
+                }
+            });
+        }
+        if (credits.crew() != null) {
+            int order = 0;
+            for (TmdbModels.AggregateCrew crew : credits.crew()) {
+                List<TmdbModels.CrewJob> jobs = crew.jobs() == null || crew.jobs().isEmpty() ? List.of(new TmdbModels.CrewJob("", null)) : crew.jobs();
+                for (TmdbModels.CrewJob job : jobs) {
+                    rows.add(new TmdbCreditRow(crew.id(), crew.name(), crew.originalName(), crewRole(job.job()),
+                            blankToEmpty(crew.department()), blankToEmpty(job.job()), "", job.episodeCount(), order));
+                }
+                order++;
+            }
+        }
+        return limitCredits(rows);
+    }
+
+    private static List<TmdbCreditRow> limitCredits(List<TmdbCreditRow> rows) {
+        List<TmdbCreditRow> kept = rows.stream().filter(row -> !"CREW".equals(row.role())).limit(CREDIT_LIMIT).toList();
+        int room = CREDIT_LIMIT - kept.size();
+        List<TmdbCreditRow> result = new ArrayList<>(kept);
+        rows.stream().filter(row -> "CREW".equals(row.role())).limit(Math.max(room, 0)).forEach(result::add);
+        return result;
+    }
+
+    private static String crewRole(String job) {
+        if ("Director".equals(job)) {
+            return "DIRECTOR";
+        }
+        if ("Creator".equals(job)) {
+            return "CREATOR";
+        }
+        return job != null && WRITING_JOBS.contains(job) ? "WRITER" : "CREW";
+    }
+
+    private static String blankToEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 
     public TmdbViews.EpisodeGap episodeGap(long titleId, int seasonNo) {
