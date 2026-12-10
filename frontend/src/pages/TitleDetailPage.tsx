@@ -5,7 +5,7 @@ import { catalogApi, tmdbApi } from '@/api/endpoints'
 import { exploreApi, type ExploreCard, type ExploreVideo } from '@/api/explore'
 import { Carousel } from '@/components/Carousel'
 import { EpisodeBrowser, PosterRow, Section, TrailerModal, bestVideo } from '@/components/Explore'
-import type { Provider, TitleDetail, TmdbRelationView, TmdbTitle, TmdbTrailer } from '@/api/types'
+import type { ApplyField, ApplyPreviewItem, Provider, TitleDetail, TmdbRelationView, TmdbTitle, TmdbTrailer } from '@/api/types'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Poster } from '@/components/ui'
 import { fmtDate, fmtNumber, posterUrl } from '@/lib/format'
@@ -17,6 +17,23 @@ const dotDate = (value: string | null | undefined) => (value ? value.replaceAll(
 type Linked = TmdbTitle | null
 
 const SLIDE_MS = 4000
+
+const applyActionLabel: Record<ApplyPreviewItem['action'], string> = {
+  CHANGE: '바뀜',
+  SAME: '같음',
+  KEEP: '지킴',
+  BLOCKED: '막힘',
+  NONE: 'TMDB 값 없음',
+}
+
+function ApplyValue({ field, value }: { field: ApplyField; value: string | null }) {
+  if (!value) return <span className="muted">없음</span>
+  if (field === 'POSTER') {
+    const url = posterUrl(value, 92)
+    return url ? <img className="apply-poster" src={url} alt="" /> : <span>{value}</span>
+  }
+  return <span className="apply-text">{value}</span>
+}
 
 function relationCards(rows: TmdbRelationView[], type: TmdbRelationView['relationType']): ExploreCard[] {
   return rows.filter((r) => r.relationType === type).map((r) => ({
@@ -192,10 +209,18 @@ function TmdbManage({ detail, tmdb }: { detail: TitleDetail; tmdb: TmdbTitle | u
     },
     onError: toast.error,
   })
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [chosen, setChosen] = useState<ApplyField[]>([])
+  const preview = useQuery({ queryKey: ['apply-preview', t.titleId], queryFn: () => tmdbApi.applyPreview(t.titleId), enabled: previewOpen, retry: false, staleTime: 0 })
+  useEffect(() => {
+    if (preview.data) setChosen(preview.data.items.filter((i) => i.action === 'CHANGE').map((i) => i.field))
+  }, [preview.data])
   const apply = useMutation({
-    mutationFn: () => tmdbApi.apply(t.titleId),
+    mutationFn: () => tmdbApi.apply(t.titleId, chosen),
     onSuccess: () => {
-      toast.ok('포스터와 영어 제목, 줄거리를 가져왔습니다')
+      setPreviewOpen(false)
+      queryClient.removeQueries({ queryKey: ['apply-preview', t.titleId] })
+      toast.ok('고른 항목을 반영했습니다')
       queryClient.invalidateQueries({ queryKey: ['title', t.titleId] })
       queryClient.invalidateQueries({ queryKey: ['titles'] })
     },
@@ -220,8 +245,48 @@ function TmdbManage({ detail, tmdb }: { detail: TitleDetail; tmdb: TmdbTitle | u
         </p>
         <div className="form-actions">
           <button className="btn" disabled={credits.isPending} onClick={() => credits.mutate()}>{credits.isPending ? '가져오는 중…' : '출연진 가져오기'}</button>
-          <button className="btn primary" disabled={apply.isPending} onClick={() => apply.mutate()}>{apply.isPending ? '가져오는 중…' : '정보 가져오기'}</button>
+          <button className="btn primary" onClick={() => setPreviewOpen(true)}>정보 가져오기</button>
         </div>
+        {previewOpen && (
+          <div className="trailer-backdrop" role="dialog" aria-modal="true" aria-label="TMDB 반영 미리 보기" onClick={() => setPreviewOpen(false)}>
+            <div className="apply-box" onClick={(e) => e.stopPropagation()}>
+              <div className="trailer-head">
+                <b>반영 전에 바뀌는 내용을 확인하세요</b>
+                <button type="button" className="trailer-close" onClick={() => setPreviewOpen(false)} aria-label="닫기">✕</button>
+              </div>
+              {preview.isPending ? <Loading /> : preview.isError ? <ErrorState error={preview.error} onRetry={() => preview.refetch()} /> : (
+                <>
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th scope="col">반영</th><th scope="col">항목</th><th scope="col">지금 값</th><th scope="col">TMDB 값</th><th scope="col">결과</th></tr></thead>
+                      <tbody>{preview.data.items.map((item) => (
+                        <tr key={item.field}>
+                          <td>
+                            <input type="checkbox" aria-label={`${item.label} 반영`} disabled={item.action !== 'CHANGE'} checked={chosen.includes(item.field)}
+                              onChange={(e) => setChosen((prev) => e.target.checked ? [...prev, item.field] : prev.filter((f) => f !== item.field))} />
+                          </td>
+                          <td>{item.label}</td>
+                          <td><ApplyValue field={item.field} value={item.current} /></td>
+                          <td><ApplyValue field={item.field} value={item.tmdb} /></td>
+                          <td>
+                            <Badge tone={item.action === 'CHANGE' ? 'warn' : item.action === 'BLOCKED' ? 'bad' : 'plain'}>{applyActionLabel[item.action]}</Badge>
+                            <div className="muted">{item.reason}</div>
+                          </td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <div className="form-actions">
+                    <button className="btn" onClick={() => setPreviewOpen(false)}>닫기</button>
+                    <button className="btn primary" disabled={apply.isPending || chosen.length === 0} onClick={() => apply.mutate()}>
+                      {apply.isPending ? '반영하는 중…' : `고른 ${chosen.length}개 반영`}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </Card>
     )
   }
@@ -290,7 +355,7 @@ function LinkManage({ detail }: { detail: TitleDetail }) {
       {detail.externalIds.length === 0 ? <Empty>이어 둔 사이트가 없습니다</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>사이트</th><th>번호</th><th>이은 방법</th><th>확인</th></tr></thead>
+            <thead><tr><th scope="col">사이트</th><th scope="col">번호</th><th scope="col">이은 방법</th><th scope="col">확인</th></tr></thead>
             <tbody>
               {detail.externalIds.map((e) => {
                 const href = providerLink(e.provider, e.externalId)
@@ -356,7 +421,7 @@ function NameManage({ detail }: { detail: TitleDetail }) {
     <Card title="나라별 제목과 줄거리" sub="직접 고친 내용은 다른 곳에서 가져온 내용으로 덮이지 않습니다.">
       <div className="table-wrap">
         <table>
-          <thead><tr><th>언어</th><th>제목</th><th>줄거리</th><th>어디서 왔나</th><th /></tr></thead>
+          <thead><tr><th scope="col">언어</th><th scope="col">제목</th><th scope="col">줄거리</th><th scope="col">어디서 왔나</th><th scope="col" aria-label="할 일" /></tr></thead>
           <tbody>
             {detail.localizations.map((l) => (
               <tr key={l.langCode}>

@@ -5,6 +5,7 @@ import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeCudCall;
 import com.sleekydz86.contentmeta.catalog.infrastructure.ExternalIdCudCall;
 import com.sleekydz86.contentmeta.catalog.infrastructure.LocalizationCudCall;
 import com.sleekydz86.contentmeta.catalog.infrastructure.PersonMatchCall;
+import com.sleekydz86.contentmeta.catalog.infrastructure.DuplicateTitleRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.PersonReviewRow;
 import com.sleekydz86.contentmeta.global.error.BusinessException;
 import com.sleekydz86.contentmeta.global.error.ErrorCode;
@@ -55,6 +56,10 @@ public class CatalogEditService {
         PersonMatchCall call = new PersonMatchCall(worker.name(), worker.ip(), command.legacyPersonId(), command.tmdbPersonId(), decision);
         mapper.personMatchReview(call);
         call.verify();
+    }
+
+    public List<DuplicateTitleRow> duplicateTitles(int limit) {
+        return mapper.findDuplicateTitles(Math.clamp(limit, 1, 500));
     }
 
     public List<PersonReviewRow> personReviews(String status, int limit) {

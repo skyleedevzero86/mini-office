@@ -1,10 +1,11 @@
 import { http } from './client'
 import type {
+  ApplyField, ApplyPreview,
   BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview,
   ExternalIdCommand, GenreRow, PersonMatchCommand, PersonReviewRow, PersonReviewStatus, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
-  CreditCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  CreditCollectProgress, PersonCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -77,9 +78,12 @@ export const tmdbApi = {
   title: (titleId: number) => http.get<TmdbTitle>(`/api/catalog/titles/${titleId}/tmdb`),
   search: (type: 'MOVIE' | 'SERIES', query: string, year?: number) =>
     http.get<TmdbCandidate[]>('/api/admin/tmdb/search', { type, query, year }),
-  apply: (titleId: number) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`),
+  apply: (titleId: number, fields?: ApplyField[]) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`, { fields: fields?.join(',') }),
+  applyPreview: (titleId: number) => http.get<ApplyPreview>(`/api/admin/tmdb/titles/${titleId}/apply-preview`),
   applyCredits: (titleId: number) => http.post<TmdbCreditResult>(`/api/admin/tmdb/titles/${titleId}/credits`),
   relationCandidates: (limit = 50) => http.get<RelationCandidateRow[]>('/api/admin/tmdb/relation-candidates', { limit }),
   collectProgress: () => http.get<CreditCollectProgress>('/api/admin/tmdb/credits'),
   startCollect: (onlyMissing: boolean) => http.post<CreditCollectProgress>('/api/admin/tmdb/credits', { onlyMissing, limit: 200 }),
+  personCollectProgress: () => http.get<PersonCollectProgress>('/api/admin/tmdb/people/profiles'),
+  startPersonCollect: (onlyMissing: boolean) => http.post<PersonCollectProgress>('/api/admin/tmdb/people/profiles', { onlyMissing, limit: 2000 }),
 }

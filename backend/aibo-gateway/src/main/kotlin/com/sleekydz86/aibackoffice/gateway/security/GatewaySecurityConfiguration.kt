@@ -64,6 +64,7 @@ class GatewaySecurityConfiguration {
                 "/api/content/admin/catalog/episodes",
                 "/api/content/admin/catalog/external-ids",
                 "/api/content/admin/catalog/localizations",
+                "/api/content/admin/tmdb/titles/*/apply-revert",
             ).denyAll()
             exchanges.pathMatchers(HttpMethod.GET, "/api/content/**").hasAuthority(Permissions.CONTENT_READ)
             exchanges.pathMatchers("/api/content/**").hasAuthority(Permissions.CONTENT_WRITE)

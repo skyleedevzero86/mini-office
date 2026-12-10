@@ -47,6 +47,8 @@ public interface CatalogMapper {
 
     void externalIdCud(ExternalIdCudCall call);
 
+    List<DuplicateTitleRow> findDuplicateTitles(@Param("limit") int limit);
+
     List<PersonReviewRow> findPersonReviews(@Param("status") String status, @Param("limit") int limit);
 
     void personMatchReview(PersonMatchCall call);

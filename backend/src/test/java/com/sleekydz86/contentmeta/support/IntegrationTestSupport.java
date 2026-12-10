@@ -25,7 +25,7 @@ import org.testcontainers.mysql.MySQLContainer;
 public abstract class IntegrationTestSupport {
 
     private static final List<String> RESET_TABLES = List.of(
-            "content_person_match", "content_tmdb_relation", "content_tmdb_credit", "content_episode", "content_season", "content_credit", "content_person", "content_localization",
+            "content_person_match", "content_person_work", "content_tmdb_relation", "content_tmdb_credit", "content_episode", "content_season", "content_credit", "content_person", "content_localization",
             "content_title_region", "content_title_country", "content_title_genre", "content_external_id", "content_title",
             "migration_issue", "migration_work_key", "migration_verify", "migration_run", "legacy_change_log",
             "dq_result", "batch_job_run", "operator_token", "work_log", "movies", "MergedTVShow", "cartoon_video");

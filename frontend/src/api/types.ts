@@ -452,6 +452,19 @@ export interface TmdbCandidate {
   linkedTitleId: number | null
 }
 
+export interface PersonCollectProgress {
+  status: 'IDLE' | 'RUNNING' | 'DONE' | 'FAILED'
+  onlyMissing: boolean
+  total: number
+  done: number
+  succeeded: number
+  savedWorks: number
+  failed: { tmdbPersonId: number; reason: string }[]
+  startedAt: string | null
+  finishedAt: string | null
+  message: string | null
+}
+
 export interface CreditCollectProgress {
   status: 'IDLE' | 'RUNNING' | 'DONE' | 'FAILED'
   onlyMissing: boolean
@@ -470,6 +483,24 @@ export interface TmdbCreditResult {
   titleId: number
   received: number
   saved: number
+}
+
+export type ApplyField = 'POSTER' | 'IMDB' | 'EN_LOCALIZATION'
+
+export interface ApplyPreviewItem {
+  field: ApplyField
+  label: string
+  current: string | null
+  tmdb: string | null
+  action: 'CHANGE' | 'SAME' | 'KEEP' | 'BLOCKED' | 'NONE'
+  reason: string
+}
+
+export interface ApplyPreview {
+  titleId: number
+  provider: string
+  tmdbId: number
+  items: ApplyPreviewItem[]
 }
 
 export interface TmdbApplyResult {

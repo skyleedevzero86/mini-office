@@ -150,13 +150,13 @@ export function TitleListPage() {
             <table>
               <thead>
                 <tr>
-                  <th>작품</th><th>유형</th><th>공개일</th><th>상태</th><th className="num">평점</th>
-                  <th>장르</th><th>이어 둔 사이트</th><th className="num">시즌</th>
+                  <th scope="col">작품</th><th scope="col">유형</th><th scope="col">공개일</th><th scope="col">상태</th><th scope="col" className="num">평점</th>
+                  <th scope="col">장르</th><th scope="col">이어 둔 사이트</th><th scope="col" className="num">시즌</th>
                 </tr>
               </thead>
               <tbody>
                 {list.data.items.map((t) => (
-                  <tr key={t.titleId} className="clickable" onClick={() => navigate(`/titles/${t.titleId}`)}>
+                  <tr key={t.titleId} className="clickable" onClick={() => navigate(`/titles/${t.titleId}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/titles/${t.titleId}`) }}>
                     <td>
                       <div className="title-cell">
                         <Poster url={posterUrl(t.posterPath, 92)} alt={t.displayTitle} small />

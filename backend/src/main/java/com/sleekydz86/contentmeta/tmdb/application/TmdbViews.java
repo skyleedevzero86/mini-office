@@ -151,6 +151,87 @@ public final class TmdbViews {
     ) {
     }
 
+    @Schema(description = "TMDB 인물 정보를 뒤에서 한꺼번에 받는 작업의 진행 상황입니다.")
+    public record PersonCollectProgress(
+            @Schema(description = "IDLE 한 번도 돌리지 않음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING")
+            String status,
+            @Schema(description = "아직 받지 않은 인물만 골랐으면 true입니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "고른 인물 수입니다.", example = "300")
+            int total,
+            @Schema(description = "처리한 인물 수입니다.", example = "120")
+            int done,
+            @Schema(description = "저장에 성공한 인물 수입니다.", example = "118")
+            int succeeded,
+            @Schema(description = "저장한 출연작 줄 수입니다.", example = "5400")
+            int savedWorks,
+            @Schema(description = "실패한 인물과 사유입니다.")
+            List<PersonCollectFailure> failed,
+            @Schema(description = "시작한 때입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈췄을 때 사유입니다.", nullable = true)
+            String message
+    ) {
+        public static PersonCollectProgress idle() {
+            return new PersonCollectProgress("IDLE", true, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "TMDB 인물 정보를 받지 못한 인물 하나입니다.")
+    public record PersonCollectFailure(
+            @Schema(description = "TMDB 인물 번호입니다.", example = "1253360")
+            long tmdbPersonId,
+            @Schema(description = "실패 사유입니다.")
+            String reason
+    ) {
+    }
+
+    @Schema(description = "TMDB 인물 정보를 저장한 결과입니다.")
+    public record PersonProfileResult(
+            @Schema(description = "TMDB 인물 번호입니다.", example = "1253360")
+            long tmdbPersonId,
+            @Schema(description = "TMDB 인물 이름입니다.", example = "손석구")
+            String name,
+            @Schema(description = "저장한 출연작과 제작 참여작 줄 수입니다.", example = "42")
+            int savedWorks,
+            @Schema(description = "저장 내역입니다. 소개 저장, IMDb 번호 연결이나 건너뜀, 출연작 줄 수가 들어갑니다.")
+            String note
+    ) {
+    }
+
+    @Schema(description = "TMDB 반영 전에 항목마다 지금 값과 TMDB 값을 견준 결과입니다.")
+    public record ApplyPreview(
+            @Schema(description = "작품 번호입니다.", example = "9")
+            long titleId,
+            @Schema(description = "연결된 TMDB 종류입니다.", example = "TMDB_TV")
+            String provider,
+            @Schema(description = "연결된 TMDB 번호입니다.", example = "1399")
+            long tmdbId,
+            @Schema(description = "포스터, IMDb 번호, 영어 제목과 줄거리 세 항목입니다.")
+            List<PreviewItem> items
+    ) {
+    }
+
+    @Schema(description = "반영할 항목 하나의 바꾸기 전과 후입니다.")
+    public record PreviewItem(
+            @Schema(description = "항목 이름입니다. 반영할 때 fields 에 이 값을 넣습니다.", example = "POSTER", allowableValues = {"POSTER", "IMDB", "EN_LOCALIZATION"})
+            String field,
+            @Schema(description = "화면에 보일 항목 이름입니다.", example = "포스터")
+            String label,
+            @Schema(description = "지금 값입니다. 없으면 null입니다. 영어 제목과 줄거리는 줄바꿈으로 이어 붙입니다.", nullable = true)
+            String current,
+            @Schema(description = "TMDB 값입니다. 없으면 null입니다.", nullable = true)
+            String tmdb,
+            @Schema(description = "CHANGE 반영하면 바뀜, SAME 같음, KEEP 지키는 값이라 바꾸지 않음, BLOCKED 다른 작품과 겹쳐 못 바꿈, NONE TMDB 값 없음입니다.",
+                    example = "CHANGE", allowableValues = {"CHANGE", "SAME", "KEEP", "BLOCKED", "NONE"})
+            String action,
+            @Schema(description = "결과를 풀어 쓴 말입니다.", example = "포스터를 바꿉니다.")
+            String reason
+    ) {
+    }
+
     @Schema(description = "유튜브 예고편 하나입니다.")
     public record Trailer(
             @Schema(description = "예고편 이름입니다.", example = "공식 예고편")

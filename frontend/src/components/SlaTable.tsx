@@ -10,8 +10,8 @@ export function SlaTable({ rows }: { rows: SlaFreshnessRow[] }) {
       <table>
         <thead>
           <tr>
-            <th>작업</th><th>제때 돌았는지</th><th>마지막 성공</th><th className="num">경과</th>
-            <th className="num">허용 간격</th><th className="num">24시간 실패</th><th className="num">24시간 시간 넘김</th>
+            <th scope="col">작업</th><th scope="col">제때 돌았는지</th><th scope="col">마지막 성공</th><th scope="col" className="num">경과</th>
+            <th scope="col" className="num">허용 간격</th><th scope="col" className="num">24시간 실패</th><th scope="col" className="num">24시간 시간 넘김</th>
           </tr>
         </thead>
         <tbody>

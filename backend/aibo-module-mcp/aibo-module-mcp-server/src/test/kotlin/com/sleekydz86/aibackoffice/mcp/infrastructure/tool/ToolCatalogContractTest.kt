@@ -28,6 +28,10 @@ class ToolCatalogContractTest {
         ContentGetMigrationStatusTool(clients),
         ContentFindMissingEpisodesTool(clients),
         ContentAddMissingEpisodesTool(clients),
+        ContentCompareTmdbTool(clients),
+        ContentGetCoStarsTool(clients),
+        ContentGetPersonCreditsTool(clients),
+        ContentFindDuplicateTitlesTool(clients),
         ScheduleListSlotsTool(clients),
         ScheduleFindConflictsTool(clients),
         ScheduleCreateDraftTool(clients),
@@ -51,13 +55,13 @@ class ToolCatalogContractTest {
 
     private fun seededPolicies(): Map<String, String> {
         val folder = Path.of("../../aibo-module-governance/aibo-module-governance-server/src/main/resources/db/migration")
-        val seeds = listOf("V2__seed.sql", "V4__revert_tool_policy.sql", "V7__urgent_draft_tool_policy.sql", "V8__episode_tool_policy.sql").map { Files.readString(folder.resolve(it)) }
+        val seeds = listOf("V2__seed.sql", "V4__revert_tool_policy.sql", "V7__urgent_draft_tool_policy.sql", "V8__episode_tool_policy.sql", "V9__person_tool_policy.sql", "V10__duplicate_title_tool_policy.sql").map { Files.readString(folder.resolve(it)) }
         val row = Regex("""\('([a-z_]+)',\s*'([a-z]+)',\s*'([A-Z_]+)'""")
         return seeds.flatMap { row.findAll(it).toList() }.associate { it.groupValues[1] to it.groupValues[3] }
     }
 
     @Test
-    @DisplayName("등록한 툴 30개 이름이 governance 툴 정책 기준 데이터와 똑같다")
+    @DisplayName("등록한 툴 34개 이름이 governance 툴 정책 기준 데이터와 똑같다")
     fun namesMatchPolicySeed() {
         // given
         val seeded = seededPolicies()
@@ -66,7 +70,7 @@ class ToolCatalogContractTest {
         val names = ToolCatalog(handlers).all().map { it.definition.name }.toSet()
 
         // then
-        assertEquals(30, names.size)
+        assertEquals(34, names.size)
         assertEquals(seeded.keys, names)
     }
 

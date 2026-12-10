@@ -6,6 +6,7 @@ import com.sleekydz86.contentmeta.catalog.application.ExternalIdCommand;
 import com.sleekydz86.contentmeta.catalog.application.LocalizationCommand;
 import com.sleekydz86.contentmeta.catalog.application.PersonMatchCommand;
 import com.sleekydz86.contentmeta.catalog.application.SeasonEpisodes;
+import com.sleekydz86.contentmeta.catalog.infrastructure.DuplicateTitleRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.PersonReviewRow;
 import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
 import com.sleekydz86.contentmeta.global.error.ApiError;
@@ -38,6 +39,22 @@ public class CatalogAdminController {
 
     public CatalogAdminController(CatalogEditService catalogEditService) {
         this.catalogEditService = catalogEditService;
+    }
+
+    @Operation(
+            summary = "중복일 수 있는 작품",
+            description = "같은 종류이고 띄어쓰기와 대소문자를 빼고 원래 제목이나 한국어 제목이 같으며 공개 연도 차이가 1년 이하인 두 작품을 한 쌍씩 돌려줍니다. "
+                    + "두 작품에 연결된 TMDB 번호도 함께 줍니다. 합치거나 지우지 않고 데이터를 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "작품 쌍 목록입니다. 작품 번호가 작은 쪽이 왼쪽입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/duplicate-titles")
+    public List<DuplicateTitleRow> duplicateTitles(
+            @Parameter(description = "가져올 최대 쌍 수입니다. 1부터 500까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "50")
+            @RequestParam(defaultValue = "50") int limit) {
+        return catalogEditService.duplicateTitles(limit);
     }
 
     @Operation(

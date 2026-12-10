@@ -112,11 +112,11 @@ export function MigrationPage() {
             <div className="table-wrap">
               <table>
                 <thead><tr>
-                  <th className="num">#</th><th>작업 종류</th><th>상태</th><th>설명</th><th className="num">나눈 횟수</th><th className="num">시도</th>
-                  <th className="num">옮기지 못함</th><th className="num">참고</th><th className="num">작품</th><th>시작</th><th className="num">소요</th>
+                  <th scope="col" className="num">#</th><th scope="col">작업 종류</th><th scope="col">상태</th><th scope="col">설명</th><th scope="col" className="num">나눈 횟수</th><th scope="col" className="num">시도</th>
+                  <th scope="col" className="num">옮기지 못함</th><th scope="col" className="num">참고</th><th scope="col" className="num">작품</th><th scope="col">시작</th><th scope="col" className="num">소요</th>
                 </tr></thead>
                 <tbody>{all.slice(page * PAGE, (page + 1) * PAGE).map((r) => (
-                  <tr key={r.runId} className="clickable" onClick={() => navigate(`/migration/${r.runId}`)}>
+                  <tr key={r.runId} className="clickable" onClick={() => navigate(`/migration/${r.runId}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/migration/${r.runId}`) }}>
                     <td className="num mono">{r.runId}</td>
                     <td>{modeLabel[r.mode]}</td>
                     <td><Badge tone={runTone[r.status]}>{runStatusLabel[r.status]}</Badge></td>

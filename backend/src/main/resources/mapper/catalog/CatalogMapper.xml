@@ -214,6 +214,44 @@
          ORDER BY r.relation_type, r.rank_no
     </select>
 
+    <select id="findDuplicateTitles" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.DuplicateTitleRow">
+        SELECT a.title_id AS left_title_id, b.title_id AS right_title_id, a.title_type,
+               a.original_title AS left_original_title, b.original_title AS right_original_title,
+               la.local_title AS left_ko_title, lb.local_title AS right_ko_title,
+               DATE_FORMAT(a.release_date, '%Y-%m-%d') AS left_release_date, DATE_FORMAT(b.release_date, '%Y-%m-%d') AS right_release_date,
+               (SELECT e.external_id FROM content_external_id e
+                 WHERE e.entity_type = 'TITLE' AND e.entity_id = a.title_id AND e.provider IN ('TMDB_MOVIE', 'TMDB_TV') LIMIT 1) AS left_tmdb_id,
+               (SELECT e.external_id FROM content_external_id e
+                 WHERE e.entity_type = 'TITLE' AND e.entity_id = b.title_id AND e.provider IN ('TMDB_MOVIE', 'TMDB_TV') LIMIT 1) AS right_tmdb_id,
+               CASE WHEN LOWER(REPLACE(a.original_title, ' ', '')) = LOWER(REPLACE(b.original_title, ' ', ''))
+                    THEN 'ORIGINAL_TITLE' ELSE 'KOREAN_TITLE' END AS reason
+          FROM (
+                SELECT DISTINCT pair.left_id, pair.right_id
+                  FROM (
+                        WITH norm AS (
+                            SELECT t.title_id, t.title_type,
+                                   LOWER(REPLACE(t.original_title, ' ', '')) AS original_key,
+                                   LOWER(REPLACE(l.local_title, ' ', '')) AS ko_key
+                              FROM content_title t
+                              LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+                             WHERE t.status &lt;&gt; 'DELETED'
+                        )
+                        SELECT x.title_id AS left_id, y.title_id AS right_id
+                          FROM norm x JOIN norm y ON y.original_key = x.original_key AND y.title_type = x.title_type AND y.title_id &gt; x.title_id
+                        UNION ALL
+                        SELECT x.title_id, y.title_id
+                          FROM norm x JOIN norm y ON y.ko_key = x.ko_key AND y.title_type = x.title_type AND y.title_id &gt; x.title_id
+                       ) pair
+               ) p
+          JOIN content_title a ON a.title_id = p.left_id
+          JOIN content_title b ON b.title_id = p.right_id
+          LEFT JOIN content_localization la ON la.title_id = a.title_id AND la.lang_code = 'ko'
+          LEFT JOIN content_localization lb ON lb.title_id = b.title_id AND lb.lang_code = 'ko'
+         WHERE (a.release_date IS NULL OR b.release_date IS NULL OR ABS(CAST(YEAR(a.release_date) AS SIGNED) - CAST(YEAR(b.release_date) AS SIGNED)) &lt;= 1)
+         ORDER BY a.title_id, b.title_id
+         LIMIT #{limit}
+    </select>
+
     <select id="findPersonReviews" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.PersonReviewRow">
         SELECT lp.person_id AS legacy_person_id, lp.person_name AS legacy_name,
                (SELECT SUBSTRING_INDEX(GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) ORDER BY t.title_id SEPARATOR '\n'), '\n', 5)

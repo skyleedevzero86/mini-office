@@ -3,6 +3,7 @@ package com.sleekydz86.contentmeta.tmdb.application;
 import com.sleekydz86.contentmeta.catalog.infrastructure.CatalogMapper;
 import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.ExternalIdRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.LocalizationRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.SeasonRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleRow;
 import com.sleekydz86.contentmeta.global.config.AppProperties;
@@ -13,6 +14,7 @@ import com.sleekydz86.contentmeta.global.procedure.WorkerContext;
 import com.sleekydz86.contentmeta.migration.application.ReadSourceSwitch;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.RelationCandidateRow;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbApplyCall;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbApplyRevertCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbClient;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditRow;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -52,6 +55,10 @@ public class TmdbService {
     private static final Set<String> KEY_CREW_JOBS = Set.of("Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor", "Casting");
     private static final int BULK_CREDIT_LIMIT = 200;
     private static final int RELATION_LIMIT = 20;
+    private static final String FIELD_POSTER = "POSTER";
+    private static final String FIELD_IMDB = "IMDB";
+    private static final String FIELD_EN = "EN_LOCALIZATION";
+    private static final Set<String> APPLY_FIELDS = Set.of(FIELD_POSTER, FIELD_IMDB, FIELD_EN);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
@@ -167,38 +174,139 @@ public class TmdbService {
     }
 
     public TmdbViews.ApplyResult apply(long titleId) {
-        requireTitle(titleId);
-        ExternalIdRow link = tmdbLink(titleId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "title_id=" + titleId));
-        long tmdbId = Long.parseLong(link.getExternalId());
+        return apply(titleId, null);
+    }
 
-        String posterPath;
-        String imdbId;
-        String enTitle;
-        String enOverview;
-        if ("TMDB_TV".equals(link.getProvider())) {
-            TmdbModels.Tv local = cached("tv:" + tmdbId + ":" + properties.language(), () -> client.tv(tmdbId, properties.language()));
-            TmdbModels.Tv english = cached("tv:" + tmdbId + ":" + DETAIL_LANGUAGE_EN, () -> client.tv(tmdbId, DETAIL_LANGUAGE_EN));
-            posterPath = firstNonBlank(local.posterPath(), english.posterPath());
-            imdbId = english.externalIds() == null ? null : english.externalIds().imdbId();
-            enTitle = english.name();
-            enOverview = english.overview();
-        } else {
-            TmdbModels.Movie local = cached("movie:" + tmdbId + ":" + properties.language(), () -> client.movie(tmdbId, properties.language()));
-            TmdbModels.Movie english = cached("movie:" + tmdbId + ":" + DETAIL_LANGUAGE_EN, () -> client.movie(tmdbId, DETAIL_LANGUAGE_EN));
-            posterPath = firstNonBlank(local.posterPath(), english.posterPath());
-            imdbId = english.imdbId();
-            enTitle = english.title();
-            enOverview = english.overview();
-        }
+    public TmdbViews.ApplyResult apply(long titleId, Set<String> fields) {
+        Set<String> chosen = applyFields(fields);
+        ApplyValues values = applyValues(titleId);
+        String posterPath = chosen.contains(FIELD_POSTER) ? values.posterPath() : null;
+        String imdbId = chosen.contains(FIELD_IMDB) ? values.imdbId() : null;
+        String enTitle = chosen.contains(FIELD_EN) ? values.enTitle() : null;
+        String enOverview = chosen.contains(FIELD_EN) ? values.enOverview() : null;
 
         Worker worker = WorkerContext.current();
-        TmdbApplyCall call = new TmdbApplyCall(worker.name(), worker.ip(), titleId, posterPath, blankToNull(imdbId), enTitle, enOverview);
+        TmdbApplyCall call = new TmdbApplyCall(worker.name(), worker.ip(), titleId, posterPath, imdbId, enTitle, enOverview);
         transactionTemplate.executeWithoutResult(status -> {
             tmdbMapper.callTitleTmdbApply(call);
             call.verify();
         });
-        return new TmdbViews.ApplyResult(titleId, call.getNote(), posterPath, blankToNull(imdbId));
+        return new TmdbViews.ApplyResult(titleId, call.getNote(), posterPath, imdbId);
+    }
+
+    public TmdbViews.ApplyResult revertApply(long titleId, ApplyRevertCommand command) {
+        requireTitle(titleId);
+        if (command == null || command.hadPoster() == null || command.hadImdb() == null || command.hadEnglish() == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "반영하기 전에 포스터, IMDb 연결, 영어 현지화가 있었는지 hadPoster, hadImdb, hadEnglish 로 모두 알려 주어야 합니다.");
+        }
+        Worker worker = WorkerContext.current();
+        TmdbApplyRevertCall call = new TmdbApplyRevertCall(worker.name(), worker.ip(), titleId, command.hadPoster(), blankToNull(command.posterPath()),
+                command.hadImdb(), command.hadEnglish(), command.englishTitle(), command.englishOverview(), command.englishSource());
+        transactionTemplate.executeWithoutResult(status -> {
+            tmdbMapper.callTitleTmdbApplyRevert(call);
+            call.verify();
+        });
+        log.info("TMDB 반영 되돌리기 작품 {} 내역 {}", titleId, call.getNote());
+        return new TmdbViews.ApplyResult(titleId, call.getNote(), blankToNull(command.posterPath()), null);
+    }
+
+    public TmdbViews.ApplyPreview applyPreview(long titleId) {
+        ApplyValues values = applyValues(titleId);
+        TitleRow title = catalogMapper.findTitle(titleId);
+        List<ExternalIdRow> externalIds = catalogMapper.findExternalIds("TITLE", titleId);
+        LocalizationRow english = catalogMapper.findLocalizations(titleId).stream()
+                .filter(row -> "en".equals(row.getLangCode())).findFirst().orElse(null);
+        List<TmdbViews.PreviewItem> items = List.of(
+                posterItem(blankToNull(title.getPosterPath()), values.posterPath()),
+                imdbItem(titleId, externalIds, values.imdbId()),
+                englishItem(english, values.enTitle(), values.enOverview()));
+        return new TmdbViews.ApplyPreview(titleId, values.provider(), values.tmdbId(), items);
+    }
+
+    private ApplyValues applyValues(long titleId) {
+        requireTitle(titleId);
+        ExternalIdRow link = tmdbLink(titleId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "title_id=" + titleId));
+        long tmdbId = Long.parseLong(link.getExternalId());
+        if ("TMDB_TV".equals(link.getProvider())) {
+            TmdbModels.Tv local = cached("tv:" + tmdbId + ":" + properties.language(), () -> client.tv(tmdbId, properties.language()));
+            TmdbModels.Tv english = cached("tv:" + tmdbId + ":" + DETAIL_LANGUAGE_EN, () -> client.tv(tmdbId, DETAIL_LANGUAGE_EN));
+            return new ApplyValues(link.getProvider(), tmdbId, blankToNull(firstNonBlank(local.posterPath(), english.posterPath())),
+                    blankToNull(english.externalIds() == null ? null : english.externalIds().imdbId()),
+                    blankToNull(english.name()), blankToNull(english.overview()));
+        }
+        TmdbModels.Movie local = cached("movie:" + tmdbId + ":" + properties.language(), () -> client.movie(tmdbId, properties.language()));
+        TmdbModels.Movie english = cached("movie:" + tmdbId + ":" + DETAIL_LANGUAGE_EN, () -> client.movie(tmdbId, DETAIL_LANGUAGE_EN));
+        return new ApplyValues(link.getProvider(), tmdbId, blankToNull(firstNonBlank(local.posterPath(), english.posterPath())),
+                blankToNull(english.imdbId()), blankToNull(english.title()), blankToNull(english.overview()));
+    }
+
+    private static Set<String> applyFields(Set<String> fields) {
+        if (fields == null || fields.isEmpty()) {
+            return APPLY_FIELDS;
+        }
+        Set<String> chosen = new HashSet<>();
+        for (String field : fields) {
+            String name = field == null ? "" : field.trim().toUpperCase(Locale.ROOT);
+            if (!APPLY_FIELDS.contains(name)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT, "반영 항목은 POSTER, IMDB, EN_LOCALIZATION 가운데에서 고릅니다: " + field);
+            }
+            chosen.add(name);
+        }
+        return chosen;
+    }
+
+    private static TmdbViews.PreviewItem posterItem(String current, String tmdb) {
+        if (tmdb == null) {
+            return new TmdbViews.PreviewItem(FIELD_POSTER, "포스터", current, null, "NONE", "TMDB에 포스터가 없습니다.");
+        }
+        if (tmdb.equals(current)) {
+            return new TmdbViews.PreviewItem(FIELD_POSTER, "포스터", current, tmdb, "SAME", "지금 포스터와 같습니다.");
+        }
+        return new TmdbViews.PreviewItem(FIELD_POSTER, "포스터", current, tmdb, "CHANGE", current == null ? "포스터를 새로 넣습니다." : "포스터를 바꿉니다.");
+    }
+
+    private TmdbViews.PreviewItem imdbItem(long titleId, List<ExternalIdRow> externalIds, String tmdb) {
+        String current = externalIds.stream().filter(row -> "IMDB".equals(row.getProvider())).map(ExternalIdRow::getExternalId).findFirst().orElse(null);
+        if (tmdb == null) {
+            return new TmdbViews.PreviewItem(FIELD_IMDB, "IMDb 번호", current, null, "NONE", "TMDB가 IMDb 번호를 알려 주지 않았습니다.");
+        }
+        if (current != null) {
+            return new TmdbViews.PreviewItem(FIELD_IMDB, "IMDb 번호", current, tmdb, current.equals(tmdb) ? "SAME" : "KEEP",
+                    current.equals(tmdb) ? "지금 번호와 같습니다." : "이미 연결된 번호는 바꾸지 않습니다.");
+        }
+        Long owner = catalogMapper.findTitleIdByExternalId("IMDB", tmdb);
+        if (owner != null && owner != titleId) {
+            return new TmdbViews.PreviewItem(FIELD_IMDB, "IMDb 번호", null, tmdb, "BLOCKED", "이 번호는 작품 " + owner + "번에 이미 연결되어 있습니다.");
+        }
+        return new TmdbViews.PreviewItem(FIELD_IMDB, "IMDb 번호", null, tmdb, "CHANGE", "IMDb 번호를 새로 연결합니다.");
+    }
+
+    private static TmdbViews.PreviewItem englishItem(LocalizationRow english, String tmdbTitle, String tmdbOverview) {
+        String tmdb = tmdbTitle == null ? null : tmdbOverview == null ? tmdbTitle : tmdbTitle + "\n" + tmdbOverview;
+        String current = english == null ? null
+                : english.getOverview() == null ? english.getLocalTitle() : english.getLocalTitle() + "\n" + english.getOverview();
+        if (tmdbTitle == null) {
+            return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", current, null, "NONE", "TMDB에 영어 제목이 없습니다.");
+        }
+        if (english == null) {
+            return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", null, tmdb, "CHANGE", "영어 제목과 줄거리를 새로 넣습니다.");
+        }
+        if ("MANUAL".equals(english.getSource())) {
+            return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", current, tmdb, "KEEP", "운영자가 고친 값은 바꾸지 않습니다.");
+        }
+        if ("LEGACY".equals(english.getSource())) {
+            boolean fill = english.getOverview() == null && tmdbOverview != null;
+            return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", current, tmdb, fill ? "CHANGE" : "KEEP",
+                    fill ? "예전 자료 제목은 두고 비어 있는 줄거리만 채웁니다." : "예전 자료 값은 바꾸지 않습니다.");
+        }
+        if (Objects.equals(current, tmdb)) {
+            return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", current, tmdb, "SAME", "지금 값과 같습니다.");
+        }
+        return new TmdbViews.PreviewItem(FIELD_EN, "영어 제목과 줄거리", current, tmdb, "CHANGE", "TMDB에서 받은 값을 새 값으로 바꿉니다.");
+    }
+
+    private record ApplyValues(String provider, long tmdbId, String posterPath, String imdbId, String enTitle, String enOverview) {
     }
 
     public TmdbViews.CreditResult applyCredits(long titleId) {

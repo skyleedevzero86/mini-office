@@ -9,7 +9,13 @@ public interface TmdbMapper {
 
     void callTitleTmdbApply(TmdbApplyCall call);
 
+    void callTitleTmdbApplyRevert(TmdbApplyRevertCall call);
+
     void callTitleTmdbCreditApply(TmdbCreditCall call);
+
+    void callPersonTmdbProfileApply(PersonProfileCall call);
+
+    List<Long> findTmdbPeopleForProfile(@Param("onlyMissing") boolean onlyMissing, @Param("limit") int limit);
 
     void callTitleTmdbRelationApply(TmdbRelationCall call);
 

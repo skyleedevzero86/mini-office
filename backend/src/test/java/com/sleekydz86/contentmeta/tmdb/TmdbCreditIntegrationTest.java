@@ -1,6 +1,7 @@
 package com.sleekydz86.contentmeta.tmdb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,7 @@ import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbMapper;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbModels;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,11 +67,13 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
     }
 
     private TmdbViews.CreditCollectProgress waitUntilFinished() {
-        long deadline = System.currentTimeMillis() + 30_000;
+        long deadline = System.currentTimeMillis() + 120_000;
         while ("RUNNING".equals(tmdbCreditCollector.progress().status()) && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
+            LockSupport.parkNanos(50_000_000L);
         }
-        return tmdbCreditCollector.progress();
+        TmdbViews.CreditCollectProgress progress = tmdbCreditCollector.progress();
+        assertNotEquals("RUNNING", progress.status(), "한꺼번에 받기가 2분 안에 끝나지 않았습니다. 처리한 작품 " + progress.done() + " / " + progress.total());
+        return progress;
     }
 
     private TmdbCreditCall save(long titleId, String credits) {

@@ -2,7 +2,10 @@ package com.sleekydz86.contentmeta.tmdb.presentation;
 
 import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
 import com.sleekydz86.contentmeta.global.error.ApiError;
+import com.sleekydz86.contentmeta.tmdb.application.ApplyRevertCommand;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbCreditCollector;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbPersonCollector;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbPersonProfileService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbViews;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.RelationCandidateRow;
@@ -16,10 +19,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,10 +35,15 @@ public class TmdbController {
 
     private final TmdbService tmdbService;
     private final TmdbCreditCollector tmdbCreditCollector;
+    private final TmdbPersonProfileService personProfileService;
+    private final TmdbPersonCollector personCollector;
 
-    public TmdbController(TmdbService tmdbService, TmdbCreditCollector tmdbCreditCollector) {
+    public TmdbController(TmdbService tmdbService, TmdbCreditCollector tmdbCreditCollector, TmdbPersonProfileService personProfileService,
+                          TmdbPersonCollector personCollector) {
         this.tmdbService = tmdbService;
         this.tmdbCreditCollector = tmdbCreditCollector;
+        this.personProfileService = personProfileService;
+        this.personCollector = personCollector;
     }
 
     @Operation(
@@ -108,7 +118,7 @@ public class TmdbController {
 
     @Operation(
             summary = "TMDB 정보 반영",
-            description = "작품에 연결된 TMDB 상세를 불러와 포스터, IMDb ID, 영어 현지화만 새 작품 메타에 반영합니다. 운영자가 TMDB 상세를 확인한 뒤 반영 버튼을 누를 때 씁니다. "
+            description = "작품에 연결된 TMDB 상세를 불러와 포스터, IMDb ID, 영어 현지화만 새 작품 메타에 반영합니다. 운영자가 TMDB 상세를 확인한 뒤 반영 버튼을 누를 때 씁니다. fields로 항목을 고르면 고른 항목만 반영하고 비우면 세 항목을 모두 반영합니다. 반영 전에는 미리 보기 주소로 바꾸기 전과 후를 볼 수 있습니다. "
                     + "X-Admin-Token 머리글에 운영 토큰이 있어야 하고, 서버에 운영 토큰이 비어 있으면 언제나 거절합니다. 읽기 원천은 검사하지 않습니다. "
                     + "작품이 없거나 삭제된 상태이면 T001, 작품에 TMDB_MOVIE나 TMDB_TV 연결이 없으면 D002, TMDB 키가 없으면 D001 오류를 냅니다. "
                     + "먼저 데이터베이스 트랜잭션 밖에서 TMDB 상세를 서버 설정 언어와 영어 en-US로 한 번씩 불러오되 보관해 둔 응답이 있으면 그것을 쓰고, 그다음 트랜잭션 하나 안에서 프로시저 sp_title_tmdb_apply만 부릅니다. "
@@ -139,8 +149,107 @@ public class TmdbController {
     @PostMapping("/api/admin/tmdb/titles/{titleId}/apply")
     public TmdbViews.ApplyResult apply(
             @Parameter(description = "TMDB 정보를 반영할 작품 ID입니다.", example = "1", required = true)
+            @PathVariable long titleId,
+            @Parameter(description = "반영할 항목입니다. POSTER, IMDB, EN_LOCALIZATION 가운데 여러 개를 줄 수 있고 비우면 모두 반영합니다.", example = "POSTER")
+            @RequestParam(required = false) Set<String> fields) {
+        return tmdbService.apply(titleId, fields);
+    }
+
+    @Operation(
+            summary = "TMDB 인물 정보 저장",
+            description = "TMDB에서 인물 소개, 생일, 세상을 떠난 날, 태어난 곳, 주로 하는 일, IMDb 인물 번호, 출연작과 제작 참여작 전체를 받아 저장합니다. "
+                    + "우리 자료에 있는 인물만 저장합니다. 출연진을 받아 만든 인물이거나 인물 검토에서 TMDB 인물 번호를 붙인 인물이어야 합니다. "
+                    + "출연작은 통째로 바꾸므로 여러 번 불러도 결과가 같습니다. IMDb 번호가 다른 대상에 붙어 있으면 건너뜁니다. 인물 이름은 바꾸지 않습니다. "
+                    + "TMDB 호출은 트랜잭션 밖에서 하고 저장은 프로시저 sp_person_tmdb_profile_apply가 맡습니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저장 결과입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 우리 자료에 없는 TMDB 인물이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/people/{tmdbPersonId}/profile")
+    public TmdbViews.PersonProfileResult applyPersonProfile(
+            @Parameter(description = "TMDB 인물 번호입니다.", example = "1253360", required = true)
+            @PathVariable long tmdbPersonId) {
+        return personProfileService.apply(tmdbPersonId);
+    }
+
+    @Operation(
+            summary = "TMDB 인물 정보 한꺼번에 받기 시작",
+            description = "출연진을 받아 만든 TMDB 인물의 소개와 출연작 전체를 뒤에서 한 명씩 받아 저장합니다. 바로 202와 진행 상황을 돌려줍니다. "
+                    + "onlyMissing이 true이면 아직 받지 않은 인물만 고릅니다. 한 번에 2000명까지 고릅니다. 이미 받는 중이면 B001로 거절합니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "시작했습니다. 진행 상황은 같은 주소를 GET으로 읽습니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "B001 이미 받는 중이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/people/profiles")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public TmdbViews.PersonCollectProgress startPersonCollect(
+            @Parameter(description = "아직 받지 않은 인물만 고르면 true입니다.", example = "true")
+            @RequestParam(defaultValue = "true") boolean onlyMissing,
+            @Parameter(description = "고를 최대 인물 수입니다. 1부터 2000까지입니다.", example = "300")
+            @RequestParam(defaultValue = "300") int limit) {
+        return personCollector.start(onlyMissing, limit);
+    }
+
+    @Operation(summary = "TMDB 인물 정보 한꺼번에 받기 진행 상황", description = "처리한 인물 수, 저장한 출연작 줄 수, 실패한 인물을 돌려줍니다. 운영 토큰이 있어야 합니다.")
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/people/profiles")
+    public TmdbViews.PersonCollectProgress personCollectProgress() {
+        return personCollector.progress();
+    }
+
+    @Operation(
+            summary = "TMDB 반영 되돌리기",
+            description = "TMDB 반영으로 바뀐 포스터, IMDb 연결, 영어 현지화를 반영하기 전 값으로 되돌립니다. 반영하기 전 값은 부르는 쪽이 반영 직전에 남긴 값을 넣습니다. "
+                    + "백오피스의 승인한 변경 되돌리기가 이 주소를 부릅니다. 실제 처리는 프로시저 sp_title_tmdb_apply_revert가 맡고 작업 로그에 남습니다. "
+                    + "IMDb 연결은 TMDB 반영이 만든 연결만 떼고 운영자가 붙인 연결은 그대로 둡니다. 운영자 값인 영어 현지화는 어떤 경우에도 덮지 않습니다. hadPoster, hadImdb, hadEnglish가 빠지면 400으로 거절합니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "되돌린 내역입니다. note에 항목마다 되돌림이나 그대로 둠이 들어갑니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 포스터 경로 형식이 틀리거나 영어 제목이나 출처가 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/{titleId}/apply-revert")
+    public TmdbViews.ApplyResult revertApply(
+            @Parameter(description = "되돌릴 작품 번호입니다.", example = "9", required = true)
+            @PathVariable long titleId,
+            @RequestBody ApplyRevertCommand command) {
+        return tmdbService.revertApply(titleId, command);
+    }
+
+    @Operation(
+            summary = "TMDB 반영 미리 보기",
+            description = "연결된 TMDB에서 포스터, IMDb 번호, 영어 제목과 줄거리를 받아 지금 값과 항목마다 견줍니다. 데이터를 바꾸지 않습니다. "
+                    + "운영자가 고친 영어 값과 이미 연결된 IMDb 번호는 KEEP으로, 다른 작품에 붙은 IMDb 번호는 BLOCKED로 알려 줍니다. "
+                    + "TMDB 호출은 트랜잭션 밖에서 하고 응답은 정해진 시간 동안 보관합니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "세 항목의 바꾸기 전과 후입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없거나 D002 TMDB 연결이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/titles/{titleId}/apply-preview")
+    public TmdbViews.ApplyPreview applyPreview(
+            @Parameter(description = "미리 볼 작품 번호입니다.", example = "9", required = true)
             @PathVariable long titleId) {
-        return tmdbService.apply(titleId);
+        return tmdbService.applyPreview(titleId);
     }
 
     @Operation(

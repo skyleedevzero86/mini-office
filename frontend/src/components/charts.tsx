@@ -33,7 +33,7 @@ export function ChartCard({ title, sub, rows, columns, children, tall, autoHeigh
       {rows.length === 0 ? <Empty>데이터가 없습니다</Empty> : asTable ? (
         <div className="table-wrap">
           <table>
-            <thead><tr>{columns.map((c) => <th key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
+            <thead><tr>{columns.map((c) => <th scope="col" key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i}>{columns.map((c) => <td key={c.key} className={c.num ? 'num' : ''}>{r[c.key]}</td>)}</tr>)}</tbody>
           </table>
         </div>

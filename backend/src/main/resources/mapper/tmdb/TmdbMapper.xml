@@ -18,6 +18,24 @@
         )}
     </update>
 
+    <update id="callTitleTmdbApplyRevert" statementType="CALLABLE">
+        {call sp_title_tmdb_apply_revert(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{hadPoster, mode=IN, jdbcType=TINYINT},
+            #{posterPath, mode=IN, jdbcType=VARCHAR},
+            #{hadImdb, mode=IN, jdbcType=TINYINT},
+            #{hadEn, mode=IN, jdbcType=TINYINT},
+            #{enTitle, mode=IN, jdbcType=VARCHAR},
+            #{enOverview, mode=IN, jdbcType=LONGVARCHAR},
+            #{enSource, mode=IN, jdbcType=VARCHAR},
+            #{note, mode=OUT, jdbcType=VARCHAR},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
     <update id="callTitleTmdbCreditApply" statementType="CALLABLE">
         {call sp_title_tmdb_credit_apply(
             #{worker, mode=IN, jdbcType=VARCHAR},
@@ -29,6 +47,25 @@
             #{errMsg, mode=INOUT, jdbcType=VARCHAR}
         )}
     </update>
+    <update id="callPersonTmdbProfileApply" statementType="CALLABLE">
+        {call sp_person_tmdb_profile_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{tmdbPersonId, mode=IN, jdbcType=BIGINT},
+            #{biography, mode=IN, jdbcType=LONGVARCHAR},
+            #{birthday, mode=IN, jdbcType=VARCHAR},
+            #{deathday, mode=IN, jdbcType=VARCHAR},
+            #{birthPlace, mode=IN, jdbcType=VARCHAR},
+            #{knownFor, mode=IN, jdbcType=VARCHAR},
+            #{imdbId, mode=IN, jdbcType=VARCHAR},
+            #{works, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{note, mode=OUT, jdbcType=VARCHAR},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
     <update id="callTitleTmdbRelationApply" statementType="CALLABLE">
         {call sp_title_tmdb_relation_apply(
             #{worker, mode=IN, jdbcType=VARCHAR},
@@ -56,6 +93,18 @@
                               AND e.external_id = CAST(r.target_tmdb_id AS CHAR))
          GROUP BY r.target_kind, r.target_tmdb_id
          ORDER BY reference_count DESC, MIN(r.rank_no), r.target_tmdb_id
+         LIMIT #{limit}
+    </select>
+
+    <select id="findTmdbPeopleForProfile" resultType="long">
+        SELECT CAST(p.origin_key AS UNSIGNED)
+          FROM content_person p
+         WHERE p.origin_system = 'TMDB'
+           AND p.origin_key REGEXP '^[0-9]+$'
+        <if test="onlyMissing">
+           AND p.profile_synced_at IS NULL
+        </if>
+         ORDER BY p.person_id
          LIMIT #{limit}
     </select>
 

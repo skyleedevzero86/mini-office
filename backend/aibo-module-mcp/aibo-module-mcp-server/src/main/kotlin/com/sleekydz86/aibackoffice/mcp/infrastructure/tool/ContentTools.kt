@@ -15,6 +15,7 @@ import com.sleekydz86.aibackoffice.mcp.application.tool.ToolSchemas
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.DownstreamClients
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.ExternalIdRequest
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.LocalizationRequest
+import com.sleekydz86.aibackoffice.mcp.infrastructure.client.TmdbApplyRevertRequest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
@@ -366,11 +367,57 @@ class ContentApplyTmdbTool(private val clients: DownstreamClients) : BaseTool(
     "TMDB 반영",
     "연결된 TMDB 정보로 포스터, IMDb ID, 영어 현지화만 채운다. 원제, 개봉일, 상영 시간, 상태는 바꾸지 않는다.",
     ToolSchemas.obj("titleId" to ToolSchemas.integer("작품 번호", 1), required = listOf("titleId")),
-) {
+), RevertibleTool {
     override fun execute(call: ToolCall): ToolOutput {
         val titleId = call.arguments.requireLong("titleId")
         val result = clients.contentMeta().applyTmdb(clients.worker(call.user), titleId)
         return ToolOutput(data = result, message = "작품 ${titleId}번에 TMDB 정보를 반영했습니다.")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot {
+        val titleId = call.arguments.requireLong("titleId")
+        return ChangeSnapshot(TARGET_TYPE, titleId.toString(), state(titleId))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(state(ChangeValues.long(record.afterValue, "titleId")), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val before = record.beforeValue
+            ?: throw BusinessException(ErrorCode.INVALID_STATE, "바꾸기 전 값이 남아 있지 않아 되돌릴 수 없습니다.")
+        val titleId = ChangeValues.long(record.afterValue, "titleId")
+        val request = TmdbApplyRevertRequest(
+            hadPoster = before["posterPath"] != null,
+            posterPath = before["posterPath"]?.toString(),
+            hadImdb = before["imdbId"] != null,
+            hadEnglish = before["enTitle"] != null,
+            englishTitle = before["enTitle"]?.toString(),
+            englishOverview = before["enOverview"]?.toString(),
+            englishSource = before["enSource"]?.toString(),
+        )
+        val result = clients.contentMeta().revertTmdbApply(clients.worker(call.user), titleId, request)
+        return ToolOutput(data = result, message = "작품 ${titleId}번의 TMDB 반영을 바꾸기 전 값으로 되돌렸습니다.")
+    }
+
+    private fun state(titleId: Long): Map<String, Any?> {
+        val detail = clients.contentMeta().title(titleId)
+        val title = (detail["title"] as? Map<*, *>).orEmpty()
+        val imdb = ChangeValues.rows(detail, "externalIds").firstOrNull { it["provider"]?.toString()?.uppercase() == "IMDB" }
+        val english = ChangeValues.rows(detail, "localizations").firstOrNull { it["langCode"]?.toString()?.lowercase() == "en" }
+        return mapOf(
+            "titleId" to titleId,
+            ChangeValues.PRESENT to true,
+            "posterPath" to title["posterPath"],
+            "imdbId" to imdb?.get("externalId"),
+            "enTitle" to english?.get("localTitle"),
+            "enOverview" to english?.get("overview"),
+            "enSource" to english?.get("source"),
+        )
+    }
+
+    companion object {
+        const val TARGET_TYPE = "TMDB_APPLY"
     }
 }
 

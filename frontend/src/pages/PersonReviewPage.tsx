@@ -101,7 +101,7 @@ export function PersonReviewPage() {
           : (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>예전 자료 인물과 나온 작품</th><th>TMDB 인물과 나온 작품</th><th className="num">함께 나온 작품</th><th>동명이인</th><th>결과</th><th /></tr></thead>
+                <thead><tr><th scope="col">예전 자료 인물과 나온 작품</th><th scope="col">TMDB 인물과 나온 작품</th><th scope="col" className="num">함께 나온 작품</th><th scope="col">동명이인</th><th scope="col">결과</th><th scope="col" aria-label="할 일" /></tr></thead>
                 <tbody>{reviews.data.map((r) => (
                   <ReviewRow key={`${r.legacyPersonId}-${r.tmdbPersonId}`} row={r} signedIn={signedIn} busy={decide.isPending}
                     onDecide={(row, decision) => decide.mutate({ row, decision })} />

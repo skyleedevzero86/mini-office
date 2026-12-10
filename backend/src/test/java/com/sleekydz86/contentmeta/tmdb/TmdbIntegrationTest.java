@@ -13,11 +13,15 @@ import static org.mockito.Mockito.when;
 import com.sleekydz86.contentmeta.global.error.BusinessException;
 import com.sleekydz86.contentmeta.global.error.ErrorCode;
 import com.sleekydz86.contentmeta.support.IntegrationTestSupport;
+import com.sleekydz86.contentmeta.tmdb.application.ApplyRevertCommand;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbViews;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbClient;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbModels;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -162,5 +166,91 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
                 "SELECT source FROM content_localization WHERE title_id = ? AND lang_code = 'en'", String.class, titleId));
         assertEquals("tt1111111", jdbc.queryForObject(
                 "SELECT external_id FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", String.class, titleId));
+    }
+
+    @Test
+    @DisplayName("미리 보기는 항목마다 바꾸기 전과 후를 보여 주고 고른 항목만 반영한다")
+    void previewThenApplyChosenField() {
+        // given
+        backfillAll();
+        when(tmdbClient.configured()).thenReturn(true);
+        when(tmdbClient.tv(GOT, "ko-KR")).thenReturn(got("왕좌의 게임", "한국어 줄거리", "/ko-poster.jpg"));
+        when(tmdbClient.tv(GOT, "en-US")).thenReturn(got("Game of Thrones", "English overview.", "/en-poster.jpg"));
+        long titleId = gotTitleId();
+        jdbc.update("""
+                INSERT INTO content_localization (title_id, lang_code, local_title, overview, source)
+                VALUES (?, 'en', 'Operator Title', NULL, 'MANUAL')
+                ON DUPLICATE KEY UPDATE local_title = VALUES(local_title), overview = NULL, source = 'MANUAL'""", titleId);
+        String posterBefore = jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId);
+
+        // when
+        TmdbViews.ApplyPreview preview = tmdbService.applyPreview(titleId);
+        TmdbViews.ApplyResult result = tmdbService.apply(titleId, Set.of("imdb"));
+
+        // then
+        Map<String, TmdbViews.PreviewItem> items = preview.items().stream()
+                .collect(Collectors.toMap(TmdbViews.PreviewItem::field, item -> item));
+        assertEquals("CHANGE", items.get("POSTER").action());
+        assertEquals("/ko-poster.jpg", items.get("POSTER").tmdb());
+        assertEquals("KEEP", items.get("EN_LOCALIZATION").action());
+        assertTrue(result.note().contains("IMDB tt0944947 연결"));
+        assertEquals(posterBefore, jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
+        assertEquals("SAME", tmdbService.applyPreview(titleId).items().stream()
+                .filter(item -> "IMDB".equals(item.field())).findFirst().orElseThrow().action());
+        BusinessException bad = assertThrows(BusinessException.class, () -> tmdbService.apply(titleId, Set.of("RUNTIME")));
+        assertEquals(ErrorCode.INVALID_INPUT, bad.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("반영을 되돌리면 포스터와 TMDB가 붙인 IMDb 연결과 영어 현지화가 반영하기 전으로 돌아간다")
+    void revertApplyRestoresBefore() {
+        // given
+        backfillAll();
+        when(tmdbClient.configured()).thenReturn(true);
+        when(tmdbClient.tv(GOT, "ko-KR")).thenReturn(got("왕좌의 게임", "한국어 줄거리", "/ko-poster.jpg"));
+        when(tmdbClient.tv(GOT, "en-US")).thenReturn(got("Game of Thrones", "English overview.", "/en-poster.jpg"));
+        long titleId = gotTitleId();
+        jdbc.update("DELETE FROM content_localization WHERE title_id = ? AND lang_code = 'en'", titleId);
+        jdbc.update("DELETE FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", titleId);
+        String posterBefore = jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId);
+        tmdbService.apply(titleId);
+
+        // when
+        TmdbViews.ApplyResult result = tmdbService.revertApply(titleId,
+                new ApplyRevertCommand(posterBefore != null, posterBefore, false, false, null, null, null));
+
+        // then
+        assertTrue(result.note().contains("TMDB가 붙인 IMDb 연결 뗌"));
+        assertEquals(posterBefore, jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", Integer.class, titleId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM content_localization WHERE title_id = ? AND lang_code = 'en'", Integer.class, titleId));
+    }
+
+    @Test
+    @DisplayName("되돌리는 사이 운영자가 고친 영어 현지화와 운영자가 붙인 IMDb 연결은 그대로 둔다")
+    void revertApplyKeepsOperatorValues() {
+        // given
+        backfillAll();
+        long titleId = gotTitleId();
+        jdbc.update("DELETE FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", titleId);
+        jdbc.update("""
+                INSERT INTO content_external_id (entity_type, entity_id, provider, external_id, match_method, verified)
+                VALUES ('TITLE', ?, 'IMDB', 'tt0944947', 'MANUAL', 1)""", titleId);
+        jdbc.update("""
+                INSERT INTO content_localization (title_id, lang_code, local_title, overview, source)
+                VALUES (?, 'en', 'Operator Title', NULL, 'MANUAL')
+                ON DUPLICATE KEY UPDATE local_title = VALUES(local_title), overview = NULL, source = 'MANUAL'""", titleId);
+
+        // when
+        TmdbViews.ApplyResult result = tmdbService.revertApply(titleId,
+                new ApplyRevertCommand(false, null, false, true, "Old Title", null, "TMDB"));
+
+        // then
+        assertTrue(result.note().contains("운영자 값이라 그대로 둠"));
+        BusinessException missing = assertThrows(BusinessException.class,
+                () -> tmdbService.revertApply(titleId, new ApplyRevertCommand(null, null, false, false, null, null, null)));
+        assertEquals(ErrorCode.INVALID_INPUT, missing.getErrorCode());
+        assertEquals("Operator Title", jdbc.queryForObject("SELECT local_title FROM content_localization WHERE title_id = ? AND lang_code = 'en'", String.class, titleId));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", Integer.class, titleId));
     }
 }
