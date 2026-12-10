@@ -214,6 +214,59 @@
          ORDER BY r.relation_type, r.rank_no
     </select>
 
+    <select id="findPersonReviews" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.PersonReviewRow">
+        SELECT lp.person_id AS legacy_person_id, lp.person_name AS legacy_name,
+               (SELECT SUBSTRING_INDEX(GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) ORDER BY t.title_id SEPARATOR '\n'), '\n', 5)
+                  FROM content_credit c
+                  JOIN content_title t ON t.title_id = c.title_id
+                  LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+                 WHERE c.person_id = lp.person_id) AS legacy_titles,
+               tp.person_id AS tmdb_person_id, tp.origin_key AS tmdb_key, tp.person_name AS tmdb_name,
+               tp.original_name AS tmdb_original_name, tp.profile_path,
+               (SELECT SUBSTRING_INDEX(GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) ORDER BY t.title_id SEPARATOR '\n'), '\n', 5)
+                  FROM content_tmdb_credit c
+                  JOIN content_title t ON t.title_id = c.title_id
+                  LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+                 WHERE c.person_id = tp.person_id) AS tmdb_titles,
+               (SELECT COUNT(DISTINCT c.title_id)
+                  FROM content_credit c
+                  JOIN content_tmdb_credit tc ON tc.title_id = c.title_id AND tc.person_id = tp.person_id
+                 WHERE c.person_id = lp.person_id) AS shared_titles,
+               (SELECT COUNT(*) FROM content_person x
+                 WHERE x.origin_system = 'TMDB' AND (x.person_name = lp.person_name OR x.original_name = lp.person_name)) AS same_name_count,
+               (SELECT e.external_id FROM content_external_id e
+                 WHERE e.entity_type = 'PERSON' AND e.entity_id = lp.person_id AND e.provider = 'TMDB_PERSON') AS linked_tmdb_key,
+               m.decision, m.decided_by, m.decided_at
+          FROM content_person lp
+          JOIN content_person tp ON tp.origin_system = 'TMDB' AND (tp.person_name = lp.person_name OR tp.original_name = lp.person_name)
+          LEFT JOIN content_person_match m ON m.legacy_person_id = lp.person_id AND m.tmdb_person_id = tp.person_id
+         WHERE lp.origin_system = 'LEGACY_NAME'
+        <choose>
+            <when test="status == 'PENDING'">
+           AND m.decision IS NULL
+           AND NOT EXISTS (SELECT 1 FROM content_external_id e
+                            WHERE e.entity_type = 'PERSON' AND e.entity_id = lp.person_id AND e.provider = 'TMDB_PERSON')
+            </when>
+            <when test="status == 'DECIDED'">
+           AND m.decision IS NOT NULL
+            </when>
+        </choose>
+         ORDER BY shared_titles DESC, lp.person_name, tp.person_id
+         LIMIT #{limit}
+    </select>
+
+    <update id="personMatchReview" statementType="CALLABLE">
+        {call sp_person_match_review(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{legacyPersonId, mode=IN, jdbcType=BIGINT},
+            #{tmdbPersonId, mode=IN, jdbcType=BIGINT},
+            #{decision, mode=IN, jdbcType=VARCHAR},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
     <update id="externalIdCud" statementType="CALLABLE">
         {call sp_external_id_cud(
             #{operation, mode=IN, jdbcType=CHAR},

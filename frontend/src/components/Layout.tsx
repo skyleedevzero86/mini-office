@@ -15,6 +15,7 @@ const nav: { group: string; items: NavItem[] }[] = [
   ] },
   { group: '콘텐츠', items: [
     { to: '/titles', label: '작품 목록', also: ['/explore', '/people'] },
+    { to: '/person-review', label: '인물 검토' },
   ] },
 ]
 
@@ -25,6 +26,7 @@ const titles: Record<string, string> = {
   '/monitoring': '모니터링',
   '/migration': '이관',
   '/notices': '공지사항',
+  '/person-review': '인물 검토',
 }
 
 export function Layout() {

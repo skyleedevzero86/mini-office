@@ -47,6 +47,10 @@ public interface CatalogMapper {
 
     void externalIdCud(ExternalIdCudCall call);
 
+    List<PersonReviewRow> findPersonReviews(@Param("status") String status, @Param("limit") int limit);
+
+    void personMatchReview(PersonMatchCall call);
+
     void localizationCud(LocalizationCudCall call);
 
     List<EpisodeRow> findEpisodes(@Param("titleId") long titleId, @Param("seasonNo") int seasonNo);

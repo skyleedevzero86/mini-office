@@ -155,6 +155,32 @@ export interface TmdbCreditView {
   creditOrder: number
 }
 
+export type PersonReviewStatus = 'PENDING' | 'DECIDED' | 'ALL'
+
+export interface PersonReviewRow {
+  legacyPersonId: number
+  legacyName: string
+  legacyTitles: string | null
+  tmdbPersonId: number
+  tmdbKey: string
+  tmdbName: string
+  tmdbOriginalName: string | null
+  profilePath: string | null
+  tmdbTitles: string | null
+  sharedTitles: number
+  sameNameCount: number
+  linkedTmdbKey: string | null
+  decision: 'SAME' | 'DIFFERENT' | null
+  decidedBy: string | null
+  decidedAt: string | null
+}
+
+export interface PersonMatchCommand {
+  legacyPersonId: number
+  tmdbPersonId: number
+  decision: 'SAME' | 'DIFFERENT'
+}
+
 export interface ExternalIdCommand {
   operation: 'C' | 'U' | 'D'
   entityType: 'TITLE' | 'SEASON' | 'EPISODE' | 'PERSON'

@@ -1,7 +1,7 @@
 import { http } from './client'
 import type {
   BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview,
-  ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
+  ExternalIdCommand, GenreRow, PersonMatchCommand, PersonReviewRow, PersonReviewStatus, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
   CreditCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
@@ -31,6 +31,8 @@ export const catalogApi = {
   detail: (titleId: number) => http.get<TitleDetail>(`/api/catalog/titles/${titleId}`),
   byExternal: (provider: string, externalId: string) =>
     http.get<TitleDetail>(`/api/catalog/by-external/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}`),
+  personReviews: (status: PersonReviewStatus, limit = 200) => http.get<PersonReviewRow[]>('/api/admin/catalog/person-reviews', { status, limit }),
+  savePersonMatch: (command: PersonMatchCommand) => http.post<null>('/api/admin/catalog/person-reviews', undefined, command),
   saveExternalId: (command: ExternalIdCommand) => http.post<null>('/api/admin/catalog/external-ids', undefined, command),
   saveLocalization: (command: LocalizationCommand) => http.post<null>('/api/admin/catalog/localizations', undefined, command),
 }
