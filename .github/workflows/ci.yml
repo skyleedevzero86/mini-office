@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - master
+      - chor/dev
   pull_request:
+    branches:
+      - master
+      - chor/dev
 
 jobs:
   backend:
@@ -22,12 +27,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew test --no-daemon
+      - name: 통합 테스트 (Testcontainers MySQL, Redis)
+        run: ./gradlew integrationTest --no-daemon
       - name: 테스트 보고서
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-report
-          path: backend/build/reports/tests/test
+          path: |
+            backend/build/reports/tests/test
+            backend/**/build/reports/tests/test
+            backend/**/build/reports/tests/integrationTest
 
   frontend:
     runs-on: ubuntu-latest
@@ -37,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

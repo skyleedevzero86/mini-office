@@ -1,0 +1,218 @@
+name: Discord CI Notification
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - master
+      - chor/dev
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  notify-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord CI notification
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: |
+          set -euo pipefail
+          python3 <<'PYTHON'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+          from datetime import datetime, timezone
+
+          discord_webhook_url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+          github_token = os.environ.get("GITHUB_TOKEN", "").strip()
+          event_path = os.environ.get("GITHUB_EVENT_PATH", "").strip()
+          repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
+          server_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+
+          if not discord_webhook_url:
+              print("DISCORD_WEBHOOK_URL Secret이 비어 있어 알림을 보내지 않습니다.")
+              raise SystemExit(0)
+          if discord_webhook_url.endswith("/github"):
+              raise RuntimeError("DISCORD_WEBHOOK_URL 끝의 /github를 지우세요.")
+          if not github_token:
+              raise RuntimeError("GITHUB_TOKEN이 비어 있습니다.")
+
+          def clean(value):
+              return (
+                  str(value or "")
+                  .replace("\\", "\\\\")
+                  .replace("`", "'")
+                  .replace("@", "@​")
+              )
+
+          def clip(value, limit):
+              text = str(value or "").strip()
+              return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+          def parse_dt(value):
+              if not value:
+                  return None
+              try:
+                  return datetime.fromisoformat(value.replace("Z", "+00:00"))
+              except ValueError:
+                  return None
+
+          def format_duration(seconds):
+              total = max(0, int(seconds))
+              hours, rem = divmod(total, 3600)
+              minutes, secs = divmod(rem, 60)
+              if hours:
+                  return f"{hours}시간 {minutes}분"
+              if minutes:
+                  return f"{minutes}분 {secs}초" if secs else f"{minutes}분"
+              return f"{secs}초"
+
+          def github_get(url):
+              request = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {github_token}",
+                      "User-Agent": "github-actions-discord-ci-notify",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.loads(response.read().decode("utf-8"))
+
+          user_names = {}
+
+          def display_user(login):
+              login = str(login or "").strip()
+              if not login:
+                  return "unknown"
+              if login in user_names:
+                  return user_names[login]
+              shown = login
+              try:
+                  profile = github_get(f"https://api.github.com/users/{urllib.parse.quote(login, safe='')}")
+                  name = str(profile.get("name") or "").strip()
+                  if name and name != login:
+                      shown = f"{name} ({login})"
+              except Exception as error:
+                  print(f"사용자 이름을 가져오지 못해 아이디만 씁니다: {login} {error}")
+              user_names[login] = shown
+              return shown
+
+          with open(event_path, "r", encoding="utf-8") as event_file:
+              event = json.load(event_file)
+
+          run = event.get("workflow_run") or {}
+          conclusion = str(run.get("conclusion") or "unknown")
+          run_id = run.get("id")
+          run_url = run.get("html_url") or ""
+          branch = run.get("head_branch") or "-"
+          trigger = run.get("event") or "-"
+          head_sha = run.get("head_sha") or ""
+          short_sha = head_sha[:7] if head_sha else "-"
+          actor = display_user((run.get("triggering_actor") or run.get("actor") or {}).get("login"))
+          head_commit = run.get("head_commit") or {}
+          commit_message = clip((head_commit.get("message") or "").splitlines()[0] if head_commit.get("message") else "", 120)
+          commit_url = f"{server_url}/{repository}/commit/{head_sha}" if head_sha else ""
+
+          icon = {"success": "✅", "failure": "❌", "cancelled": "⏹️", "timed_out": "⏰", "skipped": "⏭️"}.get(conclusion, "ℹ️")
+          label = {"success": "통과", "failure": "실패", "cancelled": "취소", "timed_out": "시간 초과", "skipped": "건너뜀"}.get(conclusion, conclusion)
+          color = {"success": 5763719, "failure": 15548997, "cancelled": 9807270, "timed_out": 15105570}.get(conclusion, 5793266)
+
+          owner, _, repo = repository.partition("/")
+          job_lines = []
+          failed_steps = []
+          if run_id:
+              try:
+                  jobs = github_get(f"https://api.github.com/repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=50")
+                  for job in jobs.get("jobs") or []:
+                      job_icon = {"success": "✅", "failure": "❌", "cancelled": "⏹️", "skipped": "⏭️"}.get(job.get("conclusion"), "ℹ️")
+                      started = parse_dt(job.get("started_at"))
+                      completed = parse_dt(job.get("completed_at"))
+                      took = f" · {format_duration((completed - started).total_seconds())}" if started and completed else ""
+                      job_lines.append(f"{job_icon} {clean(job.get('name') or 'job')}{took}")
+                      for step in job.get("steps") or []:
+                          if step.get("conclusion") == "failure":
+                              failed_steps.append(f"{job.get('name') or 'job'} / {step.get('name') or 'step'}")
+              except Exception as error:
+                  print(f"작업 목록을 가져오지 못했습니다: {error}")
+
+          recovery_line = ""
+          if conclusion == "success" and trigger == "push" and run_id:
+              try:
+                  query = urllib.parse.urlencode({"branch": branch, "event": "push", "per_page": 30})
+                  runs = github_get(f"https://api.github.com/repos/{owner}/{repo}/actions/workflows/ci.yml/runs?{query}").get("workflow_runs") or []
+                  current_started = parse_dt(run.get("run_started_at") or run.get("created_at"))
+                  failure_started = None
+                  for previous in runs:
+                      if previous.get("id") == run_id:
+                          continue
+                      previous_started = parse_dt(previous.get("run_started_at") or previous.get("created_at"))
+                      if previous_started and current_started and previous_started >= current_started:
+                          continue
+                      if previous.get("conclusion") == "success":
+                          break
+                      if previous.get("conclusion") in ("failure", "timed_out", "cancelled"):
+                          failure_started = previous_started
+                  if failure_started:
+                      recovered_at = parse_dt(run.get("updated_at")) or datetime.now(timezone.utc)
+                      recovery_line = f"처음 실패한 뒤 다시 통과하기까지 {format_duration((recovered_at - failure_started).total_seconds())}"
+              except Exception as error:
+                  print(f"복구 시간을 계산하지 못했습니다: {error}")
+
+          title = f"{icon} CI {label} · {branch}"
+          description = "\n".join([
+              f"📦 저장소: `{clean(repository)}`",
+              f"🌿 브랜치: `{clean(branch)}`",
+              f"🔔 계기: `{clean(trigger)}`",
+              f"👤 실행한 사람: **{clean(actor)}**",
+              f"🧾 커밋: [`{short_sha}`]({commit_url}) {clean(commit_message or '메시지 없음')}" if head_sha else "🧾 커밋: -",
+          ])
+
+          fields = []
+          if job_lines:
+              fields.append({"name": "작업별 결과", "value": clip("\n".join(job_lines), 1000), "inline": False})
+          if failed_steps:
+              summary = ", ".join(failed_steps[:5])
+              if len(failed_steps) > 5:
+                  summary += f" 외 {len(failed_steps) - 5}건"
+              fields.append({"name": "실패한 단계", "value": clean(clip(summary, 1000)), "inline": False})
+          if recovery_line:
+              fields.append({"name": "⏱ 복구 시간", "value": clean(recovery_line), "inline": False})
+          if run_url:
+              fields.append({"name": "기록", "value": f"[CI 실행 기록 열기]({run_url})", "inline": False})
+
+          payload = {
+              "username": "GitHub CI Bot",
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": title,
+                  "url": run_url or None,
+                  "description": description,
+                  "color": color,
+                  "fields": fields,
+                  "timestamp": datetime.now(timezone.utc).isoformat(),
+              }],
+          }
+          request_url = f"{discord_webhook_url}&wait=true" if "?" in discord_webhook_url else f"{discord_webhook_url}?wait=true"
+          request = urllib.request.Request(
+              request_url,
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com, 1.0)"},
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=30) as response:
+              response.read()
+          print(f"CI 알림을 보냈습니다. 결과 {conclusion} 브랜치 {branch} 실패 단계 {len(failed_steps)}개")
+          PYTHON

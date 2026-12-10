@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.mcp.infrastructure.persistence.ChangeRecordMapper">
+
+    <resultMap id="changeRecord" type="com.sleekydz86.aibackoffice.mcp.infrastructure.persistence.ChangeRecordRow">
+        <constructor>
+            <arg name="id" column="id" javaType="java.lang.Long"/>
+            <arg name="approvalId" column="approval_id" javaType="java.lang.Long"/>
+            <arg name="toolName" column="tool_name" javaType="java.lang.String"/>
+            <arg name="targetType" column="target_type" javaType="java.lang.String"/>
+            <arg name="targetId" column="target_id" javaType="java.lang.String"/>
+            <arg name="scopeChannel" column="scope_channel" javaType="java.lang.String"/>
+            <arg name="requiredPermission" column="required_permission" javaType="java.lang.String"/>
+            <arg name="beforeJson" column="before_value" javaType="java.lang.String"/>
+            <arg name="afterJson" column="after_value" javaType="java.lang.String"/>
+            <arg name="changedBy" column="changed_by" javaType="java.lang.String"/>
+            <arg name="revertedByApprovalId" column="reverted_by_approval_id" javaType="java.lang.Long"/>
+            <arg name="revertedAt" column="reverted_at" javaType="java.time.LocalDateTime"/>
+            <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO change_records (approval_id, tool_name, target_type, target_id, scope_channel, required_permission,
+                                    before_value, after_value, changed_by)
+        VALUES (#{row.approvalId}, #{row.toolName}, #{row.targetType}, #{row.targetId}, #{row.scopeChannel}, #{row.requiredPermission},
+                #{row.beforeJson}, #{row.afterJson}, #{row.changedBy})
+    </insert>
+
+    <select id="selectById" resultMap="changeRecord">
+        SELECT id, approval_id, tool_name, target_type, target_id, scope_channel, required_permission,
+               before_value, after_value, changed_by, reverted_by_approval_id, reverted_at, created_at
+          FROM change_records
+         WHERE id = #{id}
+    </select>
+
+    <update id="markReverted">
+        UPDATE change_records
+           SET reverted_by_approval_id = #{revertApprovalId},
+               reverted_at = #{at}
+         WHERE id = #{id}
+           AND reverted_by_approval_id IS NULL
+    </update>
+
+</mapper>

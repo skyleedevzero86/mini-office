@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.agent.support.AgentTestMapper">
+
+    <delete id="deleteToolInvocations">
+        DELETE FROM tool_invocations
+    </delete>
+
+    <delete id="deleteMessages">
+        DELETE FROM messages
+    </delete>
+
+    <delete id="deleteConversations">
+        DELETE FROM conversations
+    </delete>
+
+    <select id="selectMessageRows" resultType="java.util.LinkedHashMap">
+        SELECT id, role, content, model
+          FROM messages
+         WHERE conversation_id = #{conversationId}
+         ORDER BY id
+    </select>
+
+    <select id="selectInvocationRows" resultType="java.util.LinkedHashMap">
+        SELECT t.message_id, t.tool_name, t.arguments, t.status, t.approval_id, t.error_code
+          FROM tool_invocations t
+          JOIN messages m ON m.id = t.message_id
+         WHERE m.conversation_id = #{conversationId}
+         ORDER BY t.id
+    </select>
+
+    <select id="selectDistinctTraceIds" resultType="java.lang.String">
+        SELECT DISTINCT trace_id
+          FROM tool_invocations
+    </select>
+
+</mapper>

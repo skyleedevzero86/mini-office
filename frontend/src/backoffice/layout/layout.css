@@ -1,0 +1,96 @@
+.bo-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 112px);
+}
+
+.bo-page > * {
+  flex: 1 0 auto;
+}
+
+.bo-page > .ant-card > .ant-card-body {
+  min-height: calc(100vh - 220px);
+}
+
+.bo-page .ant-descriptions-item-container {
+  min-width: 0;
+}
+
+.bo-page .ant-descriptions-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.bo-page .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bo-page .ant-card-extra {
+  margin-inline-start: auto;
+}
+
+.bo-page .ant-table-wrapper {
+  max-width: 100%;
+}
+
+@media (max-width: 575px) {
+  .bo-page .bo-poster {
+    flex: 0 0 100%;
+    text-align: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .bo-page .ant-card .ant-card-head {
+    padding: 0 16px;
+  }
+
+  .bo-page .ant-card .ant-card-body {
+    padding: 16px;
+  }
+
+  .bo-page > .ant-card > .ant-card-body {
+    min-height: auto;
+  }
+
+  .bo-page {
+    min-height: auto;
+  }
+}
+
+.ant-alert-error {
+  justify-content: center;
+  text-align: center;
+}
+
+.ant-alert-error .ant-alert-content {
+  flex: 0 1 auto;
+}
+
+.ant-alert-error .ant-alert-message {
+  font-weight: 700;
+}
+
+.bo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bo-page .bo-actions-form {
+  justify-content: flex-end;
+  row-gap: 8px;
+}
+
+.bo-page .bo-actions-form .ant-form-item:last-of-type {
+  margin-inline-end: 8px;
+}
+
+.bo-page .ant-descriptions-item-content .ant-tag {
+  white-space: normal;
+}

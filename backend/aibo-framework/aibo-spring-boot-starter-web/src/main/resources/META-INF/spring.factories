@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.sleekydz86.aibackoffice.framework.web.config.AiboApiDocsEnvironmentPostProcessor,\
+com.sleekydz86.aibackoffice.framework.web.config.AiboAlertEnvironmentPostProcessor

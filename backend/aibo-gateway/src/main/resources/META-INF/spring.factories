@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.sleekydz86.aibackoffice.gateway.apidocs.GatewayApiDocsEnvironmentPostProcessor,\
+com.sleekydz86.aibackoffice.gateway.security.GatewayRedisEnvironmentPostProcessor

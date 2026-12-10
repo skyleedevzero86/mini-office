@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.agent.infrastructure.persistence.ConversationMapper">
+
+    <resultMap id="conversation" type="com.sleekydz86.aibackoffice.agent.domain.Conversation">
+        <constructor>
+            <arg name="id" column="id" javaType="java.lang.String"/>
+            <arg name="userId" column="user_id" javaType="java.lang.String"/>
+            <arg name="title" column="title" javaType="java.lang.String"/>
+            <arg name="promptTemplateId" column="prompt_template_id" javaType="java.lang.Long"/>
+            <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="chatMessage" type="com.sleekydz86.aibackoffice.agent.domain.ChatMessage">
+        <constructor>
+            <arg name="id" column="id" javaType="_long"/>
+            <arg name="conversationId" column="conversation_id" javaType="java.lang.String"/>
+            <arg name="role" column="role" javaType="com.sleekydz86.aibackoffice.agent.domain.MessageRole"/>
+            <arg name="content" column="content" javaType="java.lang.String"/>
+            <arg name="inputTokens" column="input_tokens" javaType="java.lang.Integer"/>
+            <arg name="outputTokens" column="output_tokens" javaType="java.lang.Integer"/>
+            <arg name="model" column="model" javaType="java.lang.String"/>
+            <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="storedInvocation" type="com.sleekydz86.aibackoffice.agent.application.StoredInvocation">
+        <constructor>
+            <arg name="messageId" column="message_id" javaType="_long"/>
+            <arg name="toolName" column="tool_name" javaType="java.lang.String"/>
+            <arg name="argumentsJson" column="arguments" javaType="java.lang.String"/>
+            <arg name="status" column="status" javaType="java.lang.String"/>
+            <arg name="approvalId" column="approval_id" javaType="java.lang.Long"/>
+            <arg name="latencyMs" column="latency_ms" javaType="_int"/>
+            <arg name="errorCode" column="error_code" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="conversationColumns">
+        id, user_id, title, prompt_template_id, created_at
+    </sql>
+
+    <sql id="messageColumns">
+        id, conversation_id, role, content, input_tokens, output_tokens, model, created_at
+    </sql>
+
+    <insert id="insert">
+        INSERT INTO conversations (id, user_id, title, prompt_template_id, created_at)
+        VALUES (#{row.id}, #{row.userId}, #{row.title}, #{row.promptTemplateId}, #{row.createdAt})
+    </insert>
+
+    <select id="selectById" resultMap="conversation">
+        SELECT <include refid="conversationColumns"/>
+          FROM conversations
+         WHERE id = #{id}
+    </select>
+
+    <select id="selectByUser" resultMap="conversation">
+        SELECT <include refid="conversationColumns"/>
+          FROM conversations
+         WHERE user_id = #{userId}
+         ORDER BY created_at DESC, id DESC
+         LIMIT #{limit}
+    </select>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO messages (conversation_id, role, content, input_tokens, output_tokens, model, created_at)
+        VALUES (#{conversationId}, #{role}, #{content}, #{inputTokens}, #{outputTokens}, #{model}, #{createdAt})
+    </insert>
+
+    <select id="selectMessages" resultMap="chatMessage">
+        SELECT <include refid="messageColumns"/>
+          FROM messages
+         WHERE conversation_id = #{conversationId}
+         ORDER BY id
+    </select>
+
+    <select id="selectRecentMessages" resultMap="chatMessage">
+        SELECT <include refid="messageColumns"/>
+          FROM messages
+         WHERE conversation_id = #{conversationId}
+         ORDER BY id DESC
+         LIMIT #{limit}
+    </select>
+
+    <insert id="insertInvocation">
+        INSERT INTO tool_invocations (message_id, tool_name, arguments, status, approval_id, latency_ms, error_code, trace_id, created_at)
+        VALUES (#{row.messageId}, #{row.toolName}, #{row.argumentsJson}, #{row.status}, #{row.approvalId}, #{row.latencyMs},
+                #{row.errorCode}, #{row.traceId}, #{createdAt})
+    </insert>
+
+    <select id="selectInvocations" resultMap="storedInvocation">
+        SELECT message_id, tool_name, arguments, status, approval_id, latency_ms, error_code
+          FROM tool_invocations
+         WHERE message_id IN
+        <foreach collection="messageIds" item="messageId" open="(" separator=", " close=")">#{messageId}</foreach>
+         ORDER BY id
+    </select>
+
+</mapper>

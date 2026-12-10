@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.sleekydz86.aibackoffice.mcp.support.McpTestMapper">
+
+    <delete id="deleteAuditOutbox">
+        DELETE FROM audit_outbox
+    </delete>
+
+    <delete id="deleteChangeRecords">
+        DELETE FROM change_records
+    </delete>
+
+    <select id="selectAuditPayloads" resultType="java.lang.String">
+        SELECT payload
+          FROM audit_outbox
+         ORDER BY id
+    </select>
+
+    <select id="countChangeRecords" resultType="int">
+        SELECT COUNT(*)
+          FROM change_records
+    </select>
+
+    <select id="selectChangeRecord" resultType="java.util.LinkedHashMap">
+        SELECT approval_id, tool_name, target_type, target_id, scope_channel, changed_by
+          FROM change_records
+    </select>
+
+    <select id="selectChangeRecordId" resultType="java.lang.Long">
+        SELECT id
+          FROM change_records
+    </select>
+
+</mapper>

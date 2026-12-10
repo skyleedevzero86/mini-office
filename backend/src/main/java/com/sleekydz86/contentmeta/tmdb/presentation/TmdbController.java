@@ -1,0 +1,190 @@
+package com.sleekydz86.contentmeta.tmdb.presentation;
+
+import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
+import com.sleekydz86.contentmeta.global.error.ApiError;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbViews;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "TMDB 연동", description = "TMDB 키 설정 여부 확인, 작품에 연결된 TMDB 상세 보기, TMDB 연결 후보 검색, TMDB 정보 반영을 맡는 주소입니다. TMDB 키는 환경변수 TMDB_API_KEY로 넣고, 키가 없으면 configured가 false로 나옵니다. TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고, 반영할 때 데이터베이스에 쓰는 부분만 트랜잭션 안에서 합니다. TMDB 응답은 서버 안에 정해진 시간 동안 보관해 같은 요청은 다시 부르지 않습니다.")
+@RestController
+public class TmdbController {
+
+    private final TmdbService tmdbService;
+
+    public TmdbController(TmdbService tmdbService) {
+        this.tmdbService = tmdbService;
+    }
+
+    @Operation(
+            summary = "TMDB 설정 상태",
+            description = "서버에 TMDB 키가 설정되어 있는지와 TMDB를 부를 때 쓰는 언어를 돌려줍니다. 화면이 TMDB 버튼을 보여 줄지 정할 때 씁니다. "
+                    + "운영 토큰 없이 부를 수 있고 읽기 원천도 검사하지 않습니다. 키 값은 돌려주지 않습니다. TMDB를 실제로 부르지 않고 데이터도 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "TMDB 설정 상태입니다. 환경변수 TMDB_API_KEY가 비어 있으면 configured가 false입니다."),
+            @ApiResponse(responseCode = "500", description = "C500 INTERNAL_ERROR 예상하지 못한 오류가 나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/api/catalog/tmdb/status")
+    public TmdbViews.Status status() {
+        return tmdbService.status();
+    }
+
+    @Operation(
+            summary = "작품에 연결된 TMDB 상세 보기",
+            description = "작품에 연결된 TMDB_MOVIE나 TMDB_TV 외부 ID로 TMDB 상세를 불러와 돌려줍니다. 작품 상세 화면에서 TMDB 정보를 함께 보여 줄 때 씁니다. "
+                    + "운영 토큰 없이 부를 수 있습니다. 읽기 원천이 LEGACY이면 M005 오류로 거절하고, 작품이 없거나 삭제된 상태이면 T001 오류를 냅니다. "
+                    + "TMDB 키가 없으면 오류 없이 configured false, linked false로 돌려줍니다. 키는 있지만 작품에 TMDB 연결이 없으면 configured true, linked false로 돌려줍니다. "
+                    + "연결이 있으면 TMDB_TV는 TMDB 시리즈 상세를, 그 밖에는 TMDB 영화 상세를 서버에 설정된 언어로 불러옵니다. 불러온 응답은 정해진 시간 동안 보관해 다시 쓰고, 이 주소는 데이터베이스를 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "TMDB 상세입니다. 키가 없거나 연결이 없으면 configured와 linked만 채우고 나머지는 비어 있습니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT titleId가 숫자가 아니면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "M005 READ_SOURCE_LEGACY 읽기 원천이 아직 LEGACY이면 납니다. T001 TITLE_NOT_FOUND 작품이 없거나 삭제된 상태이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB_UNAVAILABLE TMDB가 응답하지 않거나, 빈 응답을 주거나, 그 ID가 TMDB에 없거나, TMDB가 키를 거절하면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "500", description = "C500 INTERNAL_ERROR 예상하지 못한 오류가 나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/api/catalog/titles/{titleId}/tmdb")
+    public TmdbViews.Title title(
+            @Parameter(description = "작품 ID입니다.", example = "1", required = true)
+            @PathVariable long titleId) {
+        return tmdbService.titleView(titleId);
+    }
+
+    @Operation(
+            summary = "TMDB 연결 후보 검색",
+            description = "TMDB에서 제목으로 영화나 시리즈를 찾아 연결 후보를 최대 20개 돌려줍니다. 운영자가 아직 TMDB 연결이 없는 작품에 맞는 TMDB ID를 고를 때 씁니다. "
+                    + "X-Admin-Token 머리글에 운영 토큰이 있어야 하고, 서버에 운영 토큰이 비어 있으면 언제나 거절합니다. 읽기 원천은 검사하지 않습니다. "
+                    + "TMDB 키가 없으면 D001 오류를 냅니다. 성인물은 빼고 찾고, 서버에 설정된 언어로 찾습니다. "
+                    + "각 후보에는 그 TMDB ID가 이미 어느 작품에 연결되어 있으면 그 작품 ID가 linkedTitleId로 붙습니다. 검색만 하고 연결은 하지 않으므로, 연결은 외부 ID 연결 주소로 따로 합니다. 데이터를 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "TMDB 연결 후보 목록입니다. 찾은 것이 없으면 빈 목록입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT query가 없거나 빈칸뿐이거나, year가 숫자가 아니면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB_UNAVAILABLE TMDB가 응답하지 않거나, 빈 응답을 주거나, TMDB가 키를 거절하면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "D001 TMDB_NOT_CONFIGURED 서버에 TMDB 키가 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "500", description = "C500 INTERNAL_ERROR 예상하지 못한 오류가 나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/search")
+    public List<TmdbViews.Candidate> search(
+            @Parameter(description = "찾을 종류입니다. SERIES이면 TMDB 시리즈에서, 그 밖의 값이면 TMDB 영화에서 찾습니다. 대소문자는 가리지 않고 기본값은 MOVIE입니다.",
+                    example = "MOVIE", schema = @Schema(allowableValues = {"MOVIE", "SERIES"}, defaultValue = "MOVIE"))
+            @RequestParam(defaultValue = "MOVIE") String type,
+            @Parameter(description = "찾을 제목입니다. 꼭 넣어야 하고 앞뒤 빈칸은 지우고 찾습니다.", example = "유체이탈자", required = true)
+            @RequestParam String query,
+            @Parameter(description = "공개 연도입니다. 영화는 개봉 연도, 시리즈는 첫 방영 연도로 좁힙니다. 비우면 연도 조건 없이 찾습니다.", example = "2021")
+            @RequestParam(required = false) Integer year) {
+        return tmdbService.search(type, query, year);
+    }
+
+    @Operation(
+            summary = "TMDB 정보 반영",
+            description = "작품에 연결된 TMDB 상세를 불러와 포스터, IMDb ID, 영어 현지화만 새 작품 메타에 반영합니다. 운영자가 TMDB 상세를 확인한 뒤 반영 버튼을 누를 때 씁니다. "
+                    + "X-Admin-Token 머리글에 운영 토큰이 있어야 하고, 서버에 운영 토큰이 비어 있으면 언제나 거절합니다. 읽기 원천은 검사하지 않습니다. "
+                    + "작품이 없거나 삭제된 상태이면 T001, 작품에 TMDB_MOVIE나 TMDB_TV 연결이 없으면 D002, TMDB 키가 없으면 D001 오류를 냅니다. "
+                    + "먼저 데이터베이스 트랜잭션 밖에서 TMDB 상세를 서버 설정 언어와 영어 en-US로 한 번씩 불러오되 보관해 둔 응답이 있으면 그것을 쓰고, 그다음 트랜잭션 하나 안에서 프로시저 sp_title_tmdb_apply만 부릅니다. "
+                    + "포스터는 값이 지금과 다를 때만 바꾸고 메타 버전을 1 올립니다. IMDb ID는 작품에 IMDb 연결이 아직 없고 같은 IMDb ID를 다른 대상이 쓰지 않을 때만 연결 방법 API, 확인됨 표시 0으로 연결하며, 이미 연결된 외부 ID는 덮어쓰지 않습니다. "
+                    + "영어 현지화는 없으면 출처 TMDB로 새로 만들고, 출처가 TMDB이면 제목과 줄거리를 바꾸고, 출처가 LEGACY이면 비어 있는 줄거리만 채우고, 출처가 MANUAL이면 그대로 둡니다. "
+                    + "원제, 공개일, 상영 시간, 상태는 원본과 새 메타를 대조하는 기준 값이라 바꾸지 않습니다. 무엇을 반영하고 무엇을 건너뛰었는지는 note에 담기고 작업 로그에도 남습니다. "
+                    + "작업자 이름은 X-Worker 머리글 값을 씁니다. 같은 요청을 다시 보내면 이미 반영된 값은 같음이나 이미 연결됨으로 건너뛰고, 출처가 TMDB인 영어 현지화는 다시 덮어씁니다.")
+    @Parameter(name = "X-Worker", in = ParameterIn.HEADER, required = false,
+            description = "작업 로그에 남길 작업자 이름입니다. URL 인코딩한 값도 풀어서 씁니다. 비우면 관리자로 남깁니다.", example = "운영자")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "반영 결과입니다. note에 반영 내역과 건너뛴 내역이 옵니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT titleId가 숫자가 아니면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 TITLE_NOT_FOUND 작품이 없거나 삭제된 상태이면 납니다. D002 TMDB_NOT_LINKED 작품에 TMDB_MOVIE나 TMDB_TV 외부 ID가 연결되어 있지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 PROCEDURE_FAILED 프로시저가 거절하면 납니다. detail에 sp_title_tmdb_apply와 한국어 사유가 옵니다. 포스터 경로 형식이 맞지 않는 경우, 작품이 그사이 없어지거나 삭제된 경우, 데이터베이스 오류가 난 경우입니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB_UNAVAILABLE TMDB가 응답하지 않거나, 빈 응답을 주거나, 연결된 ID가 TMDB에 없거나, TMDB가 키를 거절하면 납니다. 이때 데이터베이스는 바뀌지 않습니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "D001 TMDB_NOT_CONFIGURED 서버에 TMDB 키가 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "500", description = "C500 INTERNAL_ERROR 예상하지 못한 오류가 나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/{titleId}/apply")
+    public TmdbViews.ApplyResult apply(
+            @Parameter(description = "TMDB 정보를 반영할 작품 ID입니다.", example = "1", required = true)
+            @PathVariable long titleId) {
+        return tmdbService.apply(titleId);
+    }
+
+    @Operation(
+            summary = "TMDB 출연진 저장",
+            description = "작품에 연결된 TMDB의 배우, 감독, 작가, 기획, 그 밖의 제작진을 받아 TMDB 출연진 표에 저장합니다. "
+                    + "영화는 상세에 붙은 출연진을, 시리즈는 모든 시즌을 합친 출연진을 씁니다. TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고 저장만 프로시저 sp_title_tmdb_credit_apply 하나가 합니다. "
+                    + "사람은 TMDB 인물 번호로 가르고 이름만 같은 예전 인물과는 합치지 않습니다. 한 사람의 여러 배역과 여러 일을 모두 남깁니다. "
+                    + "작품의 TMDB 출연진을 통째로 바꾸므로 여러 번 불러도 결과가 같고, 예전 자료의 출연진은 건드리지 않습니다. 배우는 앞에서 200명까지, 전체는 500줄까지 저장합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "받은 줄 수와 저장한 줄 수입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없거나 D002 TMDB 연결이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 프로시저가 거절하면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않으면 납니다. 이때 데이터베이스는 바뀌지 않습니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/{titleId}/credits")
+    public TmdbViews.CreditResult applyCredits(
+            @Parameter(description = "출연진을 저장할 작품 번호입니다.", example = "9", required = true)
+            @PathVariable long titleId) {
+        return tmdbService.applyCredits(titleId);
+    }
+
+    @Operation(
+            summary = "빠진 회차 찾기",
+            description = "작품에 연결된 TMDB_TV 시리즈의 한 시즌 회차와 내부 회차를 견주어, TMDB에는 있는데 내부에 없는 회차를 초안으로 돌려줍니다. "
+                    + "X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 작품에 TMDB_TV 연결이 없으면 D002, TMDB 키가 없으면 D001 오류를 냅니다. "
+                    + "TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고 응답은 정해진 시간 동안 보관합니다. 데이터를 바꾸지 않습니다. 넣기는 회차 넣기 주소로 따로 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "견준 결과입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT 시즌 번호가 범위를 벗어나면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "T001 작품이 없거나 삭제되었으면, D002 TMDB_TV 연결이 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "D003 TMDB가 응답하지 않거나 그 시즌이 TMDB에 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "D001 서버에 TMDB 키가 설정되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/titles/{titleId}/seasons/{seasonNo}/episode-gap")
+    public TmdbViews.EpisodeGap episodeGap(
+            @Parameter(description = "작품 ID입니다.", example = "9", required = true) @PathVariable long titleId,
+            @Parameter(description = "시즌 번호입니다. 0은 스페셜입니다.", example = "1", required = true) @PathVariable int seasonNo) {
+        return tmdbService.episodeGap(titleId, seasonNo);
+    }
+}

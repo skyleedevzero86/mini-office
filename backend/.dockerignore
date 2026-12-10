@@ -1,0 +1,5 @@
+**
+!build/libs/*.jar
+!aibo-gateway/build/libs/*.jar
+!aibo-module-*/aibo-module-*-server/build/libs/*.jar
+**/*-plain.jar

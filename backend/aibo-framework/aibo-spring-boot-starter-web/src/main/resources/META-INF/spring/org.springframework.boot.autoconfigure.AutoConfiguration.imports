@@ -1,0 +1,3 @@
+com.sleekydz86.aibackoffice.framework.web.config.AiboWebAutoConfiguration
+com.sleekydz86.aibackoffice.framework.web.config.AiboApiDocsAutoConfiguration
+com.sleekydz86.aibackoffice.framework.web.config.AiboAlertAutoConfiguration
