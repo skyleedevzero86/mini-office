@@ -63,6 +63,7 @@ public abstract class IntegrationTestSupport {
         registry.add("mybatis.configuration.local-cache-scope", () -> "statement");
         registry.add("mybatis.configuration.default-statement-timeout", () -> "120");
         registry.add("app.batch.enabled", () -> "false");
+        registry.add("app.admin-token", () -> "test-admin-token");
     }
 
     @BeforeEach
