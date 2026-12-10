@@ -6,6 +6,7 @@ import com.sleekydz86.contentmeta.catalog.infrastructure.LocalizationRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.RegionRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.SeasonRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.TmdbCreditView;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -29,6 +30,8 @@ public record TitleDetail(
         @Schema(description = "시즌 목록입니다. 시즌 번호 순서입니다. 영화이거나 시즌이 없으면 빈 목록입니다.")
         List<SeasonRow> seasons,
         @Schema(description = "출연과 제작진 목록입니다. 감독, 원작과 기획, 각본, 출연 순서로 나오고 같은 역할 안에서는 표시 순서대로입니다. 없으면 빈 목록입니다.")
-        List<CreditRow> credits
+        List<CreditRow> credits,
+        @Schema(description = "TMDB에서 받아 저장한 출연진과 제작진입니다. 기획, 감독, 작가, 배우, 그 밖의 제작진 순서이고 같은 묶음 안에서는 TMDB 순서입니다. 아직 받지 않았으면 빈 목록입니다.")
+        List<TmdbCreditView> tmdbCredits
 ) {
 }

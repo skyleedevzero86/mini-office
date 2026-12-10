@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { migrationApi } from '@/api/endpoints'
-import { readSourceLabel } from '@/lib/labels'
 import { useSignedIn } from '@/lib/signedIn'
 import { BO_BASE, boPath } from '@/backoffice/routes'
-import { Badge } from './ui'
 
-const nav = [
+type NavItem = { to: string; label: string; end?: boolean; also?: string[] }
+
+const nav: { group: string; items: NavItem[] }[] = [
   { group: '운영', items: [
     { to: '/notices', label: '공지사항' },
     { to: '/', label: '대시보드', end: true },
@@ -16,7 +14,7 @@ const nav = [
     { to: '/statistics', label: '콘텐츠 통계' },
   ] },
   { group: '콘텐츠', items: [
-    { to: '/titles', label: '작품 목록' },
+    { to: '/titles', label: '작품 목록', also: ['/explore', '/people'] },
   ] },
 ]
 
@@ -38,11 +36,11 @@ export function Layout() {
     setMenuOpen(false)
   }, [location.pathname])
 
-  const readSource = useQuery({ queryKey: ['read-source'], queryFn: migrationApi.readSource, retry: false })
 
-  const pageTitle = titles[location.pathname] ?? (location.pathname.startsWith('/titles/') ? '작품 상세'
+  const pageTitle = titles[location.pathname] ?? (location.pathname.startsWith('/titles/') || location.pathname.startsWith('/explore/') ? '작품 상세'
+    : location.pathname.startsWith('/people/') ? '인물'
     : location.pathname.startsWith('/migration/') ? '이관 작업 상세' : '')
-  const parentPath = location.pathname.startsWith('/titles/') ? '/titles' : location.pathname.startsWith('/migration/') ? '/migration' : location.pathname
+  const parentPath = location.pathname.startsWith('/titles/') || location.pathname.startsWith('/explore') || location.pathname.startsWith('/people/') ? '/titles' : location.pathname.startsWith('/migration/') ? '/migration' : location.pathname
   const group = nav.find((g) => g.items.some((item) => item.to === parentPath))
   const crumbs = [
     '처음',
@@ -67,7 +65,12 @@ export function Layout() {
             <div key={g.group}>
               <div className="nav-group">{g.group}</div>
               {g.items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end}>
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => (isActive || item.also?.some((p) => location.pathname.startsWith(p)) ? 'active' : '')}
+                >
                   <span className="dot" />
                   {item.label}
                 </NavLink>
@@ -107,11 +110,6 @@ export function Layout() {
               </span>
             ))}
           </nav>
-          <div className="topbar-right">
-            {readSource.data && (
-              <Badge tone={readSource.data.readSource === 'NEW' ? 'good' : 'info'}>{readSourceLabel(readSource.data.readSource)} 사용 중</Badge>
-            )}
-          </div>
         </header>
         <main className="content">
           <Outlet />

@@ -106,6 +106,28 @@ export interface TitleDetail {
   countries: string[]
   seasons: SeasonRow[]
   credits: CreditRow[]
+  tmdbCredits: TmdbCreditView[]
+}
+
+export interface CoStarRow {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  sharedCount: number
+  sharedTitles: string
+}
+
+export interface TmdbCreditView {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  roleType: 'CAST' | 'DIRECTOR' | 'WRITER' | 'CREATOR' | 'CREW'
+  job: string
+  characterName: string
+  episodeCount: number | null
+  creditOrder: number
 }
 
 export interface ExternalIdCommand {
@@ -377,6 +399,19 @@ export interface TmdbCandidate {
   overview: string | null
   voteAverage: number | null
   linkedTitleId: number | null
+}
+
+export interface CreditCollectProgress {
+  status: 'IDLE' | 'RUNNING' | 'DONE' | 'FAILED'
+  onlyMissing: boolean
+  total: number
+  done: number
+  succeeded: number
+  savedRows: number
+  failed: { titleId: number; reason: string }[]
+  startedAt: string | null
+  finishedAt: string | null
+  message: string | null
 }
 
 export interface TmdbCreditResult {

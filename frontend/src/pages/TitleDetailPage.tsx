@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { catalogApi, tmdbApi } from '@/api/endpoints'
+import { exploreApi, type ExploreVideo } from '@/api/explore'
+import { Carousel } from '@/components/Carousel'
+import { EpisodeBrowser, PosterRow, Section, TrailerModal, bestVideo } from '@/components/Explore'
 import type { Provider, TitleDetail, TmdbTitle, TmdbTrailer } from '@/api/types'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Poster } from '@/components/ui'
@@ -14,6 +17,11 @@ const dotDate = (value: string | null | undefined) => (value ? value.replaceAll(
 type Linked = TmdbTitle | null
 
 const SLIDE_MS = 4000
+
+function uniqueBy<T>(items: T[], key: (item: T) => number): T[] {
+  const seen = new Set<number>()
+  return items.filter((item) => (seen.has(key(item)) ? false : (seen.add(key(item)), true)))
+}
 
 function MediaStrip({ name, trailers }: { name: string; trailers: TmdbTrailer[] }) {
   const [playing, setPlaying] = useState<string | null>(null)
@@ -39,8 +47,8 @@ function MediaStrip({ name, trailers }: { name: string; trailers: TmdbTrailer[] 
   return (
     <section className="detail-section" id="trailers">
     <h2 className="detail-title">관련 영상</h2>
-    <div
-      ref={stripRef}
+    <Carousel
+      trackRef={stripRef}
       className="media-strip"
       aria-label="예고편"
       onMouseEnter={() => setPaused(true)}
@@ -67,7 +75,7 @@ function MediaStrip({ name, trailers }: { name: string; trailers: TmdbTrailer[] 
           )}
         </div>
       ))}
-    </div>
+    </Carousel>
     </section>
   )
 }
@@ -87,22 +95,30 @@ function Overview({ text }: { text: string | null | undefined }) {
 }
 
 function CastRow({ detail, tmdb }: { detail: TitleDetail; tmdb: Linked }) {
-  const people = tmdb && tmdb.cast.length > 0
-    ? tmdb.cast.map((p) => ({ key: `t${p.tmdbPersonId}`, name: p.name, role: p.character, photo: p.profileUrl }))
-    : detail.credits.filter((c) => c.roleType === 'CAST').map((c) => ({ key: `l${c.personId}-${c.characterName}`, name: c.personName, role: c.characterName, photo: null as string | null }))
+  const stored = detail.tmdbCredits.filter((c) => c.roleType === 'CAST')
+  const people = stored.length > 0
+    ? stored.map((c) => ({ key: `s${c.personId}-${c.characterName}`, name: c.personName, role: c.characterName, photo: posterUrl(c.profilePath, 185), tmdbId: Number(c.tmdbPersonId) as number | null }))
+    : tmdb && tmdb.cast.length > 0
+    ? tmdb.cast.map((p) => ({ key: `t${p.tmdbPersonId}`, name: p.name, role: p.character, photo: p.profileUrl, tmdbId: p.tmdbPersonId as number | null }))
+    : detail.credits.filter((c) => c.roleType === 'CAST').map((c) => ({ key: `l${c.personId}-${c.characterName}`, name: c.personName, role: c.characterName, photo: null as string | null, tmdbId: null as number | null }))
   if (people.length === 0) return null
   return (
     <section className="soft-box">
       <h2 className="soft-title">출연</h2>
-      <div className="cast-strip">
-        {people.map((p) => (
-          <div key={p.key} className="cast-item">
-            <div className="cast-photo" style={p.photo ? { backgroundImage: `url(${p.photo})` } : undefined}>{!p.photo && p.name.slice(0, 1)}</div>
-            <div className="cast-role">{p.role ? `${p.role} 역` : '출연'}</div>
-            <div className="cast-name">{p.name}</div>
-          </div>
-        ))}
-      </div>
+      <Carousel className="cast-strip">
+        {people.map((p) => {
+          const body = (
+            <>
+              <div className="cast-photo" style={p.photo ? { backgroundImage: `url(${p.photo})` } : undefined}>{!p.photo && p.name.slice(0, 1)}</div>
+              <div className="cast-role">{p.role ? `${p.role} 역` : '출연'}</div>
+              <div className="cast-name">{p.name}</div>
+            </>
+          )
+          return p.tmdbId != null
+            ? <Link key={p.key} to={`/people/${p.tmdbId}`} className="cast-item cast-link">{body}</Link>
+            : <div key={p.key} className="cast-item">{body}</div>
+        })}
+      </Carousel>
     </section>
   )
 }
@@ -361,38 +377,50 @@ function NameManage({ detail }: { detail: TitleDetail }) {
   )
 }
 
-function DetailHero({ name, chips, makerLabel, makers, cast, overview, poster, backdrop, homepage, hasTrailer }: {
+type HeroPerson = { name: string; tmdbId: number | null }
+
+function PeopleLinks({ people, limit }: { people: HeroPerson[]; limit: number }) {
+  return (
+    <>
+      {people.slice(0, limit).map((p, i) => (
+        <span key={`${p.name}-${i}`}>{i > 0 && ', '}{p.tmdbId != null ? <Link to={`/people/${p.tmdbId}`}>{p.name}</Link> : p.name}</span>
+      ))}
+    </>
+  )
+}
+
+function DetailHero({ name, chips, makerLabel, makers, cast, overview, poster, backdrop, homepage, onTrailer }: {
   name: string
   chips: string[]
   makerLabel: string
-  makers: string[]
-  cast: string[]
+  makers: HeroPerson[]
+  cast: HeroPerson[]
   overview: string | null | undefined
   poster: string | null
   backdrop: string | null
   homepage: string | null | undefined
-  hasTrailer: boolean
+  onTrailer: (() => void) | null
 }) {
   return (
-    <section className="detail-hero">
-      {(backdrop ?? poster) && <div className="detail-hero-bg" style={{ backgroundImage: `url(${backdrop ?? poster})` }} aria-hidden />}
-      <div className="detail-hero-body">
-        <div className="detail-hero-text">
-          <h1 className="detail-hero-name">{name}</h1>
+    <section className="title-hero">
+      {(backdrop ?? poster) && <div className="title-hero-bg" style={{ backgroundImage: `url(${backdrop ?? poster})` }} aria-hidden />}
+      <div className="title-hero-body">
+        <div className="title-hero-text">
+          <h1 className="title-hero-name">{name}</h1>
           <div className="detail-chips">
             {chips.map((c) => <span key={c} className="detail-chip">{c}</span>)}
           </div>
-          <div className="detail-hero-actions">
-            {hasTrailer && <a href="#trailers" className="detail-play">▶ 예고편 보기</a>}
+          <div className="title-hero-actions">
+            {onTrailer && <button type="button" className="detail-play" onClick={onTrailer}>▶ 예고편 보기</button>}
             {homepage && <a href={homepage} target="_blank" rel="noreferrer" className="detail-ghost">공식 홈페이지</a>}
           </div>
           <dl className="detail-people">
-            {makers.length > 0 && <div><dt>{makerLabel}</dt><dd>{makers.slice(0, 3).join(', ')}</dd></div>}
-            {cast.length > 0 && <div><dt>출연</dt><dd>{cast.slice(0, 4).join(', ')}</dd></div>}
+            {makers.length > 0 && <div><dt>{makerLabel}</dt><dd><PeopleLinks people={makers} limit={3} /></dd></div>}
+            {cast.length > 0 && <div><dt>출연</dt><dd><PeopleLinks people={cast} limit={4} /></dd></div>}
           </dl>
           <Overview text={overview} />
         </div>
-        {poster && <img className="detail-hero-poster" src={poster} alt={`${name} 포스터`} />}
+        {poster && <img className="title-hero-poster" src={poster} alt={`${name} 포스터`} />}
       </div>
     </section>
   )
@@ -403,7 +431,7 @@ function SeasonCards({ seasons, name }: { seasons: TitleDetail['seasons']; name:
   return (
     <section className="detail-section">
       <h2 className="detail-title">{name} <span className="muted">시즌 {seasons.length}개</span></h2>
-      <div className="season-cards">
+      <Carousel className="season-cards">
         {seasons.map((s) => (
           <div key={s.seasonId} className="season-card">
             <b>{s.seasonName ?? `시즌 ${s.seasonNo}`}</b>
@@ -411,7 +439,7 @@ function SeasonCards({ seasons, name }: { seasons: TitleDetail['seasons']; name:
             <span className="muted">{dotDate(s.airDate) ?? '날짜 없음'}</span>
           </div>
         ))}
-      </div>
+      </Carousel>
     </section>
   )
 }
@@ -428,8 +456,8 @@ function SimilarRow({ titleId, genreCode, genreName }: { titleId: number; genreC
   if (items.length === 0) return null
   return (
     <section className="detail-section">
-      <h2 className="detail-title">비슷한 콘텐츠 <span className="muted">{genreName} 장르</span></h2>
-      <div className="similar-strip">
+      <h2 className="detail-title">같은 장르 작품 <span className="muted">{genreName} · 우리 목록</span></h2>
+      <Carousel className="similar-strip">
         {items.map((x) => {
           const img = posterUrl(x.posterPath, 342)
           return (
@@ -439,7 +467,7 @@ function SimilarRow({ titleId, genreCode, genreName }: { titleId: number; genreC
             </Link>
           )
         })}
-      </div>
+      </Carousel>
     </section>
   )
 }
@@ -450,6 +478,18 @@ export function TitleDetailPage() {
   const detail = useQuery({ queryKey: ['title', titleId], queryFn: () => catalogApi.detail(titleId), enabled: Number.isFinite(titleId) })
   const genres = useQuery({ queryKey: ['genres'], queryFn: catalogApi.genres, staleTime: 300_000 })
   const tmdbQuery = useQuery({ queryKey: ['title-tmdb', titleId], queryFn: () => tmdbApi.title(titleId), enabled: detail.isSuccess, retry: false, staleTime: 300_000 })
+  const linked = tmdbQuery.data?.configured && tmdbQuery.data.linked ? tmdbQuery.data : null
+  const tmdbKind = linked?.provider === 'TMDB_TV' ? 'tv' : linked?.provider === 'TMDB_MOVIE' ? 'movie' : null
+  const tmdbId = linked?.tmdbId ?? null
+  const explore = useQuery({
+    queryKey: ['explore-title', tmdbKind, tmdbId],
+    queryFn: () => exploreApi.title(tmdbKind ?? 'movie', tmdbId ?? 0),
+    enabled: tmdbKind != null && tmdbId != null,
+    retry: false,
+    staleTime: 600_000,
+  })
+  const [playing, setPlaying] = useState<ExploreVideo | null>(null)
+  const closeTrailer = useCallback(() => setPlaying(null), [])
 
   if (detail.isPending) return <Loading />
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
@@ -479,9 +519,18 @@ export function TitleDetailPage() {
     t.originalTitle !== name ? t.originalTitle : null,
     d.countries.length > 0 ? d.countries.map((c) => countryLabel[c] ?? c).join(', ') : null,
   ].filter((v): v is string => !!v)
-  const castNames = tmdb && tmdb.cast.length > 0
-    ? tmdb.cast.map((p) => p.name)
-    : d.credits.filter((c) => c.roleType === 'CAST').map((c) => c.personName)
+  const storedCast = uniqueBy(d.tmdbCredits.filter((c) => c.roleType === 'CAST'), (c) => c.personId)
+  const storedMakers = uniqueBy(d.tmdbCredits.filter((c) => c.roleType === (t.titleType === 'SERIES' ? 'CREATOR' : 'DIRECTOR')), (c) => c.personId)
+  const castPeople: HeroPerson[] = storedCast.length > 0
+    ? storedCast.map((c) => ({ name: c.personName, tmdbId: Number(c.tmdbPersonId) }))
+    : tmdb && tmdb.cast.length > 0
+    ? tmdb.cast.map((p) => ({ name: p.name, tmdbId: p.tmdbPersonId }))
+    : d.credits.filter((c) => c.roleType === 'CAST').map((c) => ({ name: c.personName, tmdbId: null }))
+  const makerPeople: HeroPerson[] = storedMakers.length > 0
+    ? storedMakers.map((c) => ({ name: c.personName, tmdbId: Number(c.tmdbPersonId) }))
+    : (explore.data?.makers.filter((m) => m.role !== '각본').map((m) => ({ name: m.name, tmdbId: m.tmdbId as number | null })))
+    ?? makers.map((m) => ({ name: m, tmdbId: null }))
+  const trailer = explore.data ? bestVideo(explore.data.videos) : tmdb?.trailers[0] ? { ...tmdb.trailers[0], type: 'Trailer' } : null
 
   return (
     <>
@@ -491,16 +540,18 @@ export function TitleDetailPage() {
         name={name}
         chips={chips}
         makerLabel={t.titleType === 'SERIES' ? '만든 사람' : '감독'}
-        makers={makers}
-        cast={castNames}
+        makers={makerPeople}
+        cast={castPeople}
         overview={overview}
         poster={poster}
         backdrop={tmdb?.backdropUrl ?? null}
         homepage={homepage}
-        hasTrailer={(tmdb?.trailers.length ?? 0) > 0}
+        onTrailer={trailer ? () => setPlaying(trailer) : null}
       />
 
-      {t.titleType === 'SERIES' && <SeasonCards seasons={d.seasons} name={name} />}
+      {t.titleType === 'SERIES' && (tmdbKind === 'tv' && tmdbId && explore.data
+        ? <EpisodeBrowser tmdbId={tmdbId} seasons={explore.data.seasons} fallbackVideo={trailer} />
+        : <SeasonCards seasons={d.seasons} name={name} />)}
 
       <MediaStrip name={name} trailers={tmdb?.trailers ?? []} />
 
@@ -508,7 +559,25 @@ export function TitleDetailPage() {
 
       <StatCards detail={d} tmdb={tmdb} />
 
+      {explore.data && explore.data.providers.length > 0 && (
+        <Section title="볼 수 있는 곳" sub="한국 기준">
+          <div className="provider-list">
+            {explore.data.providers.map((p) => (
+              <a key={`${p.name}-${p.method}`} href={explore.data.providerLink ?? undefined} target="_blank" rel="noreferrer" className="provider-item">
+                {p.logoUrl && <img src={p.logoUrl} alt="" />}
+                <span><b>{p.name}</b><em>{p.method}</em></span>
+              </a>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <PosterRow title="비슷한 콘텐츠" sub="TMDB" items={explore.data?.similar ?? []} />
+      <PosterRow title="이 작품을 본 사람들이 좋아한 작품" items={explore.data?.recommendations ?? []} />
+
       <SimilarRow titleId={t.titleId} genreCode={d.genres[0]} genreName={d.genres[0] ? genreName(d.genres[0]) : ''} />
+
+      <TrailerModal video={playing} onClose={closeTrailer} />
 
       {signedIn && (
         <>

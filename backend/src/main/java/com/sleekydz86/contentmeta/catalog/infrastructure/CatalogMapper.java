@@ -27,6 +27,8 @@ public interface CatalogMapper {
 
     Long findTitleIdByExternalId(@Param("provider") String provider, @Param("externalId") String externalId);
 
+    List<TitleLinkRow> findTitleLinks(@Param("movieIds") List<String> movieIds, @Param("tvIds") List<String> tvIds);
+
     List<RegionRow> findRegions(@Param("titleId") long titleId);
 
     List<String> findGenres(@Param("titleId") long titleId);
@@ -36,6 +38,10 @@ public interface CatalogMapper {
     List<SeasonRow> findSeasons(@Param("titleId") long titleId);
 
     List<CreditRow> findCredits(@Param("titleId") long titleId);
+
+    List<TmdbCreditView> findTmdbCredits(@Param("titleId") long titleId);
+
+    List<CoStarRow> findCoStars(@Param("tmdbPersonId") String tmdbPersonId, @Param("limit") int limit);
 
     void externalIdCud(ExternalIdCudCall call);
 

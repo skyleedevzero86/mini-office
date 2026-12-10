@@ -132,4 +132,35 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
         assertEquals("/ko-poster.jpg", jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
         assertTrue(verifyNow().clean());
     }
+
+    @Test
+    @DisplayName("반영은 운영자가 고친 영어 현지화와 이미 연결된 IMDB 번호를 덮지 않고 포스터만 바꾼다")
+    void applyKeepsOperatorValues() {
+        // given
+        backfillAll();
+        when(tmdbClient.configured()).thenReturn(true);
+        when(tmdbClient.tv(GOT, "ko-KR")).thenReturn(got("왕좌의 게임", "한국어 줄거리", "/ko-poster.jpg"));
+        when(tmdbClient.tv(GOT, "en-US")).thenReturn(got("Game of Thrones", "TMDB English overview.", "/en-poster.jpg"));
+        long titleId = gotTitleId();
+        jdbc.update("""
+                INSERT INTO content_localization (title_id, lang_code, local_title, overview, source)
+                VALUES (?, 'en', 'Operator Title', 'Operator overview.', 'MANUAL')
+                ON DUPLICATE KEY UPDATE local_title = VALUES(local_title), overview = VALUES(overview), source = 'MANUAL'""", titleId);
+        jdbc.update("DELETE FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", titleId);
+        jdbc.update("""
+                INSERT INTO content_external_id (entity_type, entity_id, provider, external_id, match_method, verified)
+                VALUES ('TITLE', ?, 'IMDB', 'tt1111111', 'MANUAL', 1)""", titleId);
+
+        // when
+        tmdbService.apply(titleId);
+
+        // then
+        assertEquals("/ko-poster.jpg", jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
+        assertEquals("Operator overview.", jdbc.queryForObject(
+                "SELECT overview FROM content_localization WHERE title_id = ? AND lang_code = 'en'", String.class, titleId));
+        assertEquals("MANUAL", jdbc.queryForObject(
+                "SELECT source FROM content_localization WHERE title_id = ? AND lang_code = 'en'", String.class, titleId));
+        assertEquals("tt1111111", jdbc.queryForObject(
+                "SELECT external_id FROM content_external_id WHERE entity_type = 'TITLE' AND entity_id = ? AND provider = 'IMDB'", String.class, titleId));
+    }
 }

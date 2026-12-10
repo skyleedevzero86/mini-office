@@ -2,6 +2,7 @@ package com.sleekydz86.contentmeta.tmdb.presentation;
 
 import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
 import com.sleekydz86.contentmeta.global.error.ApiError;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbCreditCollector;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbViews;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,10 +15,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "TMDB 연동", description = "TMDB 키 설정 여부 확인, 작품에 연결된 TMDB 상세 보기, TMDB 연결 후보 검색, TMDB 정보 반영을 맡는 주소입니다. TMDB 키는 환경변수 TMDB_API_KEY로 넣고, 키가 없으면 configured가 false로 나옵니다. TMDB 호출은 데이터베이스 트랜잭션 밖에서 하고, 반영할 때 데이터베이스에 쓰는 부분만 트랜잭션 안에서 합니다. TMDB 응답은 서버 안에 정해진 시간 동안 보관해 같은 요청은 다시 부르지 않습니다.")
@@ -25,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TmdbController {
 
     private final TmdbService tmdbService;
+    private final TmdbCreditCollector tmdbCreditCollector;
 
-    public TmdbController(TmdbService tmdbService) {
+    public TmdbController(TmdbService tmdbService, TmdbCreditCollector tmdbCreditCollector) {
         this.tmdbService = tmdbService;
+        this.tmdbCreditCollector = tmdbCreditCollector;
     }
 
     @Operation(
@@ -160,6 +165,47 @@ public class TmdbController {
             @Parameter(description = "출연진을 저장할 작품 번호입니다.", example = "9", required = true)
             @PathVariable long titleId) {
         return tmdbService.applyCredits(titleId);
+    }
+
+    @Operation(
+            summary = "TMDB 출연진 한꺼번에 받기 시작",
+            description = "TMDB에 연결된 작품을 작품 번호 순서로 골라 작품마다 TMDB 출연진 저장을 뒤에서 차례로 합니다. 부르면 바로 돌아오고 진행 상태는 조회 주소로 봅니다. "
+                    + "onlyMissing이 true이면 아직 출연진을 받지 않은 작품만, false이면 연결된 작품 모두를 다시 받습니다. 다시 받으면 인물 사진도 새로 채웁니다. "
+                    + "작품마다 TMDB 호출은 트랜잭션 밖에서 하고 저장은 작품마다 따로 합니다. 한 작품이 실패해도 그 작품의 기존 출연진은 남고 나머지는 계속합니다. "
+                    + "한 번에 200편까지 하고 이미 받는 중이면 B001로 거절합니다. 진행 상태는 서버 메모리에만 있어 서버를 다시 띄우면 사라집니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "시작했습니다. 고른 작품 수가 담긴 처음 진행 상태입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "B001 이미 받는 중이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "D001 TMDB 키가 없으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/credits")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public TmdbViews.CreditCollectProgress startCreditCollect(
+            @Parameter(description = "true이면 출연진을 아직 받지 않은 작품만 고릅니다.", example = "true")
+            @RequestParam(defaultValue = "true") boolean onlyMissing,
+            @Parameter(description = "한 번에 처리할 작품 수입니다. 1부터 200까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "200")
+            @RequestParam(defaultValue = "200") int limit) {
+        return tmdbCreditCollector.start(onlyMissing, limit);
+    }
+
+    @Operation(
+            summary = "TMDB 출연진 한꺼번에 받기 진행 상태",
+            description = "마지막으로 시작한 TMDB 출연진 한꺼번에 받기의 진행 상태를 돌려줍니다. 데이터를 바꾸지 않습니다. 운영 토큰이 있어야 합니다. "
+                    + "서버를 다시 띄운 뒤 아직 시작하지 않았으면 IDLE입니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "진행 상태입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/credits")
+    public TmdbViews.CreditCollectProgress creditCollectProgress() {
+        return tmdbCreditCollector.progress();
     }
 
     @Operation(

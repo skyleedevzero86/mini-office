@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { dashboardApi, operationApi } from '@/api/endpoints'
+import { dashboardApi, operationApi, tmdbApi } from '@/api/endpoints'
 import type { BatchJob, BatchOutcome } from '@/api/types'
 import { BatchTrendChart } from '@/components/BatchTrendChart'
 import { JobDurationChart, MonitoringKpis, QualityRuleChart } from '@/components/MonitoringAnalysis'
@@ -18,6 +18,58 @@ function outcomeMessage(o: BatchOutcome): [string, string | null] {
   if (o.skipped) return [`${jobLabel[o.job]}: 건너뜀`, o.message]
   if (!o.success) return [`${jobLabel[o.job]}: 실패`, o.message]
   return [`${jobLabel[o.job]} 완료, ${o.processed}건 처리`, o.slaBreached ? '정한 시간을 넘겼습니다' : null]
+}
+
+function CreditCollectCard() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [onlyMissing, setOnlyMissing] = useState(true)
+  const progress = useQuery({
+    queryKey: ['tmdb-collect'],
+    queryFn: tmdbApi.collectProgress,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.status === 'RUNNING' ? 2_000 : false),
+  })
+  const start = useMutation({
+    mutationFn: () => tmdbApi.startCollect(onlyMissing),
+    onSuccess: (p) => {
+      toast.ok('출연진 받기를 시작했습니다', `${fmtNumber(p.total)}편을 차례로 받습니다`)
+      queryClient.setQueryData(['tmdb-collect'], p)
+    },
+    onError: toast.error,
+  })
+  const p = progress.data
+  const running = p?.status === 'RUNNING'
+  const percent = p && p.total > 0 ? Math.round((p.done / p.total) * 100) : 0
+  return (
+    <Card title="TMDB 출연진 한꺼번에 받기" sub="TMDB에 연결된 작품의 출연진과 인물 사진을 뒤에서 차례로 받습니다"
+      actions={<div className="btn-row">
+        <select value={onlyMissing ? 'missing' : 'all'} onChange={(e) => setOnlyMissing(e.target.value === 'missing')} aria-label="받을 작품" disabled={running}>
+          <option value="missing">아직 받지 않은 작품만</option>
+          <option value="all">연결된 작품 모두 다시</option>
+        </select>
+        <button className="btn primary" disabled={running || start.isPending} onClick={() => start.mutate()}>받기 시작</button>
+      </div>}>
+      {progress.isPending ? <Loading /> : progress.isError ? <Empty>진행 상태를 불러오지 못했습니다</Empty> : !p || p.status === 'IDLE' ? <Empty>서버를 띄운 뒤 아직 받지 않았습니다</Empty> : (
+        <>
+          <div className="between">
+            <span>
+              <Badge tone={p.status === 'DONE' ? 'good' : p.status === 'FAILED' ? 'bad' : 'warn'}>{p.status === 'DONE' ? '끝남' : p.status === 'FAILED' ? '멈춤' : '받는 중'}</Badge>
+              {' '}{fmtNumber(p.done)} / {fmtNumber(p.total)}편 · 성공 {fmtNumber(p.succeeded)}편 · 실패 {fmtNumber(p.failed.length)}편 · 저장 {fmtNumber(p.savedRows)}줄
+            </span>
+            <span className="muted">{p.startedAt ? `시작 ${fmtDateTime(p.startedAt)}` : ''}{p.finishedAt ? ` · 끝 ${fmtDateTime(p.finishedAt)}` : ''}</span>
+          </div>
+          <div className="meter"><span style={{ width: `${percent}%` }} /></div>
+          {p.message && <p className="muted">{p.message}</p>}
+          {p.failed.length > 0 && (
+            <ul className="muted">
+              {p.failed.slice(0, 10).map((f) => <li key={f.titleId}>작품 {f.titleId}: {f.reason}</li>)}
+            </ul>
+          )}
+        </>
+      )}
+    </Card>
+  )
 }
 
 export function MonitoringPage() {
@@ -68,6 +120,8 @@ export function MonitoringPage() {
           ))}
         </div>}
       </div>
+
+      {signedIn && <CreditCollectCard />}
 
       <Card title="정기 작업이 제때 돌았는지">{sla.isPending ? <Loading /> : <SlaTable rows={sla.data} />}</Card>
 

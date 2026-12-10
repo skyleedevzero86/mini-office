@@ -2,6 +2,7 @@ package com.sleekydz86.contentmeta.tmdb.application;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
 import java.util.List;
 
 public final class TmdbViews {
@@ -107,6 +108,44 @@ public final class TmdbViews {
             int received,
             @Schema(description = "같은 줄을 합친 뒤 저장한 줄 수입니다.", example = "176")
             int saved
+    ) {
+    }
+
+    @Schema(description = "TMDB 출연진 한꺼번에 받기의 진행 상태입니다. 서버를 다시 띄우면 IDLE로 돌아갑니다.")
+    public record CreditCollectProgress(
+            @Schema(description = "IDLE 아직 돌린 적 없음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING",
+                    allowableValues = {"IDLE", "RUNNING", "DONE", "FAILED"})
+            String status,
+            @Schema(description = "true이면 출연진을 아직 받지 않은 작품만 골랐습니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "받으려고 고른 작품 수입니다.", example = "122")
+            int total,
+            @Schema(description = "지금까지 처리한 작품 수입니다. 성공과 실패를 합한 값입니다.", example = "40")
+            int done,
+            @Schema(description = "저장에 성공한 작품 수입니다.", example = "39")
+            int succeeded,
+            @Schema(description = "저장한 줄 수를 모두 더한 값입니다.", example = "3100")
+            int savedRows,
+            @Schema(description = "실패한 작품과 이유입니다. 없으면 빈 목록입니다.")
+            List<BulkCreditFailure> failed,
+            @Schema(description = "시작한 때입니다. 돌린 적이 없으면 null입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다. 받는 중이면 null입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈춘 이유입니다. 멈추지 않았으면 null입니다.", nullable = true)
+            String message
+    ) {
+        public static CreditCollectProgress idle() {
+            return new CreditCollectProgress("IDLE", true, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "출연진 저장에 실패한 작품 하나입니다.")
+    public record BulkCreditFailure(
+            @Schema(description = "작품 번호입니다.", example = "12")
+            long titleId,
+            @Schema(description = "실패한 이유입니다.", example = "TMDB 응답을 받지 못했습니다.")
+            String reason
     ) {
     }
 

@@ -29,4 +29,15 @@
             #{errMsg, mode=INOUT, jdbcType=VARCHAR}
         )}
     </update>
+    <select id="findTitlesForCredits" resultType="long">
+        SELECT t.title_id
+          FROM content_title t
+          JOIN content_external_id e ON e.entity_type = 'TITLE' AND e.entity_id = t.title_id AND e.provider IN ('TMDB_MOVIE', 'TMDB_TV')
+         WHERE t.status &lt;&gt; 'DELETED'
+        <if test="onlyMissing">
+           AND NOT EXISTS (SELECT 1 FROM content_tmdb_credit c WHERE c.title_id = t.title_id)
+        </if>
+         ORDER BY t.title_id
+         LIMIT #{limit}
+    </select>
 </mapper>

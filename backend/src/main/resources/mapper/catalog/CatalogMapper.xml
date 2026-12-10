@@ -122,6 +122,30 @@
          WHERE e.entity_type = 'TITLE' AND e.provider = #{provider} AND e.external_id = #{externalId}
     </select>
 
+    <select id="findTitleLinks" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.TitleLinkRow">
+        SELECT e.provider, e.external_id, e.entity_id AS title_id
+          FROM content_external_id e
+          JOIN content_title t ON t.title_id = e.entity_id AND t.status &lt;&gt; 'DELETED'
+         WHERE e.entity_type = 'TITLE'
+           AND (
+                <choose>
+                    <when test="movieIds != null and !movieIds.isEmpty()">
+                (e.provider = 'TMDB_MOVIE' AND e.external_id IN
+                    <foreach collection="movieIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+                    </when>
+                    <otherwise>1 = 0</otherwise>
+                </choose>
+                OR
+                <choose>
+                    <when test="tvIds != null and !tvIds.isEmpty()">
+                (e.provider = 'TMDB_TV' AND e.external_id IN
+                    <foreach collection="tvIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+                    </when>
+                    <otherwise>1 = 0</otherwise>
+                </choose>
+           )
+    </select>
+
     <select id="findRegions" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.RegionRow">
         SELECT region_code, release_date, age_rating, source
           FROM content_title_region
@@ -151,6 +175,31 @@
           JOIN content_person p ON p.person_id = c.person_id
          WHERE c.title_id = #{titleId}
          ORDER BY FIELD(c.role_type, 'DIRECTOR', 'CREATOR', 'WRITER', 'CAST'), c.credit_order
+    </select>
+
+    <select id="findTmdbCredits" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.TmdbCreditView">
+        SELECT p.person_id, p.origin_key AS tmdb_person_id, p.person_name, p.profile_path,
+               c.role_type, c.job, c.character_name, c.episode_count, c.credit_order
+          FROM content_tmdb_credit c
+          JOIN content_person p ON p.person_id = c.person_id
+         WHERE c.title_id = #{titleId}
+         ORDER BY FIELD(c.role_type, 'CREATOR', 'DIRECTOR', 'WRITER', 'CAST', 'CREW'), c.credit_order, c.credit_id
+    </select>
+
+    <select id="findCoStars" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.CoStarRow">
+        SELECT other.person_id, other.origin_key AS tmdb_person_id, other.person_name, other.profile_path,
+               COUNT(DISTINCT mine.title_id) AS shared_count,
+               GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) ORDER BY t.release_date DESC SEPARATOR '\n') AS shared_titles
+          FROM content_person me
+          JOIN content_tmdb_credit mine ON mine.person_id = me.person_id AND mine.role_type = 'CAST'
+          JOIN content_title t ON t.title_id = mine.title_id AND t.status &lt;&gt; 'DELETED'
+          JOIN content_tmdb_credit theirs ON theirs.title_id = mine.title_id AND theirs.role_type = 'CAST' AND theirs.person_id &lt;&gt; me.person_id
+          JOIN content_person other ON other.person_id = theirs.person_id
+          LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+         WHERE me.origin_system = 'TMDB' AND me.origin_key = #{tmdbPersonId}
+         GROUP BY other.person_id, other.origin_key, other.person_name, other.profile_path
+         ORDER BY shared_count DESC, MAX(t.release_date) DESC, MIN(theirs.credit_order)
+         LIMIT #{limit}
     </select>
 
     <update id="externalIdCud" statementType="CALLABLE">

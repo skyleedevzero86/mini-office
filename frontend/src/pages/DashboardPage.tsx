@@ -5,7 +5,7 @@ import type { DashboardOverview } from '@/api/types'
 import { BatchTrendChart } from '@/components/BatchTrendChart'
 import { HBarCard } from '@/components/charts'
 import { SlaTable } from '@/components/SlaTable'
-import { Badge, Card, ErrorState, Kpi, Loading } from '@/components/ui'
+import { Card, ErrorState, Kpi, Loading } from '@/components/ui'
 import { fmtDateTime, fmtMinutes, fmtNumber, fmtPercent } from '@/lib/format'
 import { providerLabel, readSourceLabel, titleTypeLabel } from '@/lib/labels'
 
@@ -56,13 +56,11 @@ export function DashboardPage() {
           <p>예전 시스템의 작품 정보를 서비스를 멈추지 않고 새 시스템으로 옮기는 현황과 자료 상태 · 30초마다 새로 고침</p>
         </div>
         <div className="btn-row">
-          <Link className="btn" to="/monitoring">모니터링</Link>
           <Link className="btn primary" to="/migration">이관 진행</Link>
         </div>
       </div>
 
-      <Card title="이관 단계" sub={<>지금 화면이 쓰는 곳 <b>{readSourceLabel(o.readSource)}</b> · 최근 맞춰 보기 {o.latestVerify ? `${fmtDateTime(o.latestVerify.finishedAt)}` : '없음'}</>}
-        actions={o.readSwitchAllowed && o.readSource === 'LEGACY' ? <Badge tone="good">새 시스템으로 바꿀 수 있음</Badge> : undefined}>
+      <Card title="이관 단계" sub={<>지금 화면이 쓰는 곳 <b>{readSourceLabel(o.readSource)}</b> · 최근 맞춰 보기 {o.latestVerify ? `${fmtDateTime(o.latestVerify.finishedAt)}` : '없음'}</>}>
         <MigrationSteps o={o} />
       </Card>
 

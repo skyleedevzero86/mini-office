@@ -25,8 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "운영 배치", description = "정기 배치인 레거시 변경분 동기화, 원본과 신규 대조, 데이터 품질 점검을 손으로 한 번 돌리고, 배치 실행 기록과 허용 시간 기준 점검 결과를 봅니다. "
         + "배치 작업은 LEGACY_SYNC, LEGACY_VERIFY, QUALITY_CHECK 세 가지이고, 같은 작업이 이미 실행 중이면 겹쳐 돌지 않고 건너뜁니다. "
-        + "실행 기록의 실행한 곳에는 서버 이름이 들어가며 작업자 이름 머리글 X-Worker 는 읽지 않습니다. 모든 주소는 X-Admin-Token 머리글이 필요합니다.")
-@SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+        + "실행 기록의 실행한 곳에는 서버 이름이 들어가며 작업자 이름 머리글 X-Worker 는 읽지 않습니다. 실행 기록과 허용 시간 점검 조회는 운영 토큰 없이 부를 수 있고 손으로 돌리는 주소는 X-Admin-Token 머리글이 필요합니다.")
 @RestController
 @RequestMapping("/api/admin/operation")
 public class OperationController {
@@ -50,6 +49,7 @@ public class OperationController {
             @ApiResponse(responseCode = "500", description = "C500 배치 실행 기록을 시작하거나 마감하는 데이터베이스 호출이 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/sync")
     public BatchOutcome sync() {
         return operationService.syncLegacyChanges();
@@ -68,6 +68,7 @@ public class OperationController {
             @ApiResponse(responseCode = "500", description = "C500 배치 실행 기록을 시작하거나 마감하는 데이터베이스 호출이 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/verify")
     public BatchOutcome verify() {
         return operationService.verify();
@@ -87,18 +88,17 @@ public class OperationController {
             @ApiResponse(responseCode = "500", description = "C500 배치 실행 기록을 시작하거나 마감하거나 점검 결과를 읽는 데이터베이스 호출이 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/quality-checks")
     public QualityReport qualityChecks() {
         return operationService.qualityCheck();
     }
 
     @Operation(summary = "배치 실행 기록 목록", description = "batch_job_run 에 남은 배치 실행 기록을 실행 번호가 큰 것부터 돌려줍니다. 정기 배치와 이 묶음의 주소로 돌린 실행이 모두 들어 있습니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "배치 실행 기록 목록을 돌려줍니다. 기록이 없으면 빈 배열입니다."),
             @ApiResponse(responseCode = "400", description = "C001 job 이 LEGACY_SYNC, LEGACY_VERIFY, QUALITY_CHECK 가 아니거나 limit 가 숫자가 아니면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "C500 데이터베이스 조회에 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -115,11 +115,9 @@ public class OperationController {
 
     @Operation(summary = "배치 신선도 점검", description = "sp_check_sla_freshness 로 사용 중인 배치 작업마다 마지막 성공 시각, 최근 하루 실패 수와 허용 시간 초과 수, 신선도 판정을 돌려줍니다. "
             + "마지막 성공이 없거나 작업별 허용 간격보다 오래되면 STALE, 아니면 OK 입니다. 허용 간격은 LEGACY_SYNC 10분, LEGACY_VERIFY 90분, QUALITY_CHECK 1500분입니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "배치 작업별 신선도 점검 결과를 돌려줍니다."),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "C500 데이터베이스 조회에 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })

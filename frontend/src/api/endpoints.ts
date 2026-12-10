@@ -1,10 +1,10 @@
 import { http } from './client'
 import type {
-  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, DashboardOverview,
+  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview,
   ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
-  TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  CreditCollectProgress, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -27,6 +27,7 @@ export const noticeApi = {
 export const catalogApi = {
   page: (q: TitlePageQuery) => http.get<PageResponse<TitleListItem>>('/api/catalog/titles/page', { ...q }),
   genres: () => http.get<GenreRow[]>('/api/catalog/genres'),
+  coStars: (tmdbPersonId: number, limit = 30) => http.get<CoStarRow[]>(`/api/catalog/people/tmdb/${tmdbPersonId}/co-stars`, { limit }),
   detail: (titleId: number) => http.get<TitleDetail>(`/api/catalog/titles/${titleId}`),
   byExternal: (provider: string, externalId: string) =>
     http.get<TitleDetail>(`/api/catalog/by-external/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}`),
@@ -76,4 +77,6 @@ export const tmdbApi = {
     http.get<TmdbCandidate[]>('/api/admin/tmdb/search', { type, query, year }),
   apply: (titleId: number) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`),
   applyCredits: (titleId: number) => http.post<TmdbCreditResult>(`/api/admin/tmdb/titles/${titleId}/credits`),
+  collectProgress: () => http.get<CreditCollectProgress>('/api/admin/tmdb/credits'),
+  startCollect: (onlyMissing: boolean) => http.post<CreditCollectProgress>('/api/admin/tmdb/credits', { onlyMissing, limit: 200 }),
 }

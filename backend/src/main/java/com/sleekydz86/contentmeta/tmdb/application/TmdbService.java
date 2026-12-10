@@ -46,6 +46,7 @@ public class TmdbService {
     private static final int CREDIT_LIMIT = 500;
     private static final Set<String> WRITING_JOBS = Set.of("Screenplay", "Writer", "Story", "Novel", "Teleplay", "Author", "Original Story", "Original Concept");
     private static final Set<String> KEY_CREW_JOBS = Set.of("Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor", "Casting");
+    private static final int BULK_CREDIT_LIMIT = 200;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
@@ -196,13 +197,16 @@ public class TmdbService {
     }
 
     public TmdbViews.CreditResult applyCredits(long titleId) {
+        return applyCredits(titleId, WorkerContext.current());
+    }
+
+    public TmdbViews.CreditResult applyCredits(long titleId, Worker worker) {
         requireTitle(titleId);
         ExternalIdRow link = tmdbLink(titleId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "title_id=" + titleId));
         long tmdbId = Long.parseLong(link.getExternalId());
         List<TmdbCreditRow> rows = "TMDB_TV".equals(link.getProvider()) ? tvCreditRows(tmdbId) : movieCreditRows(tmdbId);
 
-        Worker worker = WorkerContext.current();
         TmdbCreditCall call = new TmdbCreditCall(worker.name(), worker.ip(), titleId, JSON.writeValueAsString(rows));
         transactionTemplate.executeWithoutResult(status -> {
             tmdbMapper.callTitleTmdbCreditApply(call);
@@ -211,6 +215,13 @@ public class TmdbService {
         int saved = call.getCount() == null ? 0 : call.getCount();
         log.info("TMDB 출연진 저장 작품 {} 받은 줄 {} 저장한 줄 {}", titleId, rows.size(), saved);
         return new TmdbViews.CreditResult(titleId, rows.size(), saved);
+    }
+
+    public List<Long> titlesForCredits(boolean onlyMissing, int limit) {
+        if (!client.configured()) {
+            throw new BusinessException(ErrorCode.TMDB_NOT_CONFIGURED);
+        }
+        return tmdbMapper.findTitlesForCredits(onlyMissing, Math.clamp(limit, 1, BULK_CREDIT_LIMIT));
     }
 
     private List<TmdbCreditRow> movieCreditRows(long tmdbId) {
@@ -222,13 +233,14 @@ public class TmdbService {
         }
         if (credits.cast() != null) {
             credits.cast().stream().limit(CREDIT_CAST_LIMIT).forEach(cast -> rows.add(new TmdbCreditRow(
-                    cast.id(), cast.name(), null, "CAST", "Acting", "", blankToEmpty(cast.character()), null, cast.order())));
+                    cast.id(), cast.name(), null, "CAST", "Acting", "", blankToEmpty(cast.character()), null, cast.order(),
+                    blankToNull(cast.profilePath()))));
         }
         if (credits.crew() != null) {
             int order = 0;
             for (TmdbModels.Crew crew : credits.crew()) {
                 rows.add(new TmdbCreditRow(crew.id(), crew.name(), null, crewRole(crew.job()), blankToEmpty(crew.department()),
-                        blankToEmpty(crew.job()), "", null, order++));
+                        blankToEmpty(crew.job()), "", null, order++, blankToNull(crew.profilePath())));
             }
         }
         return limitCredits(rows);
@@ -242,7 +254,8 @@ public class TmdbService {
         if (tv.createdBy() != null) {
             int order = 0;
             for (TmdbModels.Named creator : tv.createdBy()) {
-                rows.add(new TmdbCreditRow(creator.id(), creator.name(), null, "CREATOR", "Creator", "Creator", "", null, order++));
+                rows.add(new TmdbCreditRow(creator.id(), creator.name(), null, "CREATOR", "Creator", "Creator", "", null, order++,
+                        blankToNull(creator.profilePath())));
             }
         }
         if (credits == null) {
@@ -254,7 +267,8 @@ public class TmdbService {
                         ? List.of(new TmdbModels.CastRole("", null)) : cast.roles();
                 for (TmdbModels.CastRole role : roles) {
                     rows.add(new TmdbCreditRow(cast.id(), cast.name(), cast.originalName(), "CAST", "Acting", "",
-                            blankToEmpty(role.character()), role.episodeCount(), cast.order() == null ? 9999 : cast.order()));
+                            blankToEmpty(role.character()), role.episodeCount(), cast.order() == null ? 9999 : cast.order(),
+                            blankToNull(cast.profilePath())));
                 }
             });
         }
@@ -264,7 +278,8 @@ public class TmdbService {
                 List<TmdbModels.CrewJob> jobs = crew.jobs() == null || crew.jobs().isEmpty() ? List.of(new TmdbModels.CrewJob("", null)) : crew.jobs();
                 for (TmdbModels.CrewJob job : jobs) {
                     rows.add(new TmdbCreditRow(crew.id(), crew.name(), crew.originalName(), crewRole(job.job()),
-                            blankToEmpty(crew.department()), blankToEmpty(job.job()), "", job.episodeCount(), order));
+                            blankToEmpty(crew.department()), blankToEmpty(job.job()), "", job.episodeCount(), order,
+                            blankToNull(crew.profilePath())));
                 }
                 order++;
             }
