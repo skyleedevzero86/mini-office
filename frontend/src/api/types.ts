@@ -107,6 +107,31 @@ export interface TitleDetail {
   seasons: SeasonRow[]
   credits: CreditRow[]
   tmdbCredits: TmdbCreditView[]
+  tmdbRelations: TmdbRelationView[]
+}
+
+export interface TmdbRelationView {
+  relationType: 'SIMILAR' | 'RECOMMENDATION'
+  targetKind: 'MOVIE' | 'TV'
+  targetTmdbId: number
+  targetTitle: string
+  originalTitle: string | null
+  posterPath: string | null
+  releaseDate: string | null
+  voteAverage: number | null
+  rankNo: number
+  internalTitleId: number | null
+}
+
+export interface RelationCandidateRow {
+  targetKind: 'MOVIE' | 'TV'
+  targetTmdbId: number
+  targetTitle: string
+  originalTitle: string | null
+  posterPath: string | null
+  releaseDate: string | null
+  referenceCount: number
+  referencedBy: string
 }
 
 export interface CoStarRow {
@@ -408,6 +433,7 @@ export interface CreditCollectProgress {
   done: number
   succeeded: number
   savedRows: number
+  savedRelations: number
   failed: { titleId: number; reason: string }[]
   startedAt: string | null
   finishedAt: string | null

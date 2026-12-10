@@ -11,12 +11,15 @@ import com.sleekydz86.contentmeta.global.error.ErrorCode;
 import com.sleekydz86.contentmeta.global.procedure.Worker;
 import com.sleekydz86.contentmeta.global.procedure.WorkerContext;
 import com.sleekydz86.contentmeta.migration.application.ReadSourceSwitch;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.RelationCandidateRow;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbApplyCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbClient;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditCall;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbCreditRow;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbMapper;
 import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbModels;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbRelationCall;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.TmdbRelationRow;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
@@ -47,6 +51,7 @@ public class TmdbService {
     private static final Set<String> WRITING_JOBS = Set.of("Screenplay", "Writer", "Story", "Novel", "Teleplay", "Author", "Original Story", "Original Concept");
     private static final Set<String> KEY_CREW_JOBS = Set.of("Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor", "Casting");
     private static final int BULK_CREDIT_LIMIT = 200;
+    private static final int RELATION_LIMIT = 20;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int CACHE_LIMIT = 500;
     private static final int SEARCH_LIMIT = 20;
@@ -215,6 +220,65 @@ public class TmdbService {
         int saved = call.getCount() == null ? 0 : call.getCount();
         log.info("TMDB 출연진 저장 작품 {} 받은 줄 {} 저장한 줄 {}", titleId, rows.size(), saved);
         return new TmdbViews.CreditResult(titleId, rows.size(), saved);
+    }
+
+    public int applyRelations(long titleId, Worker worker) {
+        requireTitle(titleId);
+        ExternalIdRow link = tmdbLink(titleId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TMDB_NOT_LINKED, "title_id=" + titleId));
+        long tmdbId = Long.parseLong(link.getExternalId());
+        String kind = "TMDB_TV".equals(link.getProvider()) ? "TV" : "MOVIE";
+        String path = "TV".equals(kind) ? "/tv/{id}" : "/movie/{id}";
+        JsonNode body = client.json(kind.toLowerCase() + " " + tmdbId + " relations", path,
+                Map.of("language", properties.language(), "append_to_response", "similar,recommendations"), tmdbId);
+        List<TmdbRelationRow> rows = new ArrayList<>();
+        addRelations(rows, "SIMILAR", kind, body.path("similar").path("results"));
+        addRelations(rows, "RECOMMENDATION", kind, body.path("recommendations").path("results"));
+
+        TmdbRelationCall call = new TmdbRelationCall(worker.name(), worker.ip(), titleId, JSON.writeValueAsString(rows));
+        transactionTemplate.executeWithoutResult(status -> {
+            tmdbMapper.callTitleTmdbRelationApply(call);
+            call.verify();
+        });
+        int saved = call.getCount() == null ? 0 : call.getCount();
+        log.info("TMDB 관계 저장 작품 {} 받은 줄 {} 저장한 줄 {}", titleId, rows.size(), saved);
+        return saved;
+    }
+
+    public List<RelationCandidateRow> relationCandidates(int limit) {
+        return tmdbMapper.findRelationCandidates(Math.clamp(limit, 1, 200));
+    }
+
+    private static void addRelations(List<TmdbRelationRow> rows, String type, String kind, JsonNode results) {
+        int rank = 0;
+        for (JsonNode item : results) {
+            if (rank >= RELATION_LIMIT) {
+                break;
+            }
+            String mediaType = textOrNull(item, "media_type");
+            String itemKind = "tv".equals(mediaType) ? "TV" : "movie".equals(mediaType) ? "MOVIE" : kind;
+            String title = textOrNull(item, "TV".equals(itemKind) ? "name" : "title");
+            long id = item.path("id").asLong(0);
+            if (id <= 0 || title == null) {
+                continue;
+            }
+            JsonNode vote = item.path("vote_average");
+            rows.add(new TmdbRelationRow(type, itemKind, id, title,
+                    textOrNull(item, "TV".equals(itemKind) ? "original_name" : "original_title"),
+                    textOrNull(item, "poster_path"),
+                    textOrNull(item, "TV".equals(itemKind) ? "first_air_date" : "release_date"),
+                    vote.isNumber() ? Math.round(vote.asDouble() * 100) / 100.0 : null,
+                    ++rank));
+        }
+    }
+
+    private static String textOrNull(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        if (value.isMissingNode() || value.isNull()) {
+            return null;
+        }
+        String text = value.asString("").trim();
+        return text.isEmpty() ? null : text;
     }
 
     public List<Long> titlesForCredits(boolean onlyMissing, int limit) {

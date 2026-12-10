@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { catalogApi, tmdbApi } from '@/api/endpoints'
-import { exploreApi, type ExploreVideo } from '@/api/explore'
+import { exploreApi, type ExploreCard, type ExploreVideo } from '@/api/explore'
 import { Carousel } from '@/components/Carousel'
 import { EpisodeBrowser, PosterRow, Section, TrailerModal, bestVideo } from '@/components/Explore'
-import type { Provider, TitleDetail, TmdbTitle, TmdbTrailer } from '@/api/types'
+import type { Provider, TitleDetail, TmdbRelationView, TmdbTitle, TmdbTrailer } from '@/api/types'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Poster } from '@/components/ui'
 import { fmtDate, fmtNumber, posterUrl } from '@/lib/format'
@@ -17,6 +17,22 @@ const dotDate = (value: string | null | undefined) => (value ? value.replaceAll(
 type Linked = TmdbTitle | null
 
 const SLIDE_MS = 4000
+
+function relationCards(rows: TmdbRelationView[], type: TmdbRelationView['relationType']): ExploreCard[] {
+  return rows.filter((r) => r.relationType === type).map((r) => ({
+    kind: r.targetKind === 'TV' ? 'tv' : 'movie',
+    tmdbId: r.targetTmdbId,
+    title: r.targetTitle,
+    originalTitle: r.originalTitle,
+    date: r.releaseDate,
+    imageUrl: posterUrl(r.posterPath, 342),
+    backdropUrl: null,
+    voteAverage: r.voteAverage,
+    overview: null,
+    note: null,
+    internalTitleId: r.internalTitleId,
+  }))
+}
 
 function uniqueBy<T>(items: T[], key: (item: T) => number): T[] {
   const seen = new Set<number>()
@@ -519,6 +535,8 @@ export function TitleDetailPage() {
     t.originalTitle !== name ? t.originalTitle : null,
     d.countries.length > 0 ? d.countries.map((c) => countryLabel[c] ?? c).join(', ') : null,
   ].filter((v): v is string => !!v)
+  const storedSimilar = relationCards(d.tmdbRelations, 'SIMILAR')
+  const storedRecommended = relationCards(d.tmdbRelations, 'RECOMMENDATION')
   const storedCast = uniqueBy(d.tmdbCredits.filter((c) => c.roleType === 'CAST'), (c) => c.personId)
   const storedMakers = uniqueBy(d.tmdbCredits.filter((c) => c.roleType === (t.titleType === 'SERIES' ? 'CREATOR' : 'DIRECTOR')), (c) => c.personId)
   const castPeople: HeroPerson[] = storedCast.length > 0
@@ -572,8 +590,8 @@ export function TitleDetailPage() {
         </Section>
       )}
 
-      <PosterRow title="비슷한 콘텐츠" sub="TMDB" items={explore.data?.similar ?? []} />
-      <PosterRow title="이 작품을 본 사람들이 좋아한 작품" items={explore.data?.recommendations ?? []} />
+      <PosterRow title="비슷한 콘텐츠" sub="TMDB" items={storedSimilar.length > 0 ? storedSimilar : explore.data?.similar ?? []} />
+      <PosterRow title="이 작품을 본 사람들이 좋아한 작품" items={storedRecommended.length > 0 ? storedRecommended : explore.data?.recommendations ?? []} />
 
       <SimilarRow titleId={t.titleId} genreCode={d.genres[0]} genreName={d.genres[0] ? genreName(d.genres[0]) : ''} />
 

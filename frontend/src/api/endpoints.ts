@@ -4,7 +4,7 @@ import type {
   ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
-  CreditCollectProgress, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  CreditCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -77,6 +77,7 @@ export const tmdbApi = {
     http.get<TmdbCandidate[]>('/api/admin/tmdb/search', { type, query, year }),
   apply: (titleId: number) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`),
   applyCredits: (titleId: number) => http.post<TmdbCreditResult>(`/api/admin/tmdb/titles/${titleId}/credits`),
+  relationCandidates: (limit = 50) => http.get<RelationCandidateRow[]>('/api/admin/tmdb/relation-candidates', { limit }),
   collectProgress: () => http.get<CreditCollectProgress>('/api/admin/tmdb/credits'),
   startCollect: (onlyMissing: boolean) => http.post<CreditCollectProgress>('/api/admin/tmdb/credits', { onlyMissing, limit: 200 }),
 }

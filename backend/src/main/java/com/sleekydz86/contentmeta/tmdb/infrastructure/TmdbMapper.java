@@ -11,5 +11,9 @@ public interface TmdbMapper {
 
     void callTitleTmdbCreditApply(TmdbCreditCall call);
 
+    void callTitleTmdbRelationApply(TmdbRelationCall call);
+
+    List<RelationCandidateRow> findRelationCandidates(@Param("limit") int limit);
+
     List<Long> findTitlesForCredits(@Param("onlyMissing") boolean onlyMissing, @Param("limit") int limit);
 }

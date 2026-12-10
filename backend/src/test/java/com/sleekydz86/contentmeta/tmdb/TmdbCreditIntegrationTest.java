@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
 class TmdbCreditIntegrationTest extends IntegrationTestSupport {
 
@@ -235,6 +238,7 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
         when(tmdbClient.tv(anyLong(), anyString())).thenThrow(down);
         doReturn(tv).when(tmdbClient).tv(1399L, "ko-KR");
         doReturn(credits).when(tmdbClient).tvCredits(1399L, "ko-KR");
+        doReturn(JsonMapper.builder().build().readTree("{\"similar\": {\"results\": [{\"id\": 1402, \"name\": \"워킹 데드\"}]}}")).when(tmdbClient).json(anyString(), anyString(), anyMap(), any());
         int linked = count("SELECT COUNT(*) FROM content_external_id WHERE entity_type = 'TITLE' AND provider IN ('TMDB_MOVIE', 'TMDB_TV')");
 
         // when
@@ -251,6 +255,7 @@ class TmdbCreditIntegrationTest extends IntegrationTestSupport {
         assertEquals(1, first.succeeded());
         assertEquals(linked - 1, first.failed().size());
         assertEquals(1, first.savedRows());
+        assertEquals(1, first.savedRelations());
         assertEquals("/kit.jpg", jdbc.queryForObject(
                 "SELECT profile_path FROM content_person WHERE origin_system = 'TMDB' AND origin_key = '239019'", String.class));
         assertEquals(1, count("SELECT COUNT(*) FROM content_tmdb_credit WHERE title_id = ?", titleId));

@@ -111,7 +111,7 @@ public final class TmdbViews {
     ) {
     }
 
-    @Schema(description = "TMDB 출연진 한꺼번에 받기의 진행 상태입니다. 서버를 다시 띄우면 IDLE로 돌아갑니다.")
+    @Schema(description = "TMDB 출연진과 관계 한꺼번에 받기의 진행 상태입니다. 서버를 다시 띄우면 IDLE로 돌아갑니다.")
     public record CreditCollectProgress(
             @Schema(description = "IDLE 아직 돌린 적 없음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING",
                     allowableValues = {"IDLE", "RUNNING", "DONE", "FAILED"})
@@ -124,8 +124,10 @@ public final class TmdbViews {
             int done,
             @Schema(description = "저장에 성공한 작품 수입니다.", example = "39")
             int succeeded,
-            @Schema(description = "저장한 줄 수를 모두 더한 값입니다.", example = "3100")
+            @Schema(description = "저장한 출연진 줄 수를 모두 더한 값입니다.", example = "3100")
             int savedRows,
+            @Schema(description = "저장한 비슷한 작품과 추천 작품 줄 수를 모두 더한 값입니다.", example = "2400")
+            int savedRelations,
             @Schema(description = "실패한 작품과 이유입니다. 없으면 빈 목록입니다.")
             List<BulkCreditFailure> failed,
             @Schema(description = "시작한 때입니다. 돌린 적이 없으면 null입니다.", nullable = true)
@@ -136,7 +138,7 @@ public final class TmdbViews {
             String message
     ) {
         public static CreditCollectProgress idle() {
-            return new CreditCollectProgress("IDLE", true, 0, 0, 0, 0, List.of(), null, null, null);
+            return new CreditCollectProgress("IDLE", true, 0, 0, 0, 0, 0, List.of(), null, null, null);
         }
     }
 

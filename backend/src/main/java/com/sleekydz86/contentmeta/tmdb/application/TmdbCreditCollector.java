@@ -34,11 +34,11 @@ public class TmdbCreditCollector {
 
     public synchronized TmdbViews.CreditCollectProgress start(boolean onlyMissing, int limit) {
         if ("RUNNING".equals(progress.status())) {
-            throw new BusinessException(ErrorCode.BATCH_SKIPPED, "이미 TMDB 출연진을 받는 중입니다.");
+            throw new BusinessException(ErrorCode.BATCH_SKIPPED, "이미 TMDB 출연진과 관계를 받는 중입니다.");
         }
         List<Long> titleIds = tmdbService.titlesForCredits(onlyMissing, limit);
         Worker worker = WorkerContext.current();
-        progress = new TmdbViews.CreditCollectProgress("RUNNING", onlyMissing, titleIds.size(), 0, 0, 0, List.of(), Instant.now(), null, null);
+        progress = new TmdbViews.CreditCollectProgress("RUNNING", onlyMissing, titleIds.size(), 0, 0, 0, 0, List.of(), Instant.now(), null, null);
         executor.execute(() -> collect(titleIds, worker));
         return progress;
     }
@@ -47,28 +47,30 @@ public class TmdbCreditCollector {
         int done = 0;
         int succeeded = 0;
         int savedRows = 0;
+        int savedRelations = 0;
         List<TmdbViews.BulkCreditFailure> failed = new ArrayList<>();
         TmdbViews.CreditCollectProgress begin = progress;
         try {
             for (long titleId : titleIds) {
                 try {
                     savedRows += tmdbService.applyCredits(titleId, worker).saved();
+                    savedRelations += tmdbService.applyRelations(titleId, worker);
                     succeeded++;
                 } catch (BusinessException exception) {
-                    log.warn("TMDB 출연진 한꺼번에 받기 중 작품 {} 실패 {}", titleId, exception.getMessage());
+                    log.warn("TMDB 출연진과 관계 한꺼번에 받기 중 작품 {} 실패 {}", titleId, exception.getMessage());
                     failed.add(new TmdbViews.BulkCreditFailure(titleId, exception.getMessage()));
                 }
                 done++;
-                progress = new TmdbViews.CreditCollectProgress("RUNNING", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows,
+                progress = new TmdbViews.CreditCollectProgress("RUNNING", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows, savedRelations,
                         List.copyOf(failed), begin.startedAt(), null, null);
             }
-            progress = new TmdbViews.CreditCollectProgress("DONE", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows,
+            progress = new TmdbViews.CreditCollectProgress("DONE", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows, savedRelations,
                     List.copyOf(failed), begin.startedAt(), Instant.now(), null);
-            log.info("TMDB 출연진 한꺼번에 받기 끝 고른 작품 {} 성공 {} 실패 {} 저장한 줄 {}", titleIds.size(), succeeded, failed.size(), savedRows);
+            log.info("TMDB 출연진과 관계 한꺼번에 받기 끝 고른 작품 {} 성공 {} 실패 {} 출연진 {}줄 관계 {}줄", titleIds.size(), succeeded, failed.size(), savedRows, savedRelations);
         } catch (RuntimeException exception) {
-            log.error("TMDB 출연진 한꺼번에 받기가 작품 {}개를 처리한 뒤 멈췄습니다.", done, exception);
+            log.error("TMDB 출연진과 관계 한꺼번에 받기가 작품 {}개를 처리한 뒤 멈췄습니다.", done, exception);
             String reason = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
-            progress = new TmdbViews.CreditCollectProgress("FAILED", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows,
+            progress = new TmdbViews.CreditCollectProgress("FAILED", begin.onlyMissing(), titleIds.size(), done, succeeded, savedRows, savedRelations,
                     List.copyOf(failed), begin.startedAt(), Instant.now(), reason);
         }
     }

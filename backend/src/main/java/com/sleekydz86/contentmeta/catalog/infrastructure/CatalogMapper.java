@@ -41,6 +41,8 @@ public interface CatalogMapper {
 
     List<TmdbCreditView> findTmdbCredits(@Param("titleId") long titleId);
 
+    List<TmdbRelationView> findTmdbRelations(@Param("titleId") long titleId);
+
     List<CoStarRow> findCoStars(@Param("tmdbPersonId") String tmdbPersonId, @Param("limit") int limit);
 
     void externalIdCud(ExternalIdCudCall call);

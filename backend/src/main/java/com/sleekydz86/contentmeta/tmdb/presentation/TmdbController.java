@@ -5,6 +5,7 @@ import com.sleekydz86.contentmeta.global.error.ApiError;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbCreditCollector;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbViews;
+import com.sleekydz86.contentmeta.tmdb.infrastructure.RelationCandidateRow;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -168,9 +169,9 @@ public class TmdbController {
     }
 
     @Operation(
-            summary = "TMDB 출연진 한꺼번에 받기 시작",
-            description = "TMDB에 연결된 작품을 작품 번호 순서로 골라 작품마다 TMDB 출연진 저장을 뒤에서 차례로 합니다. 부르면 바로 돌아오고 진행 상태는 조회 주소로 봅니다. "
-                    + "onlyMissing이 true이면 아직 출연진을 받지 않은 작품만, false이면 연결된 작품 모두를 다시 받습니다. 다시 받으면 인물 사진도 새로 채웁니다. "
+            summary = "TMDB 출연진과 관계 한꺼번에 받기 시작",
+            description = "TMDB에 연결된 작품을 작품 번호 순서로 골라 작품마다 TMDB 출연진과 비슷한 작품과 추천 작품 저장을 뒤에서 차례로 합니다. 부르면 바로 돌아오고 진행 상태는 조회 주소로 봅니다. "
+                    + "onlyMissing이 true이면 출연진이나 관계를 아직 받지 않은 작품만, false이면 연결된 작품 모두를 다시 받습니다. 다시 받으면 인물 사진도 새로 채웁니다. "
                     + "작품마다 TMDB 호출은 트랜잭션 밖에서 하고 저장은 작품마다 따로 합니다. 한 작품이 실패해도 그 작품의 기존 출연진은 남고 나머지는 계속합니다. "
                     + "한 번에 200편까지 하고 이미 받는 중이면 B001로 거절합니다. 진행 상태는 서버 메모리에만 있어 서버를 다시 띄우면 사라집니다.")
     @ApiResponses({
@@ -186,7 +187,7 @@ public class TmdbController {
     @PostMapping("/api/admin/tmdb/credits")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public TmdbViews.CreditCollectProgress startCreditCollect(
-            @Parameter(description = "true이면 출연진을 아직 받지 않은 작품만 고릅니다.", example = "true")
+            @Parameter(description = "true이면 출연진이나 관계를 아직 받지 않은 작품만 고릅니다.", example = "true")
             @RequestParam(defaultValue = "true") boolean onlyMissing,
             @Parameter(description = "한 번에 처리할 작품 수입니다. 1부터 200까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "200")
             @RequestParam(defaultValue = "200") int limit) {
@@ -194,8 +195,8 @@ public class TmdbController {
     }
 
     @Operation(
-            summary = "TMDB 출연진 한꺼번에 받기 진행 상태",
-            description = "마지막으로 시작한 TMDB 출연진 한꺼번에 받기의 진행 상태를 돌려줍니다. 데이터를 바꾸지 않습니다. 운영 토큰이 있어야 합니다. "
+            summary = "TMDB 출연진과 관계 한꺼번에 받기 진행 상태",
+            description = "마지막으로 시작한 TMDB 출연진과 관계 한꺼번에 받기의 진행 상태를 돌려줍니다. 데이터를 바꾸지 않습니다. 운영 토큰이 있어야 합니다. "
                     + "서버를 다시 띄운 뒤 아직 시작하지 않았으면 IDLE입니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "진행 상태입니다."),
@@ -206,6 +207,23 @@ public class TmdbController {
     @GetMapping("/api/admin/tmdb/credits")
     public TmdbViews.CreditCollectProgress creditCollectProgress() {
         return tmdbCreditCollector.progress();
+    }
+
+    @Operation(
+            summary = "등록 후보 작품",
+            description = "저장한 TMDB 비슷한 작품과 추천 작품 가운데 우리 작품에 없는 작품을 가리킨 우리 작품 수가 많은 순서로 돌려줍니다. "
+                    + "TMDB를 부르지 않고 데이터베이스만 읽습니다. 운영 토큰이 있어야 합니다. 영화와 시리즈는 TMDB 번호가 같아도 따로 셉니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "등록 후보 목록입니다. 저장한 관계가 없으면 빈 배열입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/relation-candidates")
+    public List<RelationCandidateRow> relationCandidates(
+            @Parameter(description = "가져올 최대 작품 수입니다. 1부터 200까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "50")
+            @RequestParam(defaultValue = "50") int limit) {
+        return tmdbService.relationCandidates(limit);
     }
 
     @Operation(

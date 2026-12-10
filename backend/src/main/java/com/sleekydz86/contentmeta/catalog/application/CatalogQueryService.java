@@ -64,7 +64,8 @@ public class CatalogQueryService {
                 mapper.findCountries(titleId),
                 mapper.findSeasons(titleId),
                 mapper.findCredits(titleId),
-                mapper.findTmdbCredits(titleId));
+                mapper.findTmdbCredits(titleId),
+                mapper.findTmdbRelations(titleId));
     }
 
     public List<CoStarRow> coStars(long tmdbPersonId, int limit) {

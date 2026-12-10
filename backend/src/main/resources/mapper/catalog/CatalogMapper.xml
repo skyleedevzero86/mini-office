@@ -202,6 +202,18 @@
          LIMIT #{limit}
     </select>
 
+    <select id="findTmdbRelations" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.TmdbRelationView">
+        SELECT r.relation_type, r.target_kind, r.target_tmdb_id, r.target_title, r.original_title, r.poster_path,
+               r.release_date, r.vote_average, r.rank_no, t.title_id AS internal_title_id
+          FROM content_tmdb_relation r
+          LEFT JOIN content_external_id e ON e.entity_type = 'TITLE'
+                                          AND e.provider = IF(r.target_kind = 'MOVIE', 'TMDB_MOVIE', 'TMDB_TV')
+                                          AND e.external_id = CAST(r.target_tmdb_id AS CHAR)
+          LEFT JOIN content_title t ON t.title_id = e.entity_id AND t.status &lt;&gt; 'DELETED'
+         WHERE r.title_id = #{titleId}
+         ORDER BY r.relation_type, r.rank_no
+    </select>
+
     <update id="externalIdCud" statementType="CALLABLE">
         {call sp_external_id_cud(
             #{operation, mode=IN, jdbcType=CHAR},
