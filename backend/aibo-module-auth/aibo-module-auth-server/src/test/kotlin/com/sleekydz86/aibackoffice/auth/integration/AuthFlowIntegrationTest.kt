@@ -219,6 +219,11 @@ class AuthFlowIntegrationTest {
             registry.add("aibo.auth.public-key-pem") { "" }
             registry.add("aibo.auth.seed-password") { SEED_PASSWORD }
             registry.add("aibo.auth.signup-rate-limit") { 2 }
+            registry.add("spring.application.name") { "aibo-auth" }
+            registry.add("aibo.security.permit-all-urls[0]") { "/api/auth/login" }
+            registry.add("aibo.security.permit-all-urls[1]") { "/api/auth/refresh" }
+            registry.add("aibo.security.permit-all-urls[2]") { "/oauth2/jwks" }
+            registry.add("aibo.security.permit-all-urls[3]") { "/internal/auth/service-tokens" }
         }
     }
 }

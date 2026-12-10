@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { migrationApi } from '@/api/endpoints'
-import { settings } from '@/lib/settings'
 import { readSourceLabel } from '@/lib/labels'
 import { useSignedIn } from '@/lib/signedIn'
 import { BO_BASE, boPath } from '@/backoffice/routes'
@@ -32,7 +31,6 @@ const titles: Record<string, string> = {
 
 export function Layout() {
   const location = useLocation()
-  const hasToken = settings.adminToken() !== ''
   const [menuOpen, setMenuOpen] = useState(false)
   const signedIn = useSignedIn()
 
@@ -40,7 +38,7 @@ export function Layout() {
     setMenuOpen(false)
   }, [location.pathname])
 
-  const readSource = useQuery({ queryKey: ['read-source'], queryFn: migrationApi.readSource, enabled: hasToken, retry: false })
+  const readSource = useQuery({ queryKey: ['read-source'], queryFn: migrationApi.readSource, retry: false })
 
   const pageTitle = titles[location.pathname] ?? (location.pathname.startsWith('/titles/') ? '작품 상세'
     : location.pathname.startsWith('/migration/') ? '이관 작업 상세' : '')

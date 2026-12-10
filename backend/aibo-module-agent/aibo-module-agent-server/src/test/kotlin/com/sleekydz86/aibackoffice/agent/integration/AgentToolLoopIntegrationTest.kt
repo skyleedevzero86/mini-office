@@ -307,6 +307,9 @@ class AgentToolLoopIntegrationTest {
             registry.add("aibo.security.jwk-set-uri") { TOKENS.jwkSetUri }
             registry.add("aibo.agent.provider") { "fake" }
             registry.add("spring.ai.model.chat") { "fake" }
+            registry.add("spring.application.name") { "aibo-agent" }
+            registry.add("spring.ai.anthropic.api-key") { "test-key" }
+            registry.add("spring.ai.openai.api-key") { "test-key" }
         }
     }
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { catalogApi, tmdbApi } from '@/api/endpoints'
 import type { Provider, TitleDetail, TmdbTitle, TmdbTrailer } from '@/api/types'
@@ -13,11 +13,42 @@ const dotDate = (value: string | null | undefined) => (value ? value.replaceAll(
 
 type Linked = TmdbTitle | null
 
-function MediaStrip({ name, trailers, backdrop, poster }: { name: string; trailers: TmdbTrailer[]; backdrop: string | null; poster: string | null }) {
+const SLIDE_MS = 4000
+
+function MediaStrip({ name, trailers }: { name: string; trailers: TmdbTrailer[] }) {
   const [playing, setPlaying] = useState<string | null>(null)
-  if (trailers.length === 0 && !backdrop && !poster) return null
+  const [paused, setPaused] = useState(false)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const count = trailers.length
+
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip || count < 2 || playing || paused) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      const items = Array.from(strip.children) as HTMLElement[]
+      const start = strip.getBoundingClientRect().left
+      const next = items.find((item) => item.getBoundingClientRect().left - start > 8)
+      const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 8
+      strip.scrollTo({ left: atEnd || !next ? 0 : strip.scrollLeft + next.getBoundingClientRect().left - start, behavior: 'smooth' })
+    }, SLIDE_MS)
+    return () => window.clearInterval(timer)
+  }, [count, playing, paused])
+
+  if (count === 0) return null
   return (
-    <div className="media-strip" aria-label="예고편과 사진">
+    <section className="detail-section" id="trailers">
+    <h2 className="detail-title">관련 영상</h2>
+    <div
+      ref={stripRef}
+      className="media-strip"
+      aria-label="예고편"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+    >
       {trailers.map((v) => (
         <div key={v.youtubeKey} className="media-item video">
           {playing === v.youtubeKey ? (
@@ -36,9 +67,8 @@ function MediaStrip({ name, trailers, backdrop, poster }: { name: string; traile
           )}
         </div>
       ))}
-      {backdrop && <div className="media-item"><img src={backdrop} alt={`${name} 장면`} loading="lazy" /></div>}
-      {poster && <div className="media-item poster-item"><img src={poster} alt={`${name} 포스터`} loading="lazy" /></div>}
     </div>
+    </section>
   )
 }
 
@@ -331,6 +361,89 @@ function NameManage({ detail }: { detail: TitleDetail }) {
   )
 }
 
+function DetailHero({ name, chips, makerLabel, makers, cast, overview, poster, backdrop, homepage, hasTrailer }: {
+  name: string
+  chips: string[]
+  makerLabel: string
+  makers: string[]
+  cast: string[]
+  overview: string | null | undefined
+  poster: string | null
+  backdrop: string | null
+  homepage: string | null | undefined
+  hasTrailer: boolean
+}) {
+  return (
+    <section className="detail-hero">
+      {(backdrop ?? poster) && <div className="detail-hero-bg" style={{ backgroundImage: `url(${backdrop ?? poster})` }} aria-hidden />}
+      <div className="detail-hero-body">
+        <div className="detail-hero-text">
+          <h1 className="detail-hero-name">{name}</h1>
+          <div className="detail-chips">
+            {chips.map((c) => <span key={c} className="detail-chip">{c}</span>)}
+          </div>
+          <div className="detail-hero-actions">
+            {hasTrailer && <a href="#trailers" className="detail-play">▶ 예고편 보기</a>}
+            {homepage && <a href={homepage} target="_blank" rel="noreferrer" className="detail-ghost">공식 홈페이지</a>}
+          </div>
+          <dl className="detail-people">
+            {makers.length > 0 && <div><dt>{makerLabel}</dt><dd>{makers.slice(0, 3).join(', ')}</dd></div>}
+            {cast.length > 0 && <div><dt>출연</dt><dd>{cast.slice(0, 4).join(', ')}</dd></div>}
+          </dl>
+          <Overview text={overview} />
+        </div>
+        {poster && <img className="detail-hero-poster" src={poster} alt={`${name} 포스터`} />}
+      </div>
+    </section>
+  )
+}
+
+function SeasonCards({ seasons, name }: { seasons: TitleDetail['seasons']; name: string }) {
+  if (seasons.length === 0) return null
+  return (
+    <section className="detail-section">
+      <h2 className="detail-title">{name} <span className="muted">시즌 {seasons.length}개</span></h2>
+      <div className="season-cards">
+        {seasons.map((s) => (
+          <div key={s.seasonId} className="season-card">
+            <b>{s.seasonName ?? `시즌 ${s.seasonNo}`}</b>
+            <span>{s.episodeCount ?? s.loadedEpisodes}화</span>
+            <span className="muted">{dotDate(s.airDate) ?? '날짜 없음'}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function SimilarRow({ titleId, genreCode, genreName }: { titleId: number; genreCode: string | undefined; genreName: string }) {
+  const similar = useQuery({
+    queryKey: ['similar', genreCode],
+    queryFn: () => catalogApi.page({ genre: genreCode, sort: 'RATING_DESC', page: 0, size: 13 }),
+    enabled: !!genreCode,
+    retry: false,
+    staleTime: 300_000,
+  })
+  const items = (similar.data?.items ?? []).filter((x) => x.titleId !== titleId).slice(0, 12)
+  if (items.length === 0) return null
+  return (
+    <section className="detail-section">
+      <h2 className="detail-title">비슷한 콘텐츠 <span className="muted">{genreName} 장르</span></h2>
+      <div className="similar-strip">
+        {items.map((x) => {
+          const img = posterUrl(x.posterPath, 342)
+          return (
+            <Link key={x.titleId} to={`/titles/${x.titleId}`} className="similar-item">
+              <div className="similar-poster">{img ? <img src={img} alt="" loading="lazy" /> : <span>{x.displayTitle.slice(0, 1)}</span>}</div>
+              <div className="similar-name">{x.displayTitle}</div>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function TitleDetailPage() {
   const titleId = Number(useParams().titleId)
   const signedIn = useSignedIn()
@@ -350,58 +463,52 @@ export function TitleDetailPage() {
   const type = t.animation ? titleTypeLabel[`${t.titleType}_ANIMATION`] : titleTypeLabel[t.titleType]
   const genreName = (code: string) => genres.data?.find((g) => g.genreCode === code)?.nameKo ?? code
   const rating = d.regions.find((r) => r.regionCode === 'KR')?.ageRating
-  const facts = [t.releaseDate?.slice(0, 4), type, d.genres.slice(0, 2).map(genreName).join(', ') || null, rating ? `${rating}세 이상` : null].filter(Boolean)
   const status = label(titleStatusLabel, t.status)
   const makers = tmdb?.directors ?? d.credits.filter((c) => c.roleType === 'DIRECTOR' || c.roleType === 'CREATOR').map((c) => c.personName)
   const homepage = tmdb?.homepage
   const networks = tmdb?.networks ?? []
+  const seasonCount = t.titleType === 'SERIES' ? d.seasons.length : 0
+  const chips = [
+    rating ? `${rating}세 이상` : null,
+    status,
+    type,
+    ...d.genres.slice(0, 2).map(genreName),
+    networks[0] ?? null,
+    t.releaseDate?.slice(0, 4) ? `${t.releaseDate.slice(0, 4)}년` : null,
+    seasonCount > 0 ? `시즌 ${seasonCount}개` : null,
+    t.originalTitle !== name ? t.originalTitle : null,
+    d.countries.length > 0 ? d.countries.map((c) => countryLabel[c] ?? c).join(', ') : null,
+  ].filter((v): v is string => !!v)
+  const castNames = tmdb && tmdb.cast.length > 0
+    ? tmdb.cast.map((p) => p.name)
+    : d.credits.filter((c) => c.roleType === 'CAST').map((c) => c.personName)
 
   return (
     <>
       <Link to="/titles" className="back-link">← 작품 목록</Link>
 
-      <header className="title-head">
-        <div className="title-line">
-          <h1>{name}</h1>
-          <span className="status-pill">{status}</span>
-        </div>
-        <div className="title-facts">{facts.join(' · ')}</div>
-      </header>
+      <DetailHero
+        name={name}
+        chips={chips}
+        makerLabel={t.titleType === 'SERIES' ? '만든 사람' : '감독'}
+        makers={makers}
+        cast={castNames}
+        overview={overview}
+        poster={poster}
+        backdrop={tmdb?.backdropUrl ?? null}
+        homepage={homepage}
+        hasTrailer={(tmdb?.trailers.length ?? 0) > 0}
+      />
 
-      <MediaStrip name={name} trailers={tmdb?.trailers ?? []} backdrop={tmdb?.backdropUrl ?? null} poster={poster} />
+      {t.titleType === 'SERIES' && <SeasonCards seasons={d.seasons} name={name} />}
 
-      <section className="soft-box info-box">
-        <dl>
-          {networks.length > 0 && (
-            <div><dt>편성</dt><dd><b className="accent">{networks.join(', ')}</b><br />{dotDate(t.releaseDate) ?? '-'} ~</dd></div>
-          )}
-          {networks.length === 0 && <div><dt>공개</dt><dd>{dotDate(t.releaseDate) ?? '-'}</dd></div>}
-          {t.originalTitle !== name && <div><dt>원래 제목</dt><dd>{t.originalTitle}</dd></div>}
-          {makers.length > 0 && <div><dt>{t.titleType === 'SERIES' ? '만든 사람' : '감독'}</dt><dd>{makers.slice(0, 3).join(', ')}</dd></div>}
-          {d.countries.length > 0 && <div><dt>나라</dt><dd>{d.countries.map((c) => countryLabel[c] ?? c).join(', ')}</dd></div>}
-          {homepage && <div><dt>공식</dt><dd><a href={homepage} target="_blank" rel="noreferrer" className="accent">홈페이지</a></dd></div>}
-        </dl>
-        <Overview text={overview} />
-      </section>
+      <MediaStrip name={name} trailers={tmdb?.trailers ?? []} />
 
       <CastRow detail={d} tmdb={tmdb} />
 
       <StatCards detail={d} tmdb={tmdb} />
 
-      {t.titleType === 'SERIES' && d.seasons.length > 0 && (
-        <section className="soft-box">
-          <h2 className="soft-title">시즌</h2>
-          <ul className="season-list">
-            {d.seasons.map((s) => (
-              <li key={s.seasonId}>
-                <b>{s.seasonName ?? `시즌 ${s.seasonNo}`}</b>
-                <span className="muted">{dotDate(s.airDate) ?? '날짜 없음'}</span>
-                <span className="season-count">{s.episodeCount ?? s.loadedEpisodes}화</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <SimilarRow titleId={t.titleId} genreCode={d.genres[0]} genreName={d.genres[0] ? genreName(d.genres[0]) : ''} />
 
       {signedIn && (
         <>

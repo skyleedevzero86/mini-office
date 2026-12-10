@@ -212,6 +212,13 @@ abstract class McpIntegrationSupport {
             registry.add("spring.data.redis.password") { "" }
             registry.add("aibo.security.jwk-set-uri") { TOKENS.jwkSetUri }
             registry.add("aibo.audit.relay-enabled") { false }
+            registry.add("spring.application.name") { "aibo-mcp" }
+            registry.add("aibo.mcp.auth-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.governance-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.operation-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.content-meta-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.content-meta-admin-token") { "test-admin-token" }
+            registry.add("aibo.mcp.client-secret") { "test-client-secret" }
         }
 
         private val UPDATED = OffsetDateTime.parse("2026-12-01T00:00:00+09:00")
