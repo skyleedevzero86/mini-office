@@ -55,6 +55,14 @@ public abstract class IntegrationTestSupport {
         registry.add("spring.datasource.url", () -> MYSQL.getJdbcUrl() + separator + "serverTimezone=Asia/Seoul&characterEncoding=UTF-8");
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
+        registry.add("spring.flyway.locations", () -> "classpath:db/legacy,classpath:db/migration");
+        registry.add("spring.web.locale", () -> "ko_KR");
+        registry.add("spring.web.locale-resolver", () -> "fixed");
+        registry.add("mybatis.mapper-locations", () -> "classpath:mapper/**/*.xml");
+        registry.add("mybatis.configuration.map-underscore-to-camel-case", () -> "true");
+        registry.add("mybatis.configuration.local-cache-scope", () -> "statement");
+        registry.add("mybatis.configuration.default-statement-timeout", () -> "120");
+        registry.add("app.batch.enabled", () -> "false");
     }
 
     @BeforeEach
