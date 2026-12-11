@@ -76,7 +76,7 @@ public abstract class IntegrationTestSupport {
                 }
                 statement.execute("SET FOREIGN_KEY_CHECKS = 1");
             }
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/legacy/V0_2__legacy_sample_data.sql"));
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/legacy/V0_2__insert_legacy_sample.sql"));
             try (Statement statement = connection.createStatement()) {
                 statement.execute("TRUNCATE TABLE legacy_change_log");
             }

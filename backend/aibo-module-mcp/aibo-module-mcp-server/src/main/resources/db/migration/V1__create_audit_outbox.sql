@@ -1,0 +1,24 @@
+-- =====================================================================================
+-- Flyway 마이그레이션: 옮기기 전 감사 기록 테이블
+-- 프로젝트: AI Backoffice Platform
+-- 작성일: 2026-11-26
+-- 설명: 툴 서버 저장소에는 툴 호출 감사 기록을 승인 감사 서비스로 보내기 전에 쌓아 두는 표 하나만 둔다
+-- =====================================================================================
+
+-- =====================================================================================
+-- 1. 옮기기 전 감사 기록
+-- 설명: 업무를 저장할 때 함께 여기에 쌓아 업무와 기록 중 하나만 남는 일이 없게 한다
+--       정해진 주기마다 감사 기록으로 옮긴다
+--       옮기다 실패해도 업무는 끝났고 기록이 남아 있어 다음 주기에 다시 옮긴다
+-- =====================================================================================
+CREATE TABLE audit_outbox (
+    id             BIGINT        NOT NULL AUTO_INCREMENT                  COMMENT '대기 기록 번호',
+    payload        JSON          NOT NULL                                 COMMENT '옮길 감사 내용',
+    status         VARCHAR(10)   NOT NULL DEFAULT 'PENDING'               COMMENT '대기와 옮김과 여러 번 실패해 멈춤 구분',
+    retry_count    INT           NOT NULL DEFAULT 0                       COMMENT '다시 시도한 횟수',
+    next_retry_at  DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6)    COMMENT '다음에 시도할 일시',
+    created_at     DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6)    COMMENT '등록 일시',
+    PRIMARY KEY (id),
+    KEY ix_audit_outbox_status (status, next_retry_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='옮기기 전 감사 기록';
+

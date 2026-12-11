@@ -232,7 +232,7 @@ abstract class McpIntegrationSupport {
             policy("content_find_by_external_id", "content", "READ", "content:read"),
             policy("content_search_tmdb_candidates", "content", "READ", "content:read"),
             policy("content_link_external_id", "content", "WRITE_HIGH", "content:write"),
-            policy("content_update_localization", "content", "WRITE_LOW", "content:write"),
+            policy("content_update_localization", "content", "WRITE_HIGH", "content:write"),
             policy("content_apply_tmdb", "content", "WRITE_LOW", "content:write"),
             policy("content_get_quality_report", "content", "READ", "content:read"),
             policy("content_get_migration_status", "content", "READ", "content:read"),

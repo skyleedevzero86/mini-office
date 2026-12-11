@@ -285,14 +285,15 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
 class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : BaseTool(
     "content_update_localization",
     "현지화 고치기",
-    "작품의 언어별 제목과 줄거리를 등록 C, 수정 U, 삭제 D 한다. 사람이 직접 넣은 MANUAL 값은 content-meta 가 지킨다.",
+    "작품의 언어별 제목과 줄거리를 등록 C, 수정 U, 삭제 D 한다. 사람이 직접 넣은 MANUAL 값은 content-meta 가 지킨다. 부르면 바로 바꾸지 않고 승인 요청을 만든다.",
     ToolSchemas.obj(
         "operation" to ToolSchemas.choice("작업", ContentValues.OPERATIONS.sorted()),
         "titleId" to ToolSchemas.integer("작품 번호", 1),
         "langCode" to ToolSchemas.string("언어 코드. 예 ko, en", 10),
         "localTitle" to ToolSchemas.string("그 언어의 제목", 500),
         "overview" to ToolSchemas.string("그 언어의 줄거리", ContentValues.MAX_TEXT),
-        required = listOf("operation", "titleId", "langCode"),
+        "reason" to ToolSchemas.string("바꾸는 이유. 승인자에게도 보인다", 2000),
+        required = listOf("operation", "titleId", "langCode", "reason"),
     ),
 ), RevertibleTool {
     override fun execute(call: ToolCall): ToolOutput {

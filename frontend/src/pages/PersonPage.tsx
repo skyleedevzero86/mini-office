@@ -123,7 +123,7 @@ export function PersonPage() {
       </Section>
 
       <CoWorkerRow title="우리 작품에서 함께 출연한 배우" people={ourPeople} />
-      <CoWorkerRow title="같은 회차에 함께 나온 배우" people={episodePeople} unit="회" />
+      <CoWorkerRow title="같은 시즌과 회차에 함께 나온 배우" people={episodePeople} unit="회" />
 
       {coWorkers.isPending && <Section title="함께 출연한 배우"><div className="muted">대표작 출연진을 모으는 중입니다. 처음에는 몇 초 걸립니다.</div></Section>}
       {coWorkers.isError && <Section title="함께 출연한 배우"><div className="muted">함께 작업한 사람을 불러오지 못했습니다.</div></Section>}
