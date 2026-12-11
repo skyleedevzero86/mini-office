@@ -13,16 +13,34 @@ class AdminTokenInterceptorTest {
     @Test
     @DisplayName("설정한 토큰과 같을 때만 통과한다")
     void matchesOnlySameToken() {
-        assertTrue(AdminTokenInterceptor.matches("secret", "secret"));
-        assertFalse(AdminTokenInterceptor.matches("secret", "Secret"));
-        assertFalse(AdminTokenInterceptor.matches("secret", null));
+        // given
+        String configured = "secret";
+
+        // when
+        boolean same = AdminTokenInterceptor.matches(configured, "secret");
+        boolean otherCase = AdminTokenInterceptor.matches(configured, "Secret");
+        boolean missing = AdminTokenInterceptor.matches(configured, null);
+
+        // then
+        assertTrue(same);
+        assertFalse(otherCase);
+        assertFalse(missing);
     }
 
     @Test
     @DisplayName("토큰을 설정하지 않았으면 무엇이 와도 거절한다")
     void rejectsWhenNotConfigured() {
-        assertFalse(AdminTokenInterceptor.matches("", ""));
-        assertFalse(AdminTokenInterceptor.matches("  ", "  "));
+        // given
+        String empty = "";
+        String blank = "  ";
+
+        // when
+        boolean emptyMatched = AdminTokenInterceptor.matches(empty, empty);
+        boolean blankMatched = AdminTokenInterceptor.matches(blank, blank);
+
+        // then
+        assertFalse(emptyMatched);
+        assertFalse(blankMatched);
     }
 
     @Test

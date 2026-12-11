@@ -18,10 +18,12 @@ class BackfillLoadTest extends IntegrationTestSupport {
     @Test
     @DisplayName("대량 백필 뒤 대조가 0-0-0이고 작품 수가 원본과 맞는다")
     void largeBackfillVerifiesClean() {
+        // given
         jdbc.execute("CALL sp_generate_legacy_load(20000, 5000)");
         jdbc.execute("TRUNCATE TABLE legacy_change_log");
         int legacyRows = count("SELECT (SELECT COUNT(*) FROM movies) + (SELECT COUNT(*) FROM MergedTVShow) + (SELECT COUNT(*) FROM cartoon_video)");
 
+        // when
         long started = System.currentTimeMillis();
         MigrationRunRow run = backfillAll(1000);
         long backfillMs = System.currentTimeMillis() - started;
@@ -29,6 +31,7 @@ class BackfillLoadTest extends IntegrationTestSupport {
         VerifyResult verify = verifyNow();
         long verifyMs = System.currentTimeMillis() - verifyStarted;
 
+        // then
         log.info("부하 백필: 원본 {}건, 작품 {}건, 출연 {}건, 묶음 {}개, {}ms ({}건/초), 대조 {}ms",
                 legacyRows, run.getUpsertedTitles(), run.getUpsertedCredits(), run.getBatchCount(), backfillMs,
                 run.getUpsertedTitles() * 1000L / Math.max(1, backfillMs), verifyMs);

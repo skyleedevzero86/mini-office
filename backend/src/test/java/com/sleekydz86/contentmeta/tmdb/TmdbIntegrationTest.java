@@ -64,26 +64,32 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("키가 없으면 상세 패널은 안내 상태로 오고, 반영은 거절한다")
     void notConfigured() {
+        // given
         openNewReadSource();
         when(tmdbClient.configured()).thenReturn(false);
         when(tmdbClient.tv(eq(GOT), anyString())).thenThrow(new BusinessException(ErrorCode.TMDB_NOT_CONFIGURED));
 
+        // when
         TmdbViews.Title view = tmdbService.titleView(gotTitleId());
-        assertFalse(view.configured());
-
         BusinessException error = assertThrows(BusinessException.class, () -> tmdbService.apply(gotTitleId()));
+
+        // then
+        assertFalse(view.configured());
         assertEquals(ErrorCode.TMDB_NOT_CONFIGURED, error.getErrorCode());
     }
 
     @Test
     @DisplayName("TMDB ID가 없는 작품은 linked=false로 온다")
     void notLinked() {
+        // given
         openNewReadSource();
         when(tmdbClient.configured()).thenReturn(true);
         long movieId = count("SELECT MIN(title_id) FROM content_title WHERE title_type = 'MOVIE'");
 
+        // when
         TmdbViews.Title view = tmdbService.titleView(movieId);
 
+        // then
         assertTrue(view.configured());
         assertFalse(view.linked());
     }
@@ -91,14 +97,17 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("연결된 TV는 한국어 상세를 보여 주고, 같은 작품은 캐시에서 다시 쓴다")
     void viewLinkedTvWithCache() {
+        // given
         openNewReadSource();
         when(tmdbClient.configured()).thenReturn(true);
         when(tmdbClient.tv(GOT, "ko-KR")).thenReturn(got("왕좌의 게임", "칠왕국의 철왕좌를 두고 벌어지는 이야기", "/ko-poster.jpg"));
         when(tmdbClient.imageUrl("/ko-poster.jpg", "w500")).thenReturn("https://image.tmdb.org/t/p/w500/ko-poster.jpg");
 
+        // when
         TmdbViews.Title view = tmdbService.titleView(gotTitleId());
         tmdbService.titleView(gotTitleId());
 
+        // then
         assertTrue(view.linked());
         assertEquals("왕좌의 게임", view.title());
         assertEquals("https://image.tmdb.org/t/p/w500/ko-poster.jpg", view.posterUrl());
@@ -113,6 +122,7 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("반영하면 포스터·IMDB·영어 줄거리가 들어가고, 레거시 동기화와 대조가 그 값을 지우거나 불일치로 보지 않는다")
     void applyKeepsVerifyClean() {
+        // given
         backfillAll();
         verifyNow();
         when(tmdbClient.configured()).thenReturn(true);
@@ -120,8 +130,10 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
         when(tmdbClient.tv(GOT, "en-US")).thenReturn(got("Game of Thrones", "Seven noble families fight for control.", "/en-poster.jpg"));
         long titleId = gotTitleId();
 
+        // when
         TmdbViews.ApplyResult result = tmdbService.apply(titleId);
 
+        // then
         assertTrue(result.note().contains("포스터 반영"));
         assertTrue(result.note().contains("IMDB tt0944947 연결"));
         assertEquals("/ko-poster.jpg", jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
@@ -131,8 +143,11 @@ class TmdbIntegrationTest extends IntegrationTestSupport {
                 "SELECT overview FROM content_localization WHERE title_id = ? AND lang_code = 'en'", String.class, titleId));
         assertEquals(1, count("SELECT COUNT(*) FROM work_log WHERE procedure_nm = 'sp_title_tmdb_apply'"));
 
+        // when
         jdbc.update("UPDATE MergedTVShow SET overview = '레거시 줄거리 수정' WHERE tvNumber = '1399' AND mgSeq = 2");
         migrationService.syncAll(100);
+
+        // then
         assertEquals("/ko-poster.jpg", jdbc.queryForObject("SELECT poster_path FROM content_title WHERE title_id = ?", String.class, titleId));
         assertTrue(verifyNow().clean());
     }
