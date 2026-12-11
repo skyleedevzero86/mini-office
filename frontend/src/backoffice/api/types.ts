@@ -479,6 +479,40 @@ export interface QualityResultRow {
   sampleKeys: string | null
 }
 
+export type BatchJob = 'LEGACY_SYNC' | 'LEGACY_VERIFY' | 'QUALITY_CHECK'
+
+export interface BatchOutcome {
+  job: BatchJob
+  jobRunId: number | null
+  skipped: boolean
+  success: boolean
+  processed: number
+  slaBreached: boolean
+  message: string | null
+}
+
+export interface BatchRunRow {
+  jobRunId: number
+  jobName: BatchJob
+  status: 'RUNNING' | 'SUCCESS' | 'FAILED'
+  startedAt: string | null
+  finishedAt: string | null
+  processedCount: number
+  errorMessage: string | null
+  slaBreached: boolean
+  worker: string
+}
+
+export interface SlaFreshnessRow {
+  jobName: BatchJob
+  maxGapMinutes: number
+  lastSuccessAt: string | null
+  minutesSinceSuccess: number | null
+  failures24h: number
+  slaBreaches24h: number
+  freshness: 'OK' | 'STALE'
+}
+
 export interface QualityDetail {
   jobRunId: number
   rules: QualityResultRow[]

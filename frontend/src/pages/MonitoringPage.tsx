@@ -1,15 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { dashboardApi, operationApi, tmdbApi } from '@/api/endpoints'
 import type { BatchJob, BatchOutcome } from '@/api/types'
 import { BatchTrendChart } from '@/components/BatchTrendChart'
-import { Carousel } from '@/components/Carousel'
 import { JobDurationChart, MonitoringKpis, QualityRuleChart } from '@/components/MonitoringAnalysis'
 import { SlaTable } from '@/components/SlaTable'
 import { useToast } from '@/components/Toast'
 import { Badge, Card, Empty, ErrorState, Loading, Pagination } from '@/components/ui'
-import { fmtDateTime, fmtDuration, fmtNumber, posterUrl } from '@/lib/format'
+import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { jobLabel, sourceTableLabel } from '@/lib/labels'
 import { LIST_SIZE, matchesKeyword } from '@/lib/list'
 import { useSignedIn } from '@/lib/signedIn'
@@ -127,29 +125,6 @@ function PersonCollectCard() {
   )
 }
 
-function RelationCandidateCard() {
-  const candidates = useQuery({ queryKey: ['relation-candidates'], queryFn: () => tmdbApi.relationCandidates(30), retry: false })
-  const rows = candidates.data ?? []
-  return (
-    <Card title="등록 후보 작품" sub="우리 작품의 비슷한 작품과 추천 작품 가운데 아직 우리 작품에 없는 작품입니다. 많이 가리킨 순서입니다">
-      {candidates.isPending ? <Loading /> : candidates.isError ? <Empty>등록 후보를 불러오지 못했습니다</Empty> : rows.length === 0 ? <Empty>저장한 관계가 없습니다. 위에서 받기를 먼저 해 주세요</Empty> : (
-        <Carousel className="similar-strip">
-          {rows.map((r) => {
-            const img = posterUrl(r.posterPath, 185)
-            return (
-              <Link key={`${r.targetKind}-${r.targetTmdbId}`} to={`/explore/${r.targetKind === 'TV' ? 'tv' : 'movie'}/${r.targetTmdbId}`} className="similar-item" title={r.referencedBy.split('\n').join(', ')}>
-                <div className="similar-poster">{img ? <img src={img} alt="" loading="lazy" /> : <span>{r.targetTitle.slice(0, 1)}</span>}</div>
-                <div className="similar-name">{r.targetTitle}</div>
-                <div className="similar-sub">{[r.targetKind === 'TV' ? '시리즈' : '영화', r.releaseDate?.slice(0, 4), `${r.referenceCount}편이 가리킴`].filter(Boolean).join(' · ')}</div>
-              </Link>
-            )
-          })}
-        </Carousel>
-      )}
-    </Card>
-  )
-}
-
 export function MonitoringPage() {
   const signedIn = useSignedIn()
   const toast = useToast()
@@ -201,7 +176,6 @@ export function MonitoringPage() {
 
       {signedIn && <CreditCollectCard />}
       {signedIn && <PersonCollectCard />}
-      {signedIn && <RelationCandidateCard />}
 
       <Card title="정기 작업이 제때 돌았는지">{sla.isPending ? <Loading /> : <SlaTable rows={sla.data} />}</Card>
 

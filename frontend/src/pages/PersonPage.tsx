@@ -21,7 +21,7 @@ function age(birthday: string | null, deathday: string | null) {
   return years
 }
 
-function CoWorkerRow({ title, people }: { title: string; people: ExploreCoStar[] }) {
+function CoWorkerRow({ title, people, unit = '편' }: { title: string; people: ExploreCoStar[]; unit?: string }) {
   if (people.length === 0) return null
   return (
     <Section title={title} sub={`${people.length}명`}>
@@ -30,7 +30,7 @@ function CoWorkerRow({ title, people }: { title: string; people: ExploreCoStar[]
           <Link key={p.tmdbId} to={`/people/${p.tmdbId}`} className="cast-item cast-link" title={p.sharedTitles.join(', ')}>
             <div className="cast-photo" style={p.profileUrl ? { backgroundImage: `url(${p.profileUrl})` } : undefined}>{!p.profileUrl && p.name.slice(0, 1)}</div>
             <div className="cast-role">{p.name}</div>
-            <div className="cast-name">{p.sharedCount > 1 ? `${p.sharedCount}편 함께` : p.sharedTitles[0]}</div>
+            <div className="cast-name">{p.sharedCount > 1 ? `${p.sharedCount}${unit} 함께` : p.sharedTitles[0]}</div>
           </Link>
         ))}
       </Carousel>
@@ -52,6 +52,14 @@ export function PersonPage() {
     profileUrl: posterUrl(c.profilePath, 185),
     sharedCount: c.sharedCount,
     sharedTitles: c.sharedTitles ? c.sharedTitles.split('\n') : [],
+  }))
+  const episodeCoStars = useQuery({ queryKey: ['our-episode-costars', tmdbId], queryFn: () => catalogApi.episodeCoStars(tmdbId), enabled: person.isSuccess, retry: false, staleTime: 600_000 })
+  const episodePeople: ExploreCoStar[] = (episodeCoStars.data ?? []).map((c) => ({
+    tmdbId: Number(c.tmdbPersonId),
+    name: c.personName,
+    profileUrl: posterUrl(c.profilePath, 185),
+    sharedCount: c.sharedEpisodes,
+    sharedTitles: c.titleNames ? c.titleNames.split('\n') : [],
   }))
   const coWorkers = useQuery({ queryKey: ['explore-coworkers', tmdbId], queryFn: () => exploreApi.coWorkers(tmdbId), enabled: person.isSuccess, retry: false, staleTime: 600_000 })
 
@@ -115,6 +123,7 @@ export function PersonPage() {
       </Section>
 
       <CoWorkerRow title="우리 작품에서 함께 출연한 배우" people={ourPeople} />
+      <CoWorkerRow title="같은 회차에 함께 나온 배우" people={episodePeople} unit="회" />
 
       {coWorkers.isPending && <Section title="함께 출연한 배우"><div className="muted">대표작 출연진을 모으는 중입니다. 처음에는 몇 초 걸립니다.</div></Section>}
       {coWorkers.isError && <Section title="함께 출연한 배우"><div className="muted">함께 작업한 사람을 불러오지 못했습니다.</div></Section>}

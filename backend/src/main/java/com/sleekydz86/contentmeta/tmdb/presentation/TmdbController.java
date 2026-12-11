@@ -2,8 +2,11 @@ package com.sleekydz86.contentmeta.tmdb.presentation;
 
 import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
 import com.sleekydz86.contentmeta.global.error.ApiError;
+import com.sleekydz86.contentmeta.global.procedure.WorkerContext;
 import com.sleekydz86.contentmeta.tmdb.application.ApplyRevertCommand;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbCreditCollector;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbEpisodeCreditCollector;
+import com.sleekydz86.contentmeta.tmdb.application.TmdbEpisodeCreditService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbPersonCollector;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbPersonProfileService;
 import com.sleekydz86.contentmeta.tmdb.application.TmdbService;
@@ -37,13 +40,18 @@ public class TmdbController {
     private final TmdbCreditCollector tmdbCreditCollector;
     private final TmdbPersonProfileService personProfileService;
     private final TmdbPersonCollector personCollector;
+    private final TmdbEpisodeCreditService episodeCreditService;
+    private final TmdbEpisodeCreditCollector episodeCreditCollector;
 
     public TmdbController(TmdbService tmdbService, TmdbCreditCollector tmdbCreditCollector, TmdbPersonProfileService personProfileService,
-                          TmdbPersonCollector personCollector) {
+                          TmdbPersonCollector personCollector, TmdbEpisodeCreditService episodeCreditService,
+                          TmdbEpisodeCreditCollector episodeCreditCollector) {
         this.tmdbService = tmdbService;
         this.tmdbCreditCollector = tmdbCreditCollector;
         this.personProfileService = personProfileService;
         this.personCollector = personCollector;
+        this.episodeCreditService = episodeCreditService;
+        this.episodeCreditCollector = episodeCreditCollector;
     }
 
     @Operation(
@@ -205,6 +213,55 @@ public class TmdbController {
     @GetMapping("/api/admin/tmdb/people/profiles")
     public TmdbViews.PersonCollectProgress personCollectProgress() {
         return personCollector.progress();
+    }
+
+    @Operation(
+            summary = "TMDB 회차별 출연진 저장",
+            description = "TMDB 시리즈에 연결된 작품 하나의 모든 시즌과 회차를 돌며 회차마다 고정 출연진과 특별 출연진을 받아 저장합니다. "
+                    + "시즌마다 그 시즌의 회차별 출연진을 통째로 바꾸므로 여러 번 불러도 결과가 같습니다. 회차가 많으면 오래 걸리니 여러 작품은 한꺼번에 받기를 씁니다. "
+                    + "TMDB 호출은 트랜잭션 밖에서 하고 시즌 하나를 저장하는 부분만 트랜잭션 안에서 합니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저장한 시즌, 회차, 줄 수입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "작품이 없거나 TMDB 시리즈에 연결되지 않았으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/{titleId}/episode-credits")
+    public TmdbViews.EpisodeCreditResult applyEpisodeCredits(
+            @Parameter(description = "작품 번호입니다.", example = "11", required = true)
+            @PathVariable long titleId) {
+        return episodeCreditService.apply(titleId, WorkerContext.current());
+    }
+
+    @Operation(
+            summary = "TMDB 회차별 출연진 한꺼번에 받기",
+            description = "TMDB 시리즈에 연결된 작품을 골라 뒤에서 하나씩 회차별 출연진을 받아 저장합니다. 바로 202로 돌려주고 진행 상황은 같은 주소를 GET으로 읽습니다. "
+                    + "한 작품이 실패해도 다음 작품으로 넘어가고 실패한 작품은 진행 상황에 남깁니다. 운영 토큰이 있어야 합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "시작했습니다. 진행 상황은 같은 주소를 GET으로 읽습니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "B001 이미 받는 중이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @PostMapping("/api/admin/tmdb/titles/episode-credits")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public TmdbViews.EpisodeCreditProgress startEpisodeCreditCollect(
+            @Parameter(description = "아직 회차별 출연진이 없는 작품만 고르면 true입니다.", example = "true")
+            @RequestParam(defaultValue = "true") boolean onlyMissing,
+            @Parameter(description = "고를 최대 작품 수입니다. 1부터 200까지입니다.", example = "50")
+            @RequestParam(defaultValue = "50") int limit) {
+        return episodeCreditCollector.start(onlyMissing, limit);
+    }
+
+    @Operation(summary = "TMDB 회차별 출연진 한꺼번에 받기 진행 상황", description = "처리한 작품 수, 받은 회차 수, 저장한 줄 수, 실패한 작품을 돌려줍니다. 운영 토큰이 있어야 합니다.")
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+    @GetMapping("/api/admin/tmdb/titles/episode-credits")
+    public TmdbViews.EpisodeCreditProgress episodeCreditProgress() {
+        return episodeCreditCollector.progress();
     }
 
     @Operation(

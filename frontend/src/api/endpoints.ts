@@ -1,11 +1,11 @@
 import { http } from './client'
 import type {
   ApplyField, ApplyPreview,
-  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview,
+  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview, EpisodeCoStarRow,
   ExternalIdCommand, GenreRow, PersonMatchCommand, PersonReviewRow, PersonReviewStatus, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
-  CreditCollectProgress, PersonCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  CreditCollectProgress, DuplicateTitleRow, PersonCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -29,9 +29,12 @@ export const catalogApi = {
   page: (q: TitlePageQuery) => http.get<PageResponse<TitleListItem>>('/api/catalog/titles/page', { ...q }),
   genres: () => http.get<GenreRow[]>('/api/catalog/genres'),
   coStars: (tmdbPersonId: number, limit = 30) => http.get<CoStarRow[]>(`/api/catalog/people/tmdb/${tmdbPersonId}/co-stars`, { limit }),
+  episodeCoStars: (tmdbPersonId: number, limit = 30) =>
+    http.get<EpisodeCoStarRow[]>(`/api/catalog/people/tmdb/${tmdbPersonId}/episode-co-stars`, { limit }),
   detail: (titleId: number) => http.get<TitleDetail>(`/api/catalog/titles/${titleId}`),
   byExternal: (provider: string, externalId: string) =>
     http.get<TitleDetail>(`/api/catalog/by-external/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}`),
+  duplicateTitles: (limit = 100) => http.get<DuplicateTitleRow[]>('/api/admin/catalog/duplicate-titles', { limit }),
   personReviews: (status: PersonReviewStatus, limit = 200) => http.get<PersonReviewRow[]>('/api/admin/catalog/person-reviews', { status, limit }),
   savePersonMatch: (command: PersonMatchCommand) => http.post<null>('/api/admin/catalog/person-reviews', undefined, command),
   saveExternalId: (command: ExternalIdCommand) => http.post<null>('/api/admin/catalog/external-ids', undefined, command),

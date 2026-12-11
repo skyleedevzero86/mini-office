@@ -123,6 +123,21 @@ export interface TmdbRelationView {
   internalTitleId: number | null
 }
 
+export interface DuplicateTitleRow {
+  leftTitleId: number
+  rightTitleId: number
+  titleType: string
+  leftOriginalTitle: string
+  rightOriginalTitle: string
+  leftKoTitle: string | null
+  rightKoTitle: string | null
+  leftReleaseDate: string | null
+  rightReleaseDate: string | null
+  leftTmdbId: string | null
+  rightTmdbId: string | null
+  reason: 'ORIGINAL_TITLE' | 'KOREAN_TITLE'
+}
+
 export interface RelationCandidateRow {
   targetKind: 'MOVIE' | 'TV'
   targetTmdbId: number
@@ -141,6 +156,16 @@ export interface CoStarRow {
   profilePath: string | null
   sharedCount: number
   sharedTitles: string
+}
+
+export interface EpisodeCoStarRow {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  sharedEpisodes: number
+  sharedTitles: number
+  titleNames: string
 }
 
 export interface TmdbCreditView {

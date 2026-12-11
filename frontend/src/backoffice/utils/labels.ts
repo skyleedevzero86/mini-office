@@ -46,6 +46,7 @@ export const ratingCodes = ['ALL', '12', '15', '19'] as const
 export const toolLabel: Record<string, string> = {
   content_link_external_id: '다른 사이트와 잇기',
   content_update_localization: '현지화 수정',
+  content_draft_localization: '현지화 변경 초안',
   content_apply_tmdb: 'TMDB 반영',
   content_find_missing_episodes: '빠진 회차 찾기',
   content_add_missing_episodes: '빠진 회차 넣기',
@@ -67,7 +68,7 @@ export const toolLabel: Record<string, string> = {
 }
 
 export const argLabel: Record<string, string> = {
-  slotId: '편성 슬롯',
+  slotId: '편성 칸 번호',
   contentId: '콘텐츠 번호',
   titleId: '작품 번호',
   issueId: '문제 번호',
@@ -128,4 +129,16 @@ export const languageLabel: Record<string, string> = { ko: '한국어', en: '영
 export const genreLabel: Record<string, string> = {
   SF: 'SF', FAMILY: '가족', HORROR: '공포', DOCUMENTARY: '다큐멘터리', DRAMA: '드라마', ROMANCE: '로맨스', REALITY: '리얼리티', ADVENTURE: '모험', MYSTERY: '미스터리', CRIME: '범죄',
   WESTERN: '서부', THRILLER: '스릴러', ANIMATION: '애니메이션', ACTION: '액션', HISTORY: '역사', MUSIC: '음악', WAR: '전쟁', COMEDY: '코미디', KIDS: '키즈', FANTASY: '판타지',
+}
+
+export const batchJobLabel: Record<string, string> = {
+  LEGACY_SYNC: '바뀐 내용 옮기기',
+  LEGACY_VERIFY: '옮긴 자료 맞춰 보기',
+  QUALITY_CHECK: '데이터 품질 점검',
+}
+
+export const batchStatusLabel: Record<string, string> = {
+  RUNNING: '도는 중',
+  SUCCESS: '성공',
+  FAILED: '실패',
 }

@@ -22,4 +22,8 @@ public interface TmdbMapper {
     List<RelationCandidateRow> findRelationCandidates(@Param("limit") int limit);
 
     List<Long> findTitlesForCredits(@Param("onlyMissing") boolean onlyMissing, @Param("limit") int limit);
+
+    void callTitleTmdbEpisodeCreditApply(TmdbEpisodeCreditCall call);
+
+    List<Long> findTvTitlesForEpisodeCredits(@Param("onlyMissing") boolean onlyMissing, @Param("limit") int limit);
 }

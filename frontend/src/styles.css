@@ -7,8 +7,8 @@
   --border-strong: #cfcdc7;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #7a7974;
-  --accent: #2a78d6;
+  --text-muted: #686762;
+  --accent: #226dc8;
   --accent-strong: #1c5cab;
   --accent-soft: #e6f0fc;
   --series-1: #2a78d6;
@@ -73,6 +73,8 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
 .nav a.active .dot { background: var(--accent); opacity: 1; }
 .sidebar-foot { margin-top: auto; font-size: 12px; color: #8c909a; padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.tmdb-note { line-height: 1.5; }
+.tmdb-note a { color: #c9ccd3; text-decoration: underline; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar {

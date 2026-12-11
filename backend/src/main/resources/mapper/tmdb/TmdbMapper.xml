@@ -120,4 +120,28 @@
          ORDER BY t.title_id
          LIMIT #{limit}
     </select>
+    <update id="callTitleTmdbEpisodeCreditApply" statementType="CALLABLE">
+        {call sp_title_tmdb_episode_credit_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{seasonNo, mode=IN, jdbcType=INTEGER},
+            #{credits, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <select id="findTvTitlesForEpisodeCredits" resultType="long">
+        SELECT t.title_id
+          FROM content_title t
+          JOIN content_external_id e ON e.entity_type = 'TITLE' AND e.entity_id = t.title_id AND e.provider = 'TMDB_TV'
+         WHERE t.status &lt;&gt; 'DELETED'
+        <if test="onlyMissing">
+           AND NOT EXISTS (SELECT 1 FROM content_tmdb_episode_credit c WHERE c.title_id = t.title_id)
+        </if>
+         ORDER BY t.title_id
+         LIMIT #{limit}
+    </select>
 </mapper>

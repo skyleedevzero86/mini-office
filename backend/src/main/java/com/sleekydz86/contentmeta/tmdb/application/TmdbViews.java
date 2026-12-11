@@ -151,6 +151,60 @@ public final class TmdbViews {
     ) {
     }
 
+    @Schema(description = "TMDB 시리즈 하나의 회차별 출연진을 저장한 결과입니다.")
+    public record EpisodeCreditResult(
+            @Schema(description = "작품 번호입니다.", example = "11")
+            long titleId,
+            @Schema(description = "TMDB 시리즈 번호입니다.", example = "85937")
+            long tmdbId,
+            @Schema(description = "저장한 시즌 수입니다.", example = "2")
+            int seasons,
+            @Schema(description = "출연진을 받은 회차 수입니다.", example = "16")
+            int episodes,
+            @Schema(description = "저장한 회차별 출연 줄 수입니다.", example = "240")
+            int saved
+    ) {
+    }
+
+    @Schema(description = "TMDB 회차별 출연진을 뒤에서 한꺼번에 받는 작업의 진행 상황입니다.")
+    public record EpisodeCreditProgress(
+            @Schema(description = "IDLE 한 번도 돌리지 않음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING")
+            String status,
+            @Schema(description = "아직 받지 않은 작품만 골랐으면 true입니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "고른 시리즈 수입니다.", example = "34")
+            int total,
+            @Schema(description = "처리한 시리즈 수입니다.", example = "10")
+            int done,
+            @Schema(description = "저장에 성공한 시리즈 수입니다.", example = "10")
+            int succeeded,
+            @Schema(description = "출연진을 받은 회차 수입니다.", example = "420")
+            int episodes,
+            @Schema(description = "저장한 회차별 출연 줄 수입니다.", example = "5100")
+            int saved,
+            @Schema(description = "실패한 작품과 사유입니다.")
+            List<EpisodeCreditFailure> failed,
+            @Schema(description = "시작한 때입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈췄을 때 사유입니다.", nullable = true)
+            String message
+    ) {
+        public static EpisodeCreditProgress idle() {
+            return new EpisodeCreditProgress("IDLE", true, 0, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "TMDB 회차별 출연진을 받지 못한 작품 하나입니다.")
+    public record EpisodeCreditFailure(
+            @Schema(description = "작품 번호입니다.", example = "11")
+            long titleId,
+            @Schema(description = "실패 사유입니다.")
+            String reason
+    ) {
+    }
+
     @Schema(description = "TMDB 인물 정보를 뒤에서 한꺼번에 받는 작업의 진행 상황입니다.")
     public record PersonCollectProgress(
             @Schema(description = "IDLE 한 번도 돌리지 않음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING")

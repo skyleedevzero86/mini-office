@@ -2,6 +2,7 @@ package com.sleekydz86.contentmeta.catalog.application;
 
 import com.sleekydz86.contentmeta.catalog.infrastructure.CatalogMapper;
 import com.sleekydz86.contentmeta.catalog.infrastructure.CoStarRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeCoStarRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.GenreRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleSearchCondition;
@@ -74,6 +75,14 @@ public class CatalogQueryService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "TMDB 인물 번호는 1 이상이어야 합니다.");
         }
         return mapper.findCoStars(String.valueOf(tmdbPersonId), Math.clamp(limit, 1, 100));
+    }
+
+    public List<EpisodeCoStarRow> episodeCoStars(long tmdbPersonId, int limit) {
+        readSourceSwitch.requireNew();
+        if (tmdbPersonId <= 0) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "TMDB 인물 번호는 1 이상이어야 합니다.");
+        }
+        return mapper.findEpisodeCoStars(String.valueOf(tmdbPersonId), Math.clamp(limit, 1, 100));
     }
 
     public TitleDetail byExternalId(String provider, String externalId) {

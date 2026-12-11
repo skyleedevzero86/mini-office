@@ -362,6 +362,59 @@ class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : Ba
 }
 
 @Component
+class ContentDraftLocalizationTool(private val clients: DownstreamClients) : BaseTool(
+    "content_draft_localization",
+    "현지화 변경 초안 만들기",
+    "작품의 언어별 제목과 줄거리를 바꾸자는 초안을 승인 요청으로 남긴다. 등록과 수정은 바뀐 뒤의 제목과 줄거리를 모두 넣고, 넣지 않은 줄거리는 비워진다. 수정과 삭제는 content_get_title 로 읽은 지금 값을 expectedLocalTitle 과 expectedOverview 에 그대로 넣는다. 승인한 뒤 실행 직전에 지금 값이 그대로인지 다시 보고, 그 사이 바뀌었으면 반영하지 않는다. 반영한 뒤에는 revert_change 로 되돌릴 수 있다.",
+    ToolSchemas.obj(
+        "operation" to ToolSchemas.choice("작업", ContentValues.OPERATIONS.sorted()),
+        "titleId" to ToolSchemas.integer("작품 번호", 1),
+        "langCode" to ToolSchemas.string("언어 코드. 예 ko, en", 10),
+        "localTitle" to ToolSchemas.string("그 언어의 제목", 500),
+        "overview" to ToolSchemas.string("그 언어의 줄거리", ContentValues.MAX_TEXT),
+        "expectedLocalTitle" to ToolSchemas.string("수정이나 삭제 전 지금 제목", 500),
+        "expectedOverview" to ToolSchemas.string("수정이나 삭제 전 지금 줄거리", ContentValues.MAX_TEXT),
+        ToolSchemas.reason(),
+        required = listOf("operation", "titleId", "langCode", "reason"),
+    ),
+), RevertibleTool {
+    private val apply = ContentUpdateLocalizationTool(clients)
+
+    override fun precheck(call: ToolCall) {
+        val args = call.arguments
+        val operation = args.requireChoice("operation", ContentValues.OPERATIONS)
+        val langCode = args.requireText("langCode", 10).lowercase()
+        if (operation != "D" && args.string("localTitle").isNullOrBlank()) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "등록이나 수정 초안에는 바뀐 뒤의 제목이 있어야 합니다.")
+        }
+        val current = ChangeValues.rows(clients.contentMeta().title(args.requireLong("titleId")), "localizations")
+            .firstOrNull { it["langCode"]?.toString()?.lowercase() == langCode }
+        if (operation == "C" && current != null) {
+            throw BusinessException(ErrorCode.CONFLICT, "이 작품에는 $langCode 현지화가 이미 있습니다. 수정 초안으로 올리세요.")
+        }
+        if (operation != "C" && current == null) {
+            throw BusinessException(ErrorCode.CONFLICT, "이 작품에는 $langCode 현지화가 없습니다. 등록 초안으로 올리세요.")
+        }
+        if (current != null && (text(current["localTitle"]) != text(args.string("expectedLocalTitle")) || text(current["overview"]) != text(args.string("expectedOverview")))) {
+            throw BusinessException(ErrorCode.CONFLICT, "초안을 올린 뒤나 읽은 뒤에 현지화가 바뀌었습니다. 지금 값을 다시 읽고 초안을 새로 올리세요.")
+        }
+    }
+
+    private fun text(value: Any?): String = value?.toString()?.trim().orEmpty()
+
+    override fun execute(call: ToolCall): ToolOutput {
+        val done = apply.execute(call)
+        return done.copy(message = "승인을 거쳐 ${done.message}")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot = apply.snapshot(call)
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) = apply.verifyUnchanged(call, record)
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput = apply.revert(call, record)
+}
+
+@Component
 class ContentApplyTmdbTool(private val clients: DownstreamClients) : BaseTool(
     "content_apply_tmdb",
     "TMDB 반영",

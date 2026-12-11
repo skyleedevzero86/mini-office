@@ -10,7 +10,9 @@ import { StatisticsPage } from './pages/StatisticsPage'
 import { TitleDetailPage } from './pages/TitleDetailPage'
 import { NoticeListPage } from './pages/NoticeListPage'
 import { PersonPage } from './pages/PersonPage'
+import { DuplicateTitlePage } from '@/pages/DuplicateTitlePage'
 import { PersonReviewPage } from '@/pages/PersonReviewPage'
+import { RelationCandidatePage } from '@/pages/RelationCandidatePage'
 import { TmdbTitlePage } from './pages/TmdbTitlePage'
 import { TitleListPage } from './pages/TitleListPage'
 
@@ -29,6 +31,8 @@ export function App() {
           <Route path="explore/:kind/:tmdbId" element={<TmdbTitlePage />} />
           <Route path="people/:tmdbId" element={<PersonPage />} />
           <Route path="person-review" element={<PersonReviewPage />} />
+          <Route path="duplicates" element={<DuplicateTitlePage />} />
+          <Route path="relations" element={<RelationCandidatePage />} />
           <Route path="statistics" element={<StatisticsPage />} />
           <Route path="monitoring" element={<MonitoringPage />} />
           <Route path="migration" element={<MigrationPage />} />

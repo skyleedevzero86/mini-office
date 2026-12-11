@@ -202,6 +202,24 @@
          LIMIT #{limit}
     </select>
 
+    <select id="findEpisodeCoStars" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeCoStarRow">
+        SELECT other.person_id, other.origin_key AS tmdb_person_id, other.person_name, other.profile_path,
+               COUNT(DISTINCT mine.title_id, mine.season_no, mine.episode_no) AS shared_episodes,
+               COUNT(DISTINCT mine.title_id) AS shared_titles,
+               GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) SEPARATOR '\n') AS title_names
+          FROM content_person me
+          JOIN content_tmdb_episode_credit mine ON mine.person_id = me.person_id
+          JOIN content_title t ON t.title_id = mine.title_id AND t.status &lt;&gt; 'DELETED'
+          JOIN content_tmdb_episode_credit theirs ON theirs.title_id = mine.title_id AND theirs.season_no = mine.season_no
+                                                AND theirs.episode_no = mine.episode_no AND theirs.person_id &lt;&gt; me.person_id
+          JOIN content_person other ON other.person_id = theirs.person_id
+          LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+         WHERE me.origin_system = 'TMDB' AND me.origin_key = #{tmdbPersonId}
+         GROUP BY other.person_id, other.origin_key, other.person_name, other.profile_path
+         ORDER BY shared_episodes DESC, other.person_id
+         LIMIT #{limit}
+    </select>
+
     <select id="findTmdbRelations" resultType="com.sleekydz86.contentmeta.catalog.infrastructure.TmdbRelationView">
         SELECT r.relation_type, r.target_kind, r.target_tmdb_id, r.target_title, r.original_title, r.poster_path,
                r.release_date, r.vote_average, r.rank_no, t.title_id AS internal_title_id

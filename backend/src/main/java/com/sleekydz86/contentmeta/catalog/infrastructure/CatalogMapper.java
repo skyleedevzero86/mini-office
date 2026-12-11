@@ -45,6 +45,8 @@ public interface CatalogMapper {
 
     List<CoStarRow> findCoStars(@Param("tmdbPersonId") String tmdbPersonId, @Param("limit") int limit);
 
+    List<EpisodeCoStarRow> findEpisodeCoStars(@Param("tmdbPersonId") String tmdbPersonId, @Param("limit") int limit);
+
     void externalIdCud(ExternalIdCudCall call);
 
     List<DuplicateTitleRow> findDuplicateTitles(@Param("limit") int limit);

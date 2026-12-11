@@ -27,12 +27,12 @@
 }
 
 .tl-today {
-  color: #1677ff;
+  color: #0958d9;
 }
 
 .tl-hour {
   font-size: 11px;
-  color: rgba(0, 0, 0, 0.45);
+  color: rgba(0, 0, 0, 0.65);
   text-align: right;
   padding-right: 6px;
   border-top: 1px solid rgba(5, 5, 5, 0.04);
@@ -63,7 +63,7 @@
 }
 
 .tl-published {
-  background: #389e0d;
+  background: #237804;
 }
 
 .tl-draft {
