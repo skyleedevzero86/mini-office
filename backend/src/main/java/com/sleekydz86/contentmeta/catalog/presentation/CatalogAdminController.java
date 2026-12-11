@@ -4,7 +4,10 @@ import com.sleekydz86.contentmeta.catalog.application.CatalogEditService;
 import com.sleekydz86.contentmeta.catalog.application.EpisodeCommand;
 import com.sleekydz86.contentmeta.catalog.application.ExternalIdCommand;
 import com.sleekydz86.contentmeta.catalog.application.LocalizationCommand;
+import com.sleekydz86.contentmeta.catalog.application.PersonMatchCommand;
 import com.sleekydz86.contentmeta.catalog.application.SeasonEpisodes;
+import com.sleekydz86.contentmeta.catalog.infrastructure.DuplicateTitleRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.PersonReviewRow;
 import com.sleekydz86.contentmeta.global.config.OpenApiConfig;
 import com.sleekydz86.contentmeta.global.error.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,15 +19,17 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "작품 편집", description = "운영자가 작품, 시즌, 회차, 인물의 외부 ID 연결과 작품의 언어별 현지화를 직접 등록, 수정, 삭제하는 주소입니다. X-Admin-Token 머리글에 운영 토큰이 있어야 하고, 실제 처리는 데이터베이스 프로시저 sp_external_id_cud와 sp_localization_cud가 맡습니다. 처리한 내용은 작업 로그 work_log에 작업자 이름과 접속 주소와 함께 남습니다.")
+@Tag(name = "작품 편집", description = "운영자가 작품, 시즌, 회차, 인물의 외부 ID 연결과 작품의 언어별 현지화를 직접 등록, 수정, 삭제하는 주소입니다. X-Admin-Token 머리글에 운영 토큰이 있어야 하고, 예전 자료 인물과 같은 이름의 TMDB 인물을 사람이 보고 같은 사람인지 정하는 인물 검토도 여기서 합니다. 실제 처리는 데이터베이스 프로시저 sp_external_id_cud, sp_localization_cud, sp_person_match_review가 맡습니다. 처리한 내용은 작업 로그 work_log에 작업자 이름과 접속 주소와 함께 남습니다.")
 @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
 @RestController
 @RequestMapping("/api/admin/catalog")
@@ -34,6 +39,66 @@ public class CatalogAdminController {
 
     public CatalogAdminController(CatalogEditService catalogEditService) {
         this.catalogEditService = catalogEditService;
+    }
+
+    @Operation(
+            summary = "중복일 수 있는 작품",
+            description = "같은 종류이고 띄어쓰기와 대소문자를 빼고 원래 제목이나 한국어 제목이 같으며 공개 연도 차이가 1년 이하인 두 작품을 한 쌍씩 돌려줍니다. "
+                    + "두 작품에 연결된 TMDB 번호도 함께 줍니다. 합치거나 지우지 않고 데이터를 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "작품 쌍 목록입니다. 작품 번호가 작은 쪽이 왼쪽입니다."),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/duplicate-titles")
+    public List<DuplicateTitleRow> duplicateTitles(
+            @Parameter(description = "가져올 최대 쌍 수입니다. 1부터 500까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "50")
+            @RequestParam(defaultValue = "50") int limit) {
+        return catalogEditService.duplicateTitles(limit);
+    }
+
+    @Operation(
+            summary = "인물 검토 목록",
+            description = "예전 자료에서 이름만으로 만든 인물과 이름이나 원래 이름이 같은 TMDB 인물을 한 쌍씩 돌려줍니다. "
+                    + "두 인물이 함께 나온 우리 작품 수가 많은 쌍부터 보여 줍니다. 같은 이름의 TMDB 인물이 둘 이상이면 동명이인이 있다는 뜻입니다. "
+                    + "status가 PENDING이면 아직 정하지 않았고 TMDB 인물 번호도 붙지 않은 쌍만, DECIDED이면 정한 쌍만, ALL이면 모두 돌려줍니다. 데이터를 바꾸지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "인물 쌍 목록입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT status가 PENDING, DECIDED, ALL이 아니면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/person-reviews")
+    public List<PersonReviewRow> personReviews(
+            @Parameter(description = "PENDING 아직 정하지 않음, DECIDED 정함, ALL 모두입니다.", example = "PENDING")
+            @RequestParam(defaultValue = "PENDING") String status,
+            @Parameter(description = "가져올 최대 쌍 수입니다. 1부터 500까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "100")
+            @RequestParam(defaultValue = "100") int limit) {
+        return catalogEditService.personReviews(status, limit);
+    }
+
+    @Operation(
+            summary = "인물 검토 저장",
+            description = "예전 자료 인물과 TMDB 인물이 같은 사람인지 다른 사람인지 저장합니다. 실제 처리는 프로시저 sp_person_match_review가 맡습니다. "
+                    + "SAME이면 예전 인물에 TMDB 인물 번호를 붙이고 이름만 있는 인물 표시를 끕니다. "
+                    + "그 TMDB 인물 번호가 이미 다른 인물에 붙었거나 예전 인물에 다른 TMDB 인물 번호가 붙어 있으면 번호 충돌로 거절합니다. "
+                    + "DIFFERENT이면 결과만 남기고 같은 쌍을 SAME으로 정해 붙였던 번호가 있으면 뗍니다. 같은 요청을 다시 보내도 결과가 같습니다.")
+    @Parameter(name = "X-Worker", in = ParameterIn.HEADER, required = false,
+            description = "작업 로그와 검토 결과에 남길 작업자 이름입니다. 비우면 관리자로 남깁니다.", example = "운영자")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "저장했습니다. 응답 본문은 없습니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT decision이 SAME이나 DIFFERENT가 아니면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "C401 운영 토큰이 없거나 맞지 않으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "P001 PROCEDURE_FAILED 인물이 없거나 종류가 맞지 않거나 번호 충돌이면 납니다. detail에 한국어 사유가 옵니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @PostMapping("/person-reviews")
+    public ResponseEntity<Void> personMatch(@RequestBody PersonMatchCommand command) {
+        catalogEditService.personMatch(command);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(

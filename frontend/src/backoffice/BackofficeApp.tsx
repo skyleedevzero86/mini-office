@@ -1,6 +1,6 @@
 import '@ant-design/v5-patch-for-react-19'
 import {
-  AuditOutlined, BarChartOutlined, KeyOutlined, NotificationOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
+  AuditOutlined, BarChartOutlined, FundOutlined, KeyOutlined, NotificationOutlined, CheckSquareOutlined, DashboardOutlined, MailOutlined, TeamOutlined, ExclamationCircleOutlined, RobotOutlined, SafetyOutlined, ScheduleOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
 import { ErrorComponent, useNotificationProvider } from '@refinedev/antd'
 import { Authenticated, Refine } from '@refinedev/core'
@@ -29,6 +29,7 @@ import { MemberPage } from './views/members/MemberPage'
 import { ToolPolicyPage } from './views/policies/ToolPolicyPage'
 import { SchedulePage } from './views/schedule/SchedulePage'
 import { StatisticsPage } from './views/statistics/StatisticsPage'
+import { MonitoringPage } from './views/monitoring/MonitoringPage'
 import { OperatorTokenPage } from './views/tokens/OperatorTokenPage'
 import { NoticePage } from './views/notices/NoticePage'
 
@@ -52,6 +53,7 @@ const resources = [
   { name: 'inbox', list: boPath('/inbox'), meta: { label: '메시지와 알림', icon: <MailOutlined /> } },
   { name: 'contents', list: boPath('/contents'), show: boPath('/contents/:id'), meta: { label: '콘텐츠', icon: <VideoCameraOutlined /> } },
   { name: 'statistics', list: boPath('/statistics'), meta: { label: '콘텐츠 통계', icon: <BarChartOutlined /> } },
+  { name: 'monitoring', list: boPath('/monitoring'), meta: { label: '모니터링', icon: <FundOutlined /> } },
   { name: 'schedule', list: boPath('/schedule'), meta: { label: '편성표', icon: <ScheduleOutlined /> } },
   { name: 'issues', list: boPath('/issues'), show: boPath('/issues/:id'), meta: { label: '이슈', icon: <ExclamationCircleOutlined /> } },
   { name: 'approvals', list: boPath('/approvals'), show: boPath('/approvals/:id'), meta: { label: '승인함', icon: <CheckSquareOutlined /> } },
@@ -62,7 +64,7 @@ const resources = [
 
 export default function BackofficeApp() {
   return (
-    <ConfigProvider locale={koKR}>
+    <ConfigProvider locale={koKR} theme={{ token: { colorTextDescription: 'rgba(0, 0, 0, 0.65)', colorTextTertiary: 'rgba(0, 0, 0, 0.65)' } }}>
       <AntdApp>
         <Refine
           routerProvider={routerProvider}
@@ -85,6 +87,7 @@ export default function BackofficeApp() {
               <Route path="contents" element={<ContentListPage />} />
               <Route path="contents/:id" element={<ContentDetailPage />} />
               <Route path="statistics" element={<StatisticsPage />} />
+              <Route path="monitoring" element={<MonitoringPage />} />
               <Route path="schedule" element={<SchedulePage />} />
               <Route path="issues" element={<IssueListPage />} />
               <Route path="issues/:id" element={<IssueDetailPage />} />

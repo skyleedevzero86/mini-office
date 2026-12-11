@@ -106,6 +106,104 @@ export interface TitleDetail {
   countries: string[]
   seasons: SeasonRow[]
   credits: CreditRow[]
+  tmdbCredits: TmdbCreditView[]
+  tmdbRelations: TmdbRelationView[]
+}
+
+export interface TmdbRelationView {
+  relationType: 'SIMILAR' | 'RECOMMENDATION'
+  targetKind: 'MOVIE' | 'TV'
+  targetTmdbId: number
+  targetTitle: string
+  originalTitle: string | null
+  posterPath: string | null
+  releaseDate: string | null
+  voteAverage: number | null
+  rankNo: number
+  internalTitleId: number | null
+}
+
+export interface DuplicateTitleRow {
+  leftTitleId: number
+  rightTitleId: number
+  titleType: string
+  leftOriginalTitle: string
+  rightOriginalTitle: string
+  leftKoTitle: string | null
+  rightKoTitle: string | null
+  leftReleaseDate: string | null
+  rightReleaseDate: string | null
+  leftTmdbId: string | null
+  rightTmdbId: string | null
+  reason: 'ORIGINAL_TITLE' | 'KOREAN_TITLE'
+}
+
+export interface RelationCandidateRow {
+  targetKind: 'MOVIE' | 'TV'
+  targetTmdbId: number
+  targetTitle: string
+  originalTitle: string | null
+  posterPath: string | null
+  releaseDate: string | null
+  referenceCount: number
+  referencedBy: string
+}
+
+export interface CoStarRow {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  sharedCount: number
+  sharedTitles: string
+}
+
+export interface EpisodeCoStarRow {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  sharedEpisodes: number
+  sharedTitles: number
+  titleNames: string
+}
+
+export interface TmdbCreditView {
+  personId: number
+  tmdbPersonId: string
+  personName: string
+  profilePath: string | null
+  roleType: 'CAST' | 'DIRECTOR' | 'WRITER' | 'CREATOR' | 'CREW'
+  job: string
+  characterName: string
+  episodeCount: number | null
+  creditOrder: number
+}
+
+export type PersonReviewStatus = 'PENDING' | 'DECIDED' | 'ALL'
+
+export interface PersonReviewRow {
+  legacyPersonId: number
+  legacyName: string
+  legacyTitles: string | null
+  tmdbPersonId: number
+  tmdbKey: string
+  tmdbName: string
+  tmdbOriginalName: string | null
+  profilePath: string | null
+  tmdbTitles: string | null
+  sharedTitles: number
+  sameNameCount: number
+  linkedTmdbKey: string | null
+  decision: 'SAME' | 'DIFFERENT' | null
+  decidedBy: string | null
+  decidedAt: string | null
+}
+
+export interface PersonMatchCommand {
+  legacyPersonId: number
+  tmdbPersonId: number
+  decision: 'SAME' | 'DIFFERENT'
 }
 
 export interface ExternalIdCommand {
@@ -379,10 +477,55 @@ export interface TmdbCandidate {
   linkedTitleId: number | null
 }
 
+export interface PersonCollectProgress {
+  status: 'IDLE' | 'RUNNING' | 'DONE' | 'FAILED'
+  onlyMissing: boolean
+  total: number
+  done: number
+  succeeded: number
+  savedWorks: number
+  failed: { tmdbPersonId: number; reason: string }[]
+  startedAt: string | null
+  finishedAt: string | null
+  message: string | null
+}
+
+export interface CreditCollectProgress {
+  status: 'IDLE' | 'RUNNING' | 'DONE' | 'FAILED'
+  onlyMissing: boolean
+  total: number
+  done: number
+  succeeded: number
+  savedRows: number
+  savedRelations: number
+  failed: { titleId: number; reason: string }[]
+  startedAt: string | null
+  finishedAt: string | null
+  message: string | null
+}
+
 export interface TmdbCreditResult {
   titleId: number
   received: number
   saved: number
+}
+
+export type ApplyField = 'POSTER' | 'IMDB' | 'EN_LOCALIZATION'
+
+export interface ApplyPreviewItem {
+  field: ApplyField
+  label: string
+  current: string | null
+  tmdb: string | null
+  action: 'CHANGE' | 'SAME' | 'KEEP' | 'BLOCKED' | 'NONE'
+  reason: string
+}
+
+export interface ApplyPreview {
+  titleId: number
+  provider: string
+  tmdbId: number
+  items: ApplyPreviewItem[]
 }
 
 export interface TmdbApplyResult {

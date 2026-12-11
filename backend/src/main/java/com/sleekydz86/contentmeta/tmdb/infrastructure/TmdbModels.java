@@ -18,7 +18,10 @@ public final class TmdbModels {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Crew(long id, String name, String job, String department) {
+    public record Crew(long id, String name, String job, String department, @JsonProperty("profile_path") String profilePath) {
+        public Crew(long id, String name, String job, String department) {
+            this(id, name, job, department, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -30,7 +33,10 @@ public final class TmdbModels {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Named(long id, String name) {
+    public record Named(long id, String name, @JsonProperty("profile_path") String profilePath) {
+        public Named(long id, String name) {
+            this(id, name, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -61,7 +67,11 @@ public final class TmdbModels {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AggregateCast(long id, String name, @JsonProperty("original_name") String originalName, List<CastRole> roles, Integer order) {
+    public record AggregateCast(long id, String name, @JsonProperty("original_name") String originalName, List<CastRole> roles, Integer order,
+                                @JsonProperty("profile_path") String profilePath) {
+        public AggregateCast(long id, String name, String originalName, List<CastRole> roles, Integer order) {
+            this(id, name, originalName, roles, order, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -69,7 +79,11 @@ public final class TmdbModels {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AggregateCrew(long id, String name, @JsonProperty("original_name") String originalName, String department, List<CrewJob> jobs) {
+    public record AggregateCrew(long id, String name, @JsonProperty("original_name") String originalName, String department, List<CrewJob> jobs,
+                                @JsonProperty("profile_path") String profilePath) {
+        public AggregateCrew(long id, String name, String originalName, String department, List<CrewJob> jobs) {
+            this(id, name, originalName, department, jobs, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

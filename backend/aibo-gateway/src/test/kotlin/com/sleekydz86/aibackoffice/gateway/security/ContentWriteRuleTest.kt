@@ -49,4 +49,25 @@ class ContentWriteRuleTest {
         // then
         response.expectStatus().isForbidden
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["9", "130"])
+    @DisplayName("작품 수정 권한이 있어도 TMDB 반영 되돌리기는 관문으로 바로 부르지 못하고 승인한 변경 되돌리기로만 한다")
+    fun directApplyRevertIsDenied(titleId: String) {
+        // given
+        val writer = mockJwt().authorities(
+            SimpleGrantedAuthority(Permissions.CONTENT_READ),
+            SimpleGrantedAuthority(Permissions.CONTENT_WRITE),
+        )
+
+        // when
+        val response = client().mutateWith(writer)
+            .post().uri("/api/content/admin/tmdb/titles/$titleId/apply-revert")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("{}")
+            .exchange()
+
+        // then
+        response.expectStatus().isForbidden
+    }
 }

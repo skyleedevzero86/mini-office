@@ -212,6 +212,13 @@ abstract class McpIntegrationSupport {
             registry.add("spring.data.redis.password") { "" }
             registry.add("aibo.security.jwk-set-uri") { TOKENS.jwkSetUri }
             registry.add("aibo.audit.relay-enabled") { false }
+            registry.add("spring.application.name") { "aibo-mcp" }
+            registry.add("aibo.mcp.auth-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.governance-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.operation-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.content-meta-url") { "http://localhost:1" }
+            registry.add("aibo.mcp.content-meta-admin-token") { "test-admin-token" }
+            registry.add("aibo.mcp.client-secret") { "test-client-secret" }
         }
 
         private val UPDATED = OffsetDateTime.parse("2026-12-01T00:00:00+09:00")
@@ -225,12 +232,17 @@ abstract class McpIntegrationSupport {
             policy("content_find_by_external_id", "content", "READ", "content:read"),
             policy("content_search_tmdb_candidates", "content", "READ", "content:read"),
             policy("content_link_external_id", "content", "WRITE_HIGH", "content:write"),
-            policy("content_update_localization", "content", "WRITE_LOW", "content:write"),
+            policy("content_update_localization", "content", "WRITE_HIGH", "content:write"),
+            policy("content_draft_localization", "content", "WRITE_HIGH", "content:write"),
             policy("content_apply_tmdb", "content", "WRITE_LOW", "content:write"),
             policy("content_get_quality_report", "content", "READ", "content:read"),
             policy("content_get_migration_status", "content", "READ", "content:read"),
             policy("content_find_missing_episodes", "content", "READ", "content:read"),
             policy("content_add_missing_episodes", "content", "WRITE_HIGH", "content:write"),
+            policy("content_compare_tmdb", "content", "READ", "content:read"),
+            policy("content_get_co_stars", "content", "READ", "content:read"),
+            policy("content_get_person_credits", "content", "READ", "content:read"),
+            policy("content_find_duplicate_titles", "content", "READ", "content:read"),
             policy("schedule_list_slots", "schedule", "READ", "schedule:read"),
             policy("schedule_find_conflicts", "schedule", "READ", "schedule:read"),
             policy("schedule_create_draft", "schedule", "WRITE_LOW", "schedule:draft"),

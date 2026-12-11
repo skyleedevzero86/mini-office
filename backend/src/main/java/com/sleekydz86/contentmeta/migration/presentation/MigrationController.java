@@ -35,8 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
         + "작업 상태는 CREATED 대기, RUNNING 실행 중, COMPLETED 완료, COMPLETED_WITH_ISSUES 검증 오류나 대조 차이가 남은 완료, FAILED 실패 다섯 가지입니다. "
         + "백필과 동기화는 같은 sp_validate_legacy_keys 로 검증하고 같은 sp_upsert_legacy_keys 로 적재합니다. "
         + "읽기 원천은 최근 대조 결과가 누락 0, 불일치 0, 고아 0 일 때만 NEW 로 바꿀 수 있습니다. "
-        + "모든 주소는 X-Admin-Token 머리글이 필요하고, 작업자 이름 머리글 X-Worker 는 이 묶음에서 읽지 않습니다.")
-@SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
+        + "작업 목록, 작업 상세, 문제 목록, 읽기 원천 조회는 운영 토큰 없이 부를 수 있고 작업을 만들거나 돌리거나 읽기 원천을 바꾸는 주소는 X-Admin-Token 머리글이 필요합니다. 작업자 이름 머리글 X-Worker 는 이 묶음에서 읽지 않습니다.")
 @RestController
 @RequestMapping("/api/admin/migration")
 public class MigrationController {
@@ -62,6 +61,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "C500 데이터베이스 저장에 실패하면 납니다. 설명이 200자를 넘으면 저장에 실패해 이 오류가 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/runs")
     public MigrationRunRow createRun(
             @Parameter(description = "작업 종류입니다. BACKFILL 은 기존 데이터를 묶음 단위로 적재, SYNC 는 레거시 변경분 반영, VERIFY 는 원본과 신규 대조입니다.",
@@ -75,12 +75,10 @@ public class MigrationController {
     }
 
     @Operation(summary = "이관 작업 목록", description = "이관 작업을 작업 번호가 큰 것부터 돌려줍니다. 작업 종류와 상관없이 모두 보여 줍니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "이관 작업 목록을 돌려줍니다. 작업이 없으면 빈 배열입니다."),
             @ApiResponse(responseCode = "400", description = "C001 limit 가 숫자가 아니면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "C500 데이터베이스 조회에 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -94,12 +92,10 @@ public class MigrationController {
 
     @Operation(summary = "이관 작업 상세", description = "이관 작업 한 건의 상태, 체크포인트, 누적 처리 건수, 마지막 실패 사유를 돌려줍니다. "
             + "백필이나 동기화가 실패했을 때 errorMessage 로 원인을 확인합니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "이관 작업 한 건을 돌려줍니다."),
             @ApiResponse(responseCode = "400", description = "C001 runId 가 숫자가 아니면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "M001 runId 에 해당하는 이관 작업이 없으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
@@ -118,12 +114,10 @@ public class MigrationController {
             + "문제 종류는 REQUIRED_MISSING 필수값 누락, INVALID_FORMAT 날짜나 상영 시간 형식 오류, DUPLICATE_SOURCE_KEY 같은 제목과 개봉일의 영화 중복, "
             + "DUPLICATE_EXTERNAL_ID 같은 TMDB TV 번호 중복, CODE_MAPPING_FAILED 국가나 상태 코드 대응 실패, EXTERNAL_ID_MISSING 외부 표준 번호 없음, "
             + "EPISODE_RANGE_INVALID 애니 화수 범위 해석 실패입니다. PERSON_NAME_ONLY 이름만 있는 인물은 테이블 설명에 정해져 있지만 지금 검증 프로시저는 남기지 않습니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "문제 목록을 돌려줍니다. 문제가 없거나 severity 가 ERROR, INFO 가 아니면 빈 배열입니다."),
             @ApiResponse(responseCode = "400", description = "C001 runId 나 limit 가 숫자가 아니면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "M001 runId 에 해당하는 이관 작업이 없으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
@@ -144,12 +138,10 @@ public class MigrationController {
 
     @Operation(summary = "이관 문제 요약", description = "한 이관 작업의 문제를 원본 테이블, 문제 종류, 심각도별로 묶어 건수를 돌려줍니다. "
             + "원본 테이블, 심각도, 문제 종류 순서로 정렬합니다. 문제 종류 값은 이관 문제 목록과 같습니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "문제 요약을 돌려줍니다. 문제가 없으면 빈 배열입니다."),
             @ApiResponse(responseCode = "400", description = "C001 runId 가 숫자가 아니면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "M001 runId 에 해당하는 이관 작업이 없으면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
@@ -181,6 +173,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "M003 검사 프로시저가 데이터베이스 오류로 실패하면 납니다. detail 에 사전 검증 단계와 원인이 들어갑니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/runs/{runId}/precheck")
     public PrecheckResult precheck(
             @Parameter(description = "BACKFILL 이관 작업 번호입니다.", example = "1", required = true)
@@ -208,6 +201,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "M003 묶음 처리 중 데이터베이스 오류가 나면 납니다. 작업은 FAILED 가 되고, 원인을 확인한 뒤 다시 부르면 체크포인트에서 이어 갑니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/runs/{runId}/backfill")
     public BackfillResult backfill(
             @Parameter(description = "BACKFILL 이관 작업 번호입니다.", example = "1", required = true)
@@ -239,6 +233,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "M003 동기화 중 데이터베이스 오류가 나면 납니다. 작업은 FAILED 가 되고 다시 부르면 같은 변경부터 다시 반영합니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/runs/{runId}/sync")
     public SyncResult sync(
             @Parameter(description = "SYNC 이관 작업 번호입니다.", example = "2", required = true)
@@ -268,6 +263,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "M003 대조 중 데이터베이스 오류가 나면 납니다. 대조 프로시저는 실패 처리를 따로 하지 않아 작업이 RUNNING 으로 남을 수 있으니 새 VERIFY 작업으로 다시 대조합니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/runs/{runId}/verify")
     public VerifyResult verify(
             @Parameter(description = "VERIFY 이관 작업 번호입니다.", example = "3", required = true)
@@ -278,11 +274,9 @@ public class MigrationController {
     @Operation(summary = "읽기 원천 조회", description = "작품 읽기 주소가 지금 어느 쪽을 읽는지 돌려줍니다. LEGACY 는 레거시 테이블, NEW 는 새 작품 구조입니다. "
             + "LEGACY 인 동안 새 작품 목록 주소는 M005 오류로 닫혀 있습니다. "
             + "값은 서버 메모리에 있어 서버를 다시 띄우면 설정값 app.read-source 로 돌아가고, 기본값은 LEGACY 입니다. 서버가 여러 대면 서버마다 따로 갖습니다. "
-            + "필요한 권한: X-Admin-Token 머리글에 운영 토큰이 있어야 합니다. 데이터는 바꾸지 않습니다.")
+            + "운영 토큰 없이 부를 수 있습니다. 데이터는 바꾸지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "readSource 키 하나만 있는 객체를 돌려줍니다. 값은 LEGACY 또는 NEW 입니다. 예: {\"readSource\":\"LEGACY\"}"),
-            @ApiResponse(responseCode = "401", description = "C401 X-Admin-Token 머리글이 없거나 맞지 않거나, 서버에 운영 토큰이 비어 있으면 납니다.",
-                    content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/read-source")
     public Map<String, ReadSource> readSource() {
@@ -305,6 +299,7 @@ public class MigrationController {
             @ApiResponse(responseCode = "500", description = "C500 최근 대조 기록 조회에 실패하면 납니다.",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
+    @SecurityRequirement(name = OpenApiConfig.ADMIN_TOKEN_SCHEME)
     @PostMapping("/read-source")
     public Map<String, ReadSource> switchReadSource(
             @Parameter(description = "바꿀 읽기 원천입니다. LEGACY 는 레거시 테이블, NEW 는 새 작품 구조입니다.", example = "NEW", required = true,

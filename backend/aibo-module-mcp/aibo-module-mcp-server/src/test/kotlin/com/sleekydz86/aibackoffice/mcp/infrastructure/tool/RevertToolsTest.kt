@@ -18,6 +18,7 @@ import com.sleekydz86.aibackoffice.mcp.infrastructure.client.ContentMetaApi
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.DownstreamClients
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.ExternalIdRequest
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.LocalizationRequest
+import com.sleekydz86.aibackoffice.mcp.infrastructure.client.TmdbApplyRevertRequest
 import com.sleekydz86.aibackoffice.mcp.support.McpFixtures
 import com.sleekydz86.aibackoffice.operation.api.ExposureRestoreRequest
 import com.sleekydz86.aibackoffice.operation.api.OperationApi
@@ -269,5 +270,68 @@ class RevertToolsTest {
         assertNotNull(records.rows.getValue(changeId).revertedAt)
         verify(content).localization("worker", LocalizationRequest("U", 3, "en", "Old", "story"))
         assertNull(failed)
+    }
+
+    @Test
+    @DisplayName("TMDB 반영을 되돌리면 반영하기 전 포스터와 영어 현지화를 넘기고 없던 IMDb 연결은 떼라고 한다")
+    fun revertTmdbApplySendsBeforeValues() {
+        // given
+        val applyTool = ContentApplyTmdbTool(clients)
+        val tool = RevertChangeTool(records, listOf(applyTool))
+        val recorder = ChangeRecorder(records)
+        val beforeDetail = mapOf<String, Any?>(
+            "title" to mapOf("posterPath" to "/old.jpg"),
+            "externalIds" to emptyList<Any>(),
+            "localizations" to listOf(mapOf("langCode" to "en", "localTitle" to "Old", "overview" to null, "source" to "LEGACY")),
+        )
+        val afterDetail = mapOf<String, Any?>(
+            "title" to mapOf("posterPath" to "/new.jpg"),
+            "externalIds" to listOf(mapOf("provider" to "IMDB", "externalId" to "tt0944947")),
+            "localizations" to listOf(mapOf("langCode" to "en", "localTitle" to "Old", "overview" to "Filled", "source" to "LEGACY")),
+        )
+        whenever(content.title(9)).thenReturn(beforeDetail)
+        val apply = call(mapOf("titleId" to 9), 60)
+        val before = recorder.capture(applyTool, apply)
+        whenever(content.title(9)).thenReturn(afterDetail)
+        val changeId = requireNotNull(recorder.record(applyTool, apply, before, Permissions.CONTENT_WRITE, null))
+        whenever(content.revertTmdbApply(eq("worker"), eq(9L), any())).thenReturn(mapOf("note" to "포스터 되돌림; "))
+
+        // when
+        tool.precheck(revertCall(changeId))
+        tool.execute(revertCall(changeId))
+
+        // then
+        val sent = argumentCaptor<TmdbApplyRevertRequest>()
+        verify(content).revertTmdbApply(eq("worker"), eq(9L), sent.capture())
+        assertEquals(true, sent.firstValue.hadPoster)
+        assertEquals("/old.jpg", sent.firstValue.posterPath)
+        assertEquals(false, sent.firstValue.hadImdb)
+        assertEquals(true, sent.firstValue.hadEnglish)
+        assertEquals("Old", sent.firstValue.englishTitle)
+        assertNull(sent.firstValue.englishOverview)
+        assertEquals("LEGACY", sent.firstValue.englishSource)
+        assertEquals(77L, records.rows.getValue(changeId).revertedByApprovalId)
+    }
+
+    @Test
+    @DisplayName("TMDB 반영 뒤에 다른 작업이 값을 또 바꿨으면 되돌리지 않는다")
+    fun changedAfterTmdbApplyIsConflict() {
+        // given
+        val applyTool = ContentApplyTmdbTool(clients)
+        val tool = RevertChangeTool(records, listOf(applyTool))
+        val recorder = ChangeRecorder(records)
+        whenever(content.title(9)).thenReturn(mapOf("title" to mapOf("posterPath" to "/old.jpg")))
+        val apply = call(mapOf("titleId" to 9), 60)
+        val before = recorder.capture(applyTool, apply)
+        whenever(content.title(9)).thenReturn(mapOf("title" to mapOf("posterPath" to "/new.jpg")))
+        val changeId = requireNotNull(recorder.record(applyTool, apply, before, Permissions.CONTENT_WRITE, null))
+        whenever(content.title(9)).thenReturn(mapOf("title" to mapOf("posterPath" to "/other.jpg")))
+
+        // when
+        val error = assertThrows<BusinessException> { tool.execute(revertCall(changeId)) }
+
+        // then
+        assertEquals(ErrorCode.CONFLICT, error.code)
+        verify(content, never()).revertTmdbApply(any(), any(), any())
     }
 }

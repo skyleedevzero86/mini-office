@@ -24,7 +24,7 @@ class RevertChangeTool(
 ) : BaseTool(
     "revert_change",
     "승인한 변경 되돌리기",
-    "툴로 바꾼 편성 게시, 작품 숨김, 외부 ID 연결, 현지화를 바꾸기 전 값으로 되돌린다. 승인을 거친 뒤에만 실행되고, 그 사이 다른 작업이 값을 또 바꿨으면 되돌리지 않는다.",
+    "툴로 바꾼 편성 게시, 작품 숨김, 외부 ID 연결, 현지화, TMDB 반영을 바꾸기 전 값으로 되돌린다. 승인을 거친 뒤에만 실행되고, 그 사이 다른 작업이 값을 또 바꿨으면 되돌리지 않는다.",
     ToolSchemas.obj(
         CHANGE_ID to ToolSchemas.integer("되돌릴 변경 기록 번호. 실행 결과의 changeId 값", 1),
         ToolSchemas.reason(),

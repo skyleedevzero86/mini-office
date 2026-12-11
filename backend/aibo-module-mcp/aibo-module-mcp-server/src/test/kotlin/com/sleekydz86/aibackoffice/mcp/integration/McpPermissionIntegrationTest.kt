@@ -34,12 +34,12 @@ class McpPermissionIntegrationTest : McpIntegrationSupport() {
         assertEquals(
             setOf(
                 "content_search_titles", "content_get_title", "content_find_by_external_id", "content_search_tmdb_candidates",
-                "content_get_quality_report", "content_get_migration_status", "content_find_missing_episodes", "schedule_list_slots", "schedule_find_conflicts",
+                "content_get_quality_report", "content_get_migration_status", "content_find_missing_episodes", "content_compare_tmdb", "content_get_co_stars", "content_get_person_credits", "content_find_duplicate_titles", "schedule_list_slots", "schedule_find_conflicts",
                 "issue_search", "issue_get", "approval_list_pending", "approval_get", "revert_change",
             ),
             viewerTools.toSet(),
         )
-        assertEquals(30, operatorTools.size)
+        assertEquals(35, operatorTools.size)
         assertTrue(viewerTools.size < operatorTools.size)
         assertTrue(ToolAccess.NEVER_EXPOSED.none { it in viewerTools || it in operatorTools })
         assertTrue(operatorTools.containsAll(listOf("schedule_publish_slot", "exposure_hide_content", "issue_create")))

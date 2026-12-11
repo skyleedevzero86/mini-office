@@ -15,6 +15,7 @@ import com.sleekydz86.aibackoffice.mcp.application.tool.ToolSchemas
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.DownstreamClients
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.ExternalIdRequest
 import com.sleekydz86.aibackoffice.mcp.infrastructure.client.LocalizationRequest
+import com.sleekydz86.aibackoffice.mcp.infrastructure.client.TmdbApplyRevertRequest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
@@ -284,14 +285,15 @@ class ContentLinkExternalIdTool(private val clients: DownstreamClients) : BaseTo
 class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : BaseTool(
     "content_update_localization",
     "현지화 고치기",
-    "작품의 언어별 제목과 줄거리를 등록 C, 수정 U, 삭제 D 한다. 사람이 직접 넣은 MANUAL 값은 content-meta 가 지킨다.",
+    "작품의 언어별 제목과 줄거리를 등록 C, 수정 U, 삭제 D 한다. 사람이 직접 넣은 MANUAL 값은 content-meta 가 지킨다. 부르면 바로 바꾸지 않고 승인 요청을 만든다.",
     ToolSchemas.obj(
         "operation" to ToolSchemas.choice("작업", ContentValues.OPERATIONS.sorted()),
         "titleId" to ToolSchemas.integer("작품 번호", 1),
         "langCode" to ToolSchemas.string("언어 코드. 예 ko, en", 10),
         "localTitle" to ToolSchemas.string("그 언어의 제목", 500),
         "overview" to ToolSchemas.string("그 언어의 줄거리", ContentValues.MAX_TEXT),
-        required = listOf("operation", "titleId", "langCode"),
+        "reason" to ToolSchemas.string("바꾸는 이유. 승인자에게도 보인다", 2000),
+        required = listOf("operation", "titleId", "langCode", "reason"),
     ),
 ), RevertibleTool {
     override fun execute(call: ToolCall): ToolOutput {
@@ -361,16 +363,115 @@ class ContentUpdateLocalizationTool(private val clients: DownstreamClients) : Ba
 }
 
 @Component
+class ContentDraftLocalizationTool(private val clients: DownstreamClients) : BaseTool(
+    "content_draft_localization",
+    "현지화 변경 초안 만들기",
+    "작품의 언어별 제목과 줄거리를 바꾸자는 초안을 승인 요청으로 남긴다. 등록과 수정은 바뀐 뒤의 제목과 줄거리를 모두 넣고, 넣지 않은 줄거리는 비워진다. 수정과 삭제는 content_get_title 로 읽은 지금 값을 expectedLocalTitle 과 expectedOverview 에 그대로 넣는다. 승인한 뒤 실행 직전에 지금 값이 그대로인지 다시 보고, 그 사이 바뀌었으면 반영하지 않는다. 반영한 뒤에는 revert_change 로 되돌릴 수 있다.",
+    ToolSchemas.obj(
+        "operation" to ToolSchemas.choice("작업", ContentValues.OPERATIONS.sorted()),
+        "titleId" to ToolSchemas.integer("작품 번호", 1),
+        "langCode" to ToolSchemas.string("언어 코드. 예 ko, en", 10),
+        "localTitle" to ToolSchemas.string("그 언어의 제목", 500),
+        "overview" to ToolSchemas.string("그 언어의 줄거리", ContentValues.MAX_TEXT),
+        "expectedLocalTitle" to ToolSchemas.string("수정이나 삭제 전 지금 제목", 500),
+        "expectedOverview" to ToolSchemas.string("수정이나 삭제 전 지금 줄거리", ContentValues.MAX_TEXT),
+        ToolSchemas.reason(),
+        required = listOf("operation", "titleId", "langCode", "reason"),
+    ),
+), RevertibleTool {
+    private val apply = ContentUpdateLocalizationTool(clients)
+
+    override fun precheck(call: ToolCall) {
+        val args = call.arguments
+        val operation = args.requireChoice("operation", ContentValues.OPERATIONS)
+        val langCode = args.requireText("langCode", 10).lowercase()
+        if (operation != "D" && args.string("localTitle").isNullOrBlank()) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "등록이나 수정 초안에는 바뀐 뒤의 제목이 있어야 합니다.")
+        }
+        val current = ChangeValues.rows(clients.contentMeta().title(args.requireLong("titleId")), "localizations")
+            .firstOrNull { it["langCode"]?.toString()?.lowercase() == langCode }
+        if (operation == "C" && current != null) {
+            throw BusinessException(ErrorCode.CONFLICT, "이 작품에는 $langCode 현지화가 이미 있습니다. 수정 초안으로 올리세요.")
+        }
+        if (operation != "C" && current == null) {
+            throw BusinessException(ErrorCode.CONFLICT, "이 작품에는 $langCode 현지화가 없습니다. 등록 초안으로 올리세요.")
+        }
+        if (current != null && (text(current["localTitle"]) != text(args.string("expectedLocalTitle")) || text(current["overview"]) != text(args.string("expectedOverview")))) {
+            throw BusinessException(ErrorCode.CONFLICT, "초안을 올린 뒤나 읽은 뒤에 현지화가 바뀌었습니다. 지금 값을 다시 읽고 초안을 새로 올리세요.")
+        }
+    }
+
+    private fun text(value: Any?): String = value?.toString()?.trim().orEmpty()
+
+    override fun execute(call: ToolCall): ToolOutput {
+        val done = apply.execute(call)
+        return done.copy(message = "승인을 거쳐 ${done.message}")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot = apply.snapshot(call)
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) = apply.verifyUnchanged(call, record)
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput = apply.revert(call, record)
+}
+
+@Component
 class ContentApplyTmdbTool(private val clients: DownstreamClients) : BaseTool(
     "content_apply_tmdb",
     "TMDB 반영",
     "연결된 TMDB 정보로 포스터, IMDb ID, 영어 현지화만 채운다. 원제, 개봉일, 상영 시간, 상태는 바꾸지 않는다.",
     ToolSchemas.obj("titleId" to ToolSchemas.integer("작품 번호", 1), required = listOf("titleId")),
-) {
+), RevertibleTool {
     override fun execute(call: ToolCall): ToolOutput {
         val titleId = call.arguments.requireLong("titleId")
         val result = clients.contentMeta().applyTmdb(clients.worker(call.user), titleId)
         return ToolOutput(data = result, message = "작품 ${titleId}번에 TMDB 정보를 반영했습니다.")
+    }
+
+    override fun snapshot(call: ToolCall): ChangeSnapshot {
+        val titleId = call.arguments.requireLong("titleId")
+        return ChangeSnapshot(TARGET_TYPE, titleId.toString(), state(titleId))
+    }
+
+    override fun verifyUnchanged(call: ToolCall, record: ChangeRecord) {
+        ChangeValues.requireSame(state(ChangeValues.long(record.afterValue, "titleId")), record)
+    }
+
+    override fun revert(call: ToolCall, record: ChangeRecord): ToolOutput {
+        val before = record.beforeValue
+            ?: throw BusinessException(ErrorCode.INVALID_STATE, "바꾸기 전 값이 남아 있지 않아 되돌릴 수 없습니다.")
+        val titleId = ChangeValues.long(record.afterValue, "titleId")
+        val request = TmdbApplyRevertRequest(
+            hadPoster = before["posterPath"] != null,
+            posterPath = before["posterPath"]?.toString(),
+            hadImdb = before["imdbId"] != null,
+            hadEnglish = before["enTitle"] != null,
+            englishTitle = before["enTitle"]?.toString(),
+            englishOverview = before["enOverview"]?.toString(),
+            englishSource = before["enSource"]?.toString(),
+        )
+        val result = clients.contentMeta().revertTmdbApply(clients.worker(call.user), titleId, request)
+        return ToolOutput(data = result, message = "작품 ${titleId}번의 TMDB 반영을 바꾸기 전 값으로 되돌렸습니다.")
+    }
+
+    private fun state(titleId: Long): Map<String, Any?> {
+        val detail = clients.contentMeta().title(titleId)
+        val title = (detail["title"] as? Map<*, *>).orEmpty()
+        val imdb = ChangeValues.rows(detail, "externalIds").firstOrNull { it["provider"]?.toString()?.uppercase() == "IMDB" }
+        val english = ChangeValues.rows(detail, "localizations").firstOrNull { it["langCode"]?.toString()?.lowercase() == "en" }
+        return mapOf(
+            "titleId" to titleId,
+            ChangeValues.PRESENT to true,
+            "posterPath" to title["posterPath"],
+            "imdbId" to imdb?.get("externalId"),
+            "enTitle" to english?.get("localTitle"),
+            "enOverview" to english?.get("overview"),
+            "enSource" to english?.get("source"),
+        )
+    }
+
+    companion object {
+        const val TARGET_TYPE = "TMDB_APPLY"
     }
 }
 

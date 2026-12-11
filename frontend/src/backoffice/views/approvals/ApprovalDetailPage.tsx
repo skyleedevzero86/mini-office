@@ -56,6 +56,12 @@ function useCurrent(approval: Approval | undefined) {
     current.localTitle = loc?.localTitle ?? null
     current.overview = loc?.overview ?? null
   }
+  if (title.data && tool === 'content_draft_localization') {
+    const loc = title.data.localizations.find((l) => l.langCode === String(args.langCode ?? '').toLowerCase())
+    const deleting = args.operation === 'D'
+    current.localTitle = { before: loc?.localTitle ?? '없음', after: deleting ? '없음' : String(args.localTitle ?? '없음') }
+    current.overview = { before: loc?.overview ?? '없음', after: deleting || !args.overview ? '없음' : String(args.overview) }
+  }
   const error = slot.error ?? exposure.error ?? title.error
   return { current, error, loading: slot.isLoading || exposure.isLoading || title.isLoading, titleName: title.data?.title.originalTitle }
 }

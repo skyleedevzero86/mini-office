@@ -4,6 +4,8 @@ import com.sleekydz86.contentmeta.catalog.application.CatalogQueryService;
 import com.sleekydz86.contentmeta.catalog.application.TitleDetail;
 import com.sleekydz86.contentmeta.catalog.application.TitleListItem;
 import com.sleekydz86.contentmeta.catalog.application.TitleSort;
+import com.sleekydz86.contentmeta.catalog.infrastructure.CoStarRow;
+import com.sleekydz86.contentmeta.catalog.infrastructure.EpisodeCoStarRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.GenreRow;
 import com.sleekydz86.contentmeta.catalog.infrastructure.TitleSummaryRow;
 import com.sleekydz86.contentmeta.global.error.ApiError;
@@ -161,5 +163,48 @@ public class CatalogController {
             @Parameter(description = "그 제공처의 외부 ID입니다. 앞뒤 빈칸은 지우고 찾습니다. TMDB는 숫자, IMDb 작품은 tt로 시작하는 값, KOBIS는 숫자 8자리입니다.", example = "93405", required = true)
             @PathVariable String externalId) {
         return catalogQueryService.byExternalId(provider, externalId);
+    }
+
+    @Operation(
+            summary = "우리 작품에서 함께 출연한 배우",
+            description = "저장한 TMDB 출연진에서 이 인물과 같은 작품에 배우로 나온 사람을 찾아 함께 나온 작품 수가 많은 순서로 돌려줍니다. "
+                    + "TMDB를 부르지 않고 데이터베이스만 읽습니다. 운영 토큰 없이 부를 수 있습니다. 읽기 원천이 LEGACY이면 M005 오류로 거절합니다. "
+                    + "자기 자신은 빼고 한 사람이 같은 작품에서 배역을 여럿 맡아도 한 편으로 셉니다. 회차 단위 출연은 저장하지 않으므로 같은 회차에 나왔는지는 가리지 않습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "함께 출연한 배우 목록입니다. 저장한 출연진이 없으면 빈 배열입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT TMDB 인물 번호가 1보다 작으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "M005 READ_SOURCE_LEGACY 읽기 원천이 아직 LEGACY이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/people/tmdb/{tmdbPersonId}/co-stars")
+    public List<CoStarRow> coStars(
+            @Parameter(description = "TMDB 인물 번호입니다.", example = "1253360", required = true)
+            @PathVariable long tmdbPersonId,
+            @Parameter(description = "가져올 최대 인원입니다. 1부터 100까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "30")
+            @RequestParam(defaultValue = "30") int limit) {
+        return catalogQueryService.coStars(tmdbPersonId, limit);
+    }
+
+    @Operation(
+            summary = "같은 회차에 함께 나온 배우",
+            description = "저장한 TMDB 회차별 출연진에서 이 인물과 같은 회차에 고정 출연이나 특별 출연으로 나온 사람을 찾아 함께 나온 회차 수가 많은 순서로 돌려줍니다. "
+                    + "TMDB를 부르지 않고 데이터베이스만 읽습니다. 운영 토큰 없이 부를 수 있습니다. 읽기 원천이 LEGACY이면 M005 오류로 거절합니다. "
+                    + "회차별 출연진을 받아 둔 시리즈만 셉니다. 영화는 회차가 없으므로 들어가지 않습니다. "
+                    + "TMDB는 고정 출연진을 시즌 단위로 적어 두는 일이 많아 같은 시즌 고정 출연끼리는 그 시즌 모든 회차를 함께 나온 것으로 셉니다. 회차마다 다른 것은 특별 출연입니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "같은 회차에 함께 나온 배우 목록입니다. 받아 둔 회차별 출연진이 없으면 빈 배열입니다."),
+            @ApiResponse(responseCode = "400", description = "C001 INVALID_INPUT TMDB 인물 번호가 1보다 작으면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "M005 READ_SOURCE_LEGACY 읽기 원천이 아직 LEGACY이면 납니다.",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping("/people/tmdb/{tmdbPersonId}/episode-co-stars")
+    public List<EpisodeCoStarRow> episodeCoStars(
+            @Parameter(description = "TMDB 인물 번호입니다.", example = "1253360", required = true)
+            @PathVariable long tmdbPersonId,
+            @Parameter(description = "가져올 최대 인원입니다. 1부터 100까지이고 벗어나면 가까운 끝값으로 맞춥니다.", example = "30")
+            @RequestParam(defaultValue = "30") int limit) {
+        return catalogQueryService.episodeCoStars(tmdbPersonId, limit);
     }
 }

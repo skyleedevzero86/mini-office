@@ -1,10 +1,11 @@
 import { http } from './client'
 import type {
-  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, DashboardOverview,
-  ExternalIdCommand, GenreRow, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
+  ApplyField, ApplyPreview,
+  BackfillResult, BatchJob, BatchOutcome, BatchRunRow, BatchTrendRow, CatalogStatistics, CoStarRow, DashboardOverview, EpisodeCoStarRow,
+  ExternalIdCommand, GenreRow, PersonMatchCommand, PersonReviewRow, PersonReviewStatus, IssueRow, IssueSummaryRow, LocalizationCommand, MigrationMode, MigrationRunRow,
   PageResponse, PrecheckResult, PublicNotice, PublicNoticeFile, QualityDetail, QualityReport, ReadSource, SlaFreshnessRow, SyncResult,
   TitleDetail, TitleListItem, TitleSort, TmdbApplyResult,
-  TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
+  CreditCollectProgress, DuplicateTitleRow, PersonCollectProgress, RelationCandidateRow, TmdbCreditResult, TmdbCandidate, TmdbStatus, TmdbTitle, VerifyDetail, VerifyResult,
 } from './types'
 
 export interface TitlePageQuery {
@@ -27,9 +28,15 @@ export const noticeApi = {
 export const catalogApi = {
   page: (q: TitlePageQuery) => http.get<PageResponse<TitleListItem>>('/api/catalog/titles/page', { ...q }),
   genres: () => http.get<GenreRow[]>('/api/catalog/genres'),
+  coStars: (tmdbPersonId: number, limit = 30) => http.get<CoStarRow[]>(`/api/catalog/people/tmdb/${tmdbPersonId}/co-stars`, { limit }),
+  episodeCoStars: (tmdbPersonId: number, limit = 30) =>
+    http.get<EpisodeCoStarRow[]>(`/api/catalog/people/tmdb/${tmdbPersonId}/episode-co-stars`, { limit }),
   detail: (titleId: number) => http.get<TitleDetail>(`/api/catalog/titles/${titleId}`),
   byExternal: (provider: string, externalId: string) =>
     http.get<TitleDetail>(`/api/catalog/by-external/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}`),
+  duplicateTitles: (limit = 100) => http.get<DuplicateTitleRow[]>('/api/admin/catalog/duplicate-titles', { limit }),
+  personReviews: (status: PersonReviewStatus, limit = 200) => http.get<PersonReviewRow[]>('/api/admin/catalog/person-reviews', { status, limit }),
+  savePersonMatch: (command: PersonMatchCommand) => http.post<null>('/api/admin/catalog/person-reviews', undefined, command),
   saveExternalId: (command: ExternalIdCommand) => http.post<null>('/api/admin/catalog/external-ids', undefined, command),
   saveLocalization: (command: LocalizationCommand) => http.post<null>('/api/admin/catalog/localizations', undefined, command),
 }
@@ -74,6 +81,12 @@ export const tmdbApi = {
   title: (titleId: number) => http.get<TmdbTitle>(`/api/catalog/titles/${titleId}/tmdb`),
   search: (type: 'MOVIE' | 'SERIES', query: string, year?: number) =>
     http.get<TmdbCandidate[]>('/api/admin/tmdb/search', { type, query, year }),
-  apply: (titleId: number) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`),
+  apply: (titleId: number, fields?: ApplyField[]) => http.post<TmdbApplyResult>(`/api/admin/tmdb/titles/${titleId}/apply`, { fields: fields?.join(',') }),
+  applyPreview: (titleId: number) => http.get<ApplyPreview>(`/api/admin/tmdb/titles/${titleId}/apply-preview`),
   applyCredits: (titleId: number) => http.post<TmdbCreditResult>(`/api/admin/tmdb/titles/${titleId}/credits`),
+  relationCandidates: (limit = 50) => http.get<RelationCandidateRow[]>('/api/admin/tmdb/relation-candidates', { limit }),
+  collectProgress: () => http.get<CreditCollectProgress>('/api/admin/tmdb/credits'),
+  startCollect: (onlyMissing: boolean) => http.post<CreditCollectProgress>('/api/admin/tmdb/credits', { onlyMissing, limit: 200 }),
+  personCollectProgress: () => http.get<PersonCollectProgress>('/api/admin/tmdb/people/profiles'),
+  startPersonCollect: (onlyMissing: boolean) => http.post<PersonCollectProgress>('/api/admin/tmdb/people/profiles', { onlyMissing, limit: 2000 }),
 }

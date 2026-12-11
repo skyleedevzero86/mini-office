@@ -209,7 +209,7 @@ export function IssueDetailPage() {
             type="info"
             showIcon
             message="파일 저장소가 설정되지 않아 첨부를 쓸 수 없습니다."
-            description="운영자가 FILE_ENDPOINT, FILE_ACCESS_KEY, FILE_SECRET_KEY, FILE_BUCKET 환경변수를 넣고 operation 서버를 다시 띄우면 쓸 수 있습니다."
+            description="파일 저장소 주소와 열쇠를 넣고 운영 서비스를 다시 띄우면 쓸 수 있으니 시스템 담당자에게 알려 주세요."
           />
         )}
         {attachments.error && !storageOff && <Alert type="error" message={errorMessage(attachments.error)} />}

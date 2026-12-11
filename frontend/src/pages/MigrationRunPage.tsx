@@ -98,7 +98,7 @@ export function MigrationRunPage() {
       {verifyResult && (
         <Card title="맞춰 본 결과" sub="예전 자료와 새 자료의 건수와 내용이 같은지 비교">
           <table>
-            <thead><tr><th>원본 테이블</th><th className="num">원본</th><th className="num">신규</th><th className="num">누락</th><th className="num">불일치</th><th className="num">고아</th></tr></thead>
+            <thead><tr><th scope="col">원본 테이블</th><th scope="col" className="num">원본</th><th scope="col" className="num">신규</th><th scope="col" className="num">누락</th><th scope="col" className="num">불일치</th><th scope="col" className="num">고아</th></tr></thead>
             <tbody>{verifyResult.tables.map((t) => (
               <tr key={t.sourceTable}>
                 <td>{sourceTableLabel[t.sourceTable] ?? t.sourceTable}</td><td className="num">{t.sourceCount}</td><td className="num">{t.targetCount}</td>
@@ -113,7 +113,7 @@ export function MigrationRunPage() {
         <Card title="문제 유형별 건수">
           {summary.isPending ? <Loading /> : (summary.data ?? []).length === 0 ? <Empty>확인할 문제가 없습니다</Empty> : (
             <table>
-              <thead><tr><th>예전 자료</th><th>유형</th><th>중요도</th><th className="num">건수</th></tr></thead>
+              <thead><tr><th scope="col">예전 자료</th><th scope="col">유형</th><th scope="col">중요도</th><th scope="col" className="num">건수</th></tr></thead>
               <tbody>{summary.data!.map((s) => (
                 <tr key={`${s.sourceTable}-${s.issueType}-${s.severity}`}>
                   <td>{sourceTableLabel[s.sourceTable] ?? s.sourceTable}</td>
@@ -135,7 +135,7 @@ export function MigrationRunPage() {
             <>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>예전 번호</th><th>유형</th><th>내용</th></tr></thead>
+                  <thead><tr><th scope="col">예전 번호</th><th scope="col">유형</th><th scope="col">내용</th></tr></thead>
                   <tbody>{list.slice(page * ISSUE_PAGE, (page + 1) * ISSUE_PAGE).map((i) => (
                     <tr key={i.issueId}>
                       <td className="mono">{i.sourceTable}:{i.sourceKey}</td>

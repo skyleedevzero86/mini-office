@@ -9,6 +9,7 @@ public record TmdbCreditRow(
         String job,
         String character,
         Integer episodes,
-        int order
+        int order,
+        String profilePath
 ) {
 }

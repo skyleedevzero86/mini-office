@@ -139,6 +139,7 @@ abstract class OperationIntegrationTestSupport {
             registry.add("aibo.audit.auth-url") { AUTH.baseUrl }
             registry.add("aibo.audit.client-secret") { "" }
             registry.add("aibo.file.bucket") { "" }
+            registry.add("spring.application.name") { "aibo-operation" }
         }
     }
 }

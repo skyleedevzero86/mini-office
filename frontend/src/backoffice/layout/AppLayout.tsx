@@ -137,6 +137,9 @@ export function AppLayout() {
         <div className="bo-page">
           <Outlet />
         </div>
+        <Typography.Paragraph type="secondary" style={{ marginTop: 24, fontSize: 12 }}>
+          작품과 인물 정보는 <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a>에서 가져옵니다. 이 서비스는 TMDB API를 쓰지만 TMDB의 보증이나 인증을 받지 않았습니다.
+        </Typography.Paragraph>
       </ThemedLayout>
       <ChatDrawer />
     </ChatDrawerProvider>

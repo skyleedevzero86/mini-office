@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.2.0 · 2026-12-12
+
+0.1.0 뒤에 chor/dev에 쌓인 TMDB 확장과 백오피스 화면과 SQL 정리를 master에 합칩니다.
+
+### Features
+
+* **content-meta:** 대시보드와 모니터링과 데이터 이관 화면 조회는 로그인 없이 보이게 함 [27e3b3c]
+* **frontend:** 작품 상세에 대표 장면과 시즌 카드와 비슷한 작품 영역을 넣고 예고편을 4초마다 넘김 [27e3b3c]
+* **content-meta:** TMDB 출연진을 한꺼번에 모으는 작업과 인물 사진 저장 [2956b4c]
+* **content-meta:** 함께 출연한 배우와 출연 횟수 조회 [2956b4c]
+* **content-meta:** TMDB 호출이 제한이나 서버 오류나 시간 초과로 실패하면 세 번까지 다시 부름 [2956b4c]
+* **content-meta:** TMDB 비슷한 작품과 추천 작품 저장 [c233cb9]
+* **content-meta:** 우리에게 없는 작품을 새 콘텐츠 등록 후보로 보여 줌 [c233cb9]
+* **content-meta:** 이름만으로 만든 예전 인물과 TMDB 인물을 사람이 보고 같은 사람인지 정하는 검토 [6ca0de8]
+* **content-meta:** TMDB 반영 전에 바뀔 값을 미리 보고 고른 항목만 반영 [bbb8365]
+* **content-meta:** TMDB 반영 되돌리기와 운영자가 고친 값 지키기 [bbb8365]
+* **content-meta:** 인물 소개와 생일과 출연작과 IMDb 인물 번호 저장 [bbb8365]
+* **content-meta:** 같은 작품이 두 번 들어간 후보 조회 [bbb8365]
+* **mcp:** TMDB 비교와 함께 출연한 배우와 배우 출연작과 중복 작품 조회 툴 [bbb8365]
+* **content-meta:** TMDB 회차별 출연진 저장과 한꺼번에 모으기 [6e41917]
+* **frontend:** 백오피스 콘텐츠 메뉴에 모니터링 화면을 넣고 조회와 실행 권한을 나눔 [6e41917]
+* **mcp:** 현지화 바꾸기 초안을 만들고 승인 뒤 반영하며 되돌리기 [6e41917]
+* **frontend:** 콘텐츠 메뉴를 데이터 통합과 작품과 인물과 콘텐츠 관계 네 묶음으로 나눔 [6e41917]
+* **frontend:** 중복일 수 있는 작품과 등록 후보 작품 화면 [6e41917]
+* **frontend:** TMDB 출처 표시 [6e41917]
+* **governance:** 현지화 수정 툴도 승인을 받아야 실행되게 하고 바꾸는 이유를 받음 [cf0b8d7]
+
+### Bug Fixes
+
+* CI에 설정 파일이 없어도 content-meta 테스트가 돌도록 테스트 설정을 코드에 넣음 [c37fd0a] [b23cf64]
+* **gateway:** 승인을 거치지 않는 작품 정보 직접 수정 요청 막기 [bbb8365]
+* **frontend:** 표 머리글과 키보드 조작과 위치 테두리와 글자 명도 대비 고침 [bbb8365] [6e41917]
+* **frontend:** 인물 화면 공동 출연 제목을 같은 시즌과 회차 기준으로 고침 [cf0b8d7]
+* **mcp:** 통합 테스트 툴 정책에 현지화 초안 툴이 빠져 CI 통합 테스트가 실패하던 문제 [0dd6bfa]
+
+### Code Refactoring
+
+* SQL 파일 54개 이름을 하는 일이 보이게 바꾸고 주석을 쉬운 한국어로 다시 씀 [cf0b8d7]
+
+### Tests
+
+* TMDB 출연진과 동명이인과 장애 때 기존 값 지키기 테스트 [2956b4c]
+* 작품 관계 저장과 등록 후보 조회 테스트 [c233cb9]
+* 인물 검토 통합 테스트 [6ca0de8]
+* 회차별 출연진 저장과 모으기 통합 테스트 [6e41917]
+* content-meta 테스트 9개 파일에 given when then 구분 [d623590]
+
+### Documentation
+
+* GitHub 이슈 양식 세 가지와 SECURITY.md [d623590]
+
 ## 0.1.0 · 2026-12-10
 
 chor/dev를 master에 합친 첫 릴리즈입니다.
@@ -175,3 +226,14 @@ master에 처음 넣은 설정입니다.
 [5a2b55f]: https://github.com/skyleedevzero86/mini-office/commit/5a2b55f
 [5ac9787]: https://github.com/skyleedevzero86/mini-office/commit/5ac9787
 [84515f2]: https://github.com/skyleedevzero86/mini-office/commit/84515f2
+[c37fd0a]: https://github.com/skyleedevzero86/mini-office/commit/c37fd0a
+[b23cf64]: https://github.com/skyleedevzero86/mini-office/commit/b23cf64
+[27e3b3c]: https://github.com/skyleedevzero86/mini-office/commit/27e3b3c
+[2956b4c]: https://github.com/skyleedevzero86/mini-office/commit/2956b4c
+[c233cb9]: https://github.com/skyleedevzero86/mini-office/commit/c233cb9
+[6ca0de8]: https://github.com/skyleedevzero86/mini-office/commit/6ca0de8
+[bbb8365]: https://github.com/skyleedevzero86/mini-office/commit/bbb8365
+[6e41917]: https://github.com/skyleedevzero86/mini-office/commit/6e41917
+[d623590]: https://github.com/skyleedevzero86/mini-office/commit/d623590
+[cf0b8d7]: https://github.com/skyleedevzero86/mini-office/commit/cf0b8d7
+[0dd6bfa]: https://github.com/skyleedevzero86/mini-office/commit/0dd6bfa

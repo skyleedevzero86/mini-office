@@ -18,6 +18,24 @@
         )}
     </update>
 
+    <update id="callTitleTmdbApplyRevert" statementType="CALLABLE">
+        {call sp_title_tmdb_apply_revert(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{hadPoster, mode=IN, jdbcType=TINYINT},
+            #{posterPath, mode=IN, jdbcType=VARCHAR},
+            #{hadImdb, mode=IN, jdbcType=TINYINT},
+            #{hadEn, mode=IN, jdbcType=TINYINT},
+            #{enTitle, mode=IN, jdbcType=VARCHAR},
+            #{enOverview, mode=IN, jdbcType=LONGVARCHAR},
+            #{enSource, mode=IN, jdbcType=VARCHAR},
+            #{note, mode=OUT, jdbcType=VARCHAR},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
     <update id="callTitleTmdbCreditApply" statementType="CALLABLE">
         {call sp_title_tmdb_credit_apply(
             #{worker, mode=IN, jdbcType=VARCHAR},
@@ -29,4 +47,101 @@
             #{errMsg, mode=INOUT, jdbcType=VARCHAR}
         )}
     </update>
+    <update id="callPersonTmdbProfileApply" statementType="CALLABLE">
+        {call sp_person_tmdb_profile_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{tmdbPersonId, mode=IN, jdbcType=BIGINT},
+            #{biography, mode=IN, jdbcType=LONGVARCHAR},
+            #{birthday, mode=IN, jdbcType=VARCHAR},
+            #{deathday, mode=IN, jdbcType=VARCHAR},
+            #{birthPlace, mode=IN, jdbcType=VARCHAR},
+            #{knownFor, mode=IN, jdbcType=VARCHAR},
+            #{imdbId, mode=IN, jdbcType=VARCHAR},
+            #{works, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{note, mode=OUT, jdbcType=VARCHAR},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <update id="callTitleTmdbRelationApply" statementType="CALLABLE">
+        {call sp_title_tmdb_relation_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{relations, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <select id="findRelationCandidates" resultType="com.sleekydz86.contentmeta.tmdb.infrastructure.RelationCandidateRow">
+        SELECT r.target_kind, r.target_tmdb_id,
+               ANY_VALUE(r.target_title) AS target_title, ANY_VALUE(r.original_title) AS original_title,
+               ANY_VALUE(r.poster_path) AS poster_path, ANY_VALUE(r.release_date) AS release_date,
+               COUNT(DISTINCT r.title_id) AS reference_count,
+               SUBSTRING_INDEX(GROUP_CONCAT(DISTINCT COALESCE(l.local_title, t.original_title) ORDER BY t.title_id SEPARATOR '\n'), '\n', 5) AS referenced_by
+          FROM content_tmdb_relation r
+          JOIN content_title t ON t.title_id = r.title_id AND t.status &lt;&gt; 'DELETED'
+          LEFT JOIN content_localization l ON l.title_id = t.title_id AND l.lang_code = 'ko'
+         WHERE NOT EXISTS (SELECT 1 FROM content_external_id e
+                            WHERE e.entity_type = 'TITLE'
+                              AND e.provider = IF(r.target_kind = 'MOVIE', 'TMDB_MOVIE', 'TMDB_TV')
+                              AND e.external_id = CAST(r.target_tmdb_id AS CHAR))
+         GROUP BY r.target_kind, r.target_tmdb_id
+         ORDER BY reference_count DESC, MIN(r.rank_no), r.target_tmdb_id
+         LIMIT #{limit}
+    </select>
+
+    <select id="findTmdbPeopleForProfile" resultType="long">
+        SELECT CAST(p.origin_key AS UNSIGNED)
+          FROM content_person p
+         WHERE p.origin_system = 'TMDB'
+           AND p.origin_key REGEXP '^[0-9]+$'
+        <if test="onlyMissing">
+           AND p.profile_synced_at IS NULL
+        </if>
+         ORDER BY p.person_id
+         LIMIT #{limit}
+    </select>
+
+    <select id="findTitlesForCredits" resultType="long">
+        SELECT t.title_id
+          FROM content_title t
+          JOIN content_external_id e ON e.entity_type = 'TITLE' AND e.entity_id = t.title_id AND e.provider IN ('TMDB_MOVIE', 'TMDB_TV')
+         WHERE t.status &lt;&gt; 'DELETED'
+        <if test="onlyMissing">
+           AND (NOT EXISTS (SELECT 1 FROM content_tmdb_credit c WHERE c.title_id = t.title_id)
+                OR NOT EXISTS (SELECT 1 FROM content_tmdb_relation r WHERE r.title_id = t.title_id))
+        </if>
+         ORDER BY t.title_id
+         LIMIT #{limit}
+    </select>
+    <update id="callTitleTmdbEpisodeCreditApply" statementType="CALLABLE">
+        {call sp_title_tmdb_episode_credit_apply(
+            #{worker, mode=IN, jdbcType=VARCHAR},
+            #{workip, mode=IN, jdbcType=VARCHAR},
+            #{titleId, mode=IN, jdbcType=BIGINT},
+            #{seasonNo, mode=IN, jdbcType=INTEGER},
+            #{credits, mode=IN, jdbcType=LONGVARCHAR},
+            #{count, mode=OUT, jdbcType=INTEGER},
+            #{rtnCod, mode=INOUT, jdbcType=VARCHAR},
+            #{errMsg, mode=INOUT, jdbcType=VARCHAR}
+        )}
+    </update>
+
+    <select id="findTvTitlesForEpisodeCredits" resultType="long">
+        SELECT t.title_id
+          FROM content_title t
+          JOIN content_external_id e ON e.entity_type = 'TITLE' AND e.entity_id = t.title_id AND e.provider = 'TMDB_TV'
+         WHERE t.status &lt;&gt; 'DELETED'
+        <if test="onlyMissing">
+           AND NOT EXISTS (SELECT 1 FROM content_tmdb_episode_credit c WHERE c.title_id = t.title_id)
+        </if>
+         ORDER BY t.title_id
+         LIMIT #{limit}
+    </select>
 </mapper>

@@ -115,6 +115,11 @@ erDiagram
     content_title ||--o{ content_tmdb_credit : "TMDB 출연진"
     content_person ||--o{ content_tmdb_credit : "출연"
     content_title ||--o{ content_external_id : "다른 사이트 번호"
+    content_title ||--o{ content_tmdb_episode_credit : "회차별 TMDB 출연진"
+    content_person ||--o{ content_tmdb_episode_credit : "회차 출연"
+    content_title ||--o{ content_tmdb_relation : "비슷한 작품과 추천 작품"
+    content_person ||--o{ content_person_match : "예전 인물"
+    content_person ||--o{ content_person_match : "TMDB 인물"
 
     content_title {
         bigint title_id PK
@@ -195,6 +200,37 @@ erDiagram
         varchar external_id
         varchar match_method
     }
+    content_tmdb_episode_credit {
+        bigint title_id PK
+        int season_no PK
+        int episode_no PK
+        bigint person_id PK
+        varchar credit_kind PK
+        varchar character_name
+        int credit_order
+    }
+    content_tmdb_relation {
+        bigint title_id FK
+        varchar relation_type
+        varchar target_kind
+        bigint target_tmdb_id
+        varchar target_title
+        int rank_no
+    }
+    content_person_match {
+        bigint legacy_person_id FK
+        bigint tmdb_person_id FK
+        varchar decision
+        varchar decided_by
+    }
+    content_person_work {
+        bigint tmdb_person_id
+        varchar role_type
+        varchar media_kind
+        bigint tmdb_id
+        varchar work_title
+        varchar note
+    }
 ```
 
 - 다른 사이트 번호는 작품과 시즌과 회차와 인물 어디에나 붙습니다.<br/>
@@ -204,6 +240,7 @@ erDiagram
   같은 숫자 번호가 섞이지 않습니다.
 - 예전 출연진과 TMDB 출연진은 다른 표에 둡니다.<br/>
   예전 자료를 다시 옮겨도 TMDB 출연진은 지워지지 않습니다.
+- content_person_work는 외래 키 없이 TMDB 인물 번호로만 이어집니다.
 
 ### 2. 자료 옮기기와 운영
 
@@ -272,6 +309,30 @@ erDiagram
         varchar rule_code FK
         int violation_count
         varchar result
+    }
+    operator_token {
+        bigint token_id PK
+        char token_hash
+        varchar token_hint
+        varchar holder_name
+        datetime expires_at
+        datetime last_used_at
+        int use_count
+        datetime revoked_at
+    }
+    work_log {
+        bigint log_id PK
+        varchar procedure_nm
+        char operation
+        varchar target_table
+        varchar target_key
+        varchar worker
+        datetime work_dt
+    }
+    code_map {
+        varchar code_group
+        varchar legacy_code
+        varchar new_code
     }
 ```
 

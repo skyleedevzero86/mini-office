@@ -2,6 +2,7 @@ package com.sleekydz86.contentmeta.tmdb.application;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
 import java.util.List;
 
 public final class TmdbViews {
@@ -107,6 +108,181 @@ public final class TmdbViews {
             int received,
             @Schema(description = "같은 줄을 합친 뒤 저장한 줄 수입니다.", example = "176")
             int saved
+    ) {
+    }
+
+    @Schema(description = "TMDB 출연진과 관계 한꺼번에 받기의 진행 상태입니다. 서버를 다시 띄우면 IDLE로 돌아갑니다.")
+    public record CreditCollectProgress(
+            @Schema(description = "IDLE 아직 돌린 적 없음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING",
+                    allowableValues = {"IDLE", "RUNNING", "DONE", "FAILED"})
+            String status,
+            @Schema(description = "true이면 출연진을 아직 받지 않은 작품만 골랐습니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "받으려고 고른 작품 수입니다.", example = "122")
+            int total,
+            @Schema(description = "지금까지 처리한 작품 수입니다. 성공과 실패를 합한 값입니다.", example = "40")
+            int done,
+            @Schema(description = "저장에 성공한 작품 수입니다.", example = "39")
+            int succeeded,
+            @Schema(description = "저장한 출연진 줄 수를 모두 더한 값입니다.", example = "3100")
+            int savedRows,
+            @Schema(description = "저장한 비슷한 작품과 추천 작품 줄 수를 모두 더한 값입니다.", example = "2400")
+            int savedRelations,
+            @Schema(description = "실패한 작품과 이유입니다. 없으면 빈 목록입니다.")
+            List<BulkCreditFailure> failed,
+            @Schema(description = "시작한 때입니다. 돌린 적이 없으면 null입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다. 받는 중이면 null입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈춘 이유입니다. 멈추지 않았으면 null입니다.", nullable = true)
+            String message
+    ) {
+        public static CreditCollectProgress idle() {
+            return new CreditCollectProgress("IDLE", true, 0, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "출연진 저장에 실패한 작품 하나입니다.")
+    public record BulkCreditFailure(
+            @Schema(description = "작품 번호입니다.", example = "12")
+            long titleId,
+            @Schema(description = "실패한 이유입니다.", example = "TMDB 응답을 받지 못했습니다.")
+            String reason
+    ) {
+    }
+
+    @Schema(description = "TMDB 시리즈 하나의 회차별 출연진을 저장한 결과입니다.")
+    public record EpisodeCreditResult(
+            @Schema(description = "작품 번호입니다.", example = "11")
+            long titleId,
+            @Schema(description = "TMDB 시리즈 번호입니다.", example = "85937")
+            long tmdbId,
+            @Schema(description = "저장한 시즌 수입니다.", example = "2")
+            int seasons,
+            @Schema(description = "출연진을 받은 회차 수입니다.", example = "16")
+            int episodes,
+            @Schema(description = "저장한 회차별 출연 줄 수입니다.", example = "240")
+            int saved
+    ) {
+    }
+
+    @Schema(description = "TMDB 회차별 출연진을 뒤에서 한꺼번에 받는 작업의 진행 상황입니다.")
+    public record EpisodeCreditProgress(
+            @Schema(description = "IDLE 한 번도 돌리지 않음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING")
+            String status,
+            @Schema(description = "아직 받지 않은 작품만 골랐으면 true입니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "고른 시리즈 수입니다.", example = "34")
+            int total,
+            @Schema(description = "처리한 시리즈 수입니다.", example = "10")
+            int done,
+            @Schema(description = "저장에 성공한 시리즈 수입니다.", example = "10")
+            int succeeded,
+            @Schema(description = "출연진을 받은 회차 수입니다.", example = "420")
+            int episodes,
+            @Schema(description = "저장한 회차별 출연 줄 수입니다.", example = "5100")
+            int saved,
+            @Schema(description = "실패한 작품과 사유입니다.")
+            List<EpisodeCreditFailure> failed,
+            @Schema(description = "시작한 때입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈췄을 때 사유입니다.", nullable = true)
+            String message
+    ) {
+        public static EpisodeCreditProgress idle() {
+            return new EpisodeCreditProgress("IDLE", true, 0, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "TMDB 회차별 출연진을 받지 못한 작품 하나입니다.")
+    public record EpisodeCreditFailure(
+            @Schema(description = "작품 번호입니다.", example = "11")
+            long titleId,
+            @Schema(description = "실패 사유입니다.")
+            String reason
+    ) {
+    }
+
+    @Schema(description = "TMDB 인물 정보를 뒤에서 한꺼번에 받는 작업의 진행 상황입니다.")
+    public record PersonCollectProgress(
+            @Schema(description = "IDLE 한 번도 돌리지 않음, RUNNING 받는 중, DONE 끝남, FAILED 중간에 멈춤입니다.", example = "RUNNING")
+            String status,
+            @Schema(description = "아직 받지 않은 인물만 골랐으면 true입니다.", example = "true")
+            boolean onlyMissing,
+            @Schema(description = "고른 인물 수입니다.", example = "300")
+            int total,
+            @Schema(description = "처리한 인물 수입니다.", example = "120")
+            int done,
+            @Schema(description = "저장에 성공한 인물 수입니다.", example = "118")
+            int succeeded,
+            @Schema(description = "저장한 출연작 줄 수입니다.", example = "5400")
+            int savedWorks,
+            @Schema(description = "실패한 인물과 사유입니다.")
+            List<PersonCollectFailure> failed,
+            @Schema(description = "시작한 때입니다.", nullable = true)
+            Instant startedAt,
+            @Schema(description = "끝난 때입니다.", nullable = true)
+            Instant finishedAt,
+            @Schema(description = "중간에 멈췄을 때 사유입니다.", nullable = true)
+            String message
+    ) {
+        public static PersonCollectProgress idle() {
+            return new PersonCollectProgress("IDLE", true, 0, 0, 0, 0, List.of(), null, null, null);
+        }
+    }
+
+    @Schema(description = "TMDB 인물 정보를 받지 못한 인물 하나입니다.")
+    public record PersonCollectFailure(
+            @Schema(description = "TMDB 인물 번호입니다.", example = "1253360")
+            long tmdbPersonId,
+            @Schema(description = "실패 사유입니다.")
+            String reason
+    ) {
+    }
+
+    @Schema(description = "TMDB 인물 정보를 저장한 결과입니다.")
+    public record PersonProfileResult(
+            @Schema(description = "TMDB 인물 번호입니다.", example = "1253360")
+            long tmdbPersonId,
+            @Schema(description = "TMDB 인물 이름입니다.", example = "손석구")
+            String name,
+            @Schema(description = "저장한 출연작과 제작 참여작 줄 수입니다.", example = "42")
+            int savedWorks,
+            @Schema(description = "저장 내역입니다. 소개 저장, IMDb 번호 연결이나 건너뜀, 출연작 줄 수가 들어갑니다.")
+            String note
+    ) {
+    }
+
+    @Schema(description = "TMDB 반영 전에 항목마다 지금 값과 TMDB 값을 견준 결과입니다.")
+    public record ApplyPreview(
+            @Schema(description = "작품 번호입니다.", example = "9")
+            long titleId,
+            @Schema(description = "연결된 TMDB 종류입니다.", example = "TMDB_TV")
+            String provider,
+            @Schema(description = "연결된 TMDB 번호입니다.", example = "1399")
+            long tmdbId,
+            @Schema(description = "포스터, IMDb 번호, 영어 제목과 줄거리 세 항목입니다.")
+            List<PreviewItem> items
+    ) {
+    }
+
+    @Schema(description = "반영할 항목 하나의 바꾸기 전과 후입니다.")
+    public record PreviewItem(
+            @Schema(description = "항목 이름입니다. 반영할 때 fields 에 이 값을 넣습니다.", example = "POSTER", allowableValues = {"POSTER", "IMDB", "EN_LOCALIZATION"})
+            String field,
+            @Schema(description = "화면에 보일 항목 이름입니다.", example = "포스터")
+            String label,
+            @Schema(description = "지금 값입니다. 없으면 null입니다. 영어 제목과 줄거리는 줄바꿈으로 이어 붙입니다.", nullable = true)
+            String current,
+            @Schema(description = "TMDB 값입니다. 없으면 null입니다.", nullable = true)
+            String tmdb,
+            @Schema(description = "CHANGE 반영하면 바뀜, SAME 같음, KEEP 지키는 값이라 바꾸지 않음, BLOCKED 다른 작품과 겹쳐 못 바꿈, NONE TMDB 값 없음입니다.",
+                    example = "CHANGE", allowableValues = {"CHANGE", "SAME", "KEEP", "BLOCKED", "NONE"})
+            String action,
+            @Schema(description = "결과를 풀어 쓴 말입니다.", example = "포스터를 바꿉니다.")
+            String reason
     ) {
     }
 

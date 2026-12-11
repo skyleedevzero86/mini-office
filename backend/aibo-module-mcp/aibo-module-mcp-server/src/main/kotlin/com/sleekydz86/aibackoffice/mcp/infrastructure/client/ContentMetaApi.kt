@@ -46,6 +46,21 @@ interface ContentMetaApi {
     @PostExchange("/admin/tmdb/titles/{titleId}/apply")
     fun applyTmdb(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long): Map<String, Any?>
 
+    @GetExchange("/admin/tmdb/titles/{titleId}/apply-preview")
+    fun tmdbApplyPreview(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long): Map<String, Any?>
+
+    @GetExchange("/admin/catalog/duplicate-titles")
+    fun duplicateTitles(@RequestHeader(WORKER) worker: String, @RequestParam limit: Int): List<Map<String, Any?>>
+
+    @GetExchange("/catalog/people/tmdb/{tmdbPersonId}/co-stars")
+    fun coStars(@PathVariable tmdbPersonId: Long, @RequestParam limit: Int): List<Map<String, Any?>>
+
+    @GetExchange("/catalog/tmdb/people/{tmdbPersonId}")
+    fun tmdbPerson(@PathVariable tmdbPersonId: Long): Map<String, Any?>
+
+    @PostExchange("/admin/tmdb/titles/{titleId}/apply-revert")
+    fun revertTmdbApply(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long, @RequestBody command: TmdbApplyRevertRequest): Map<String, Any?>
+
     @GetExchange("/admin/tmdb/titles/{titleId}/seasons/{seasonNo}/episode-gap")
     fun episodeGap(@RequestHeader(WORKER) worker: String, @PathVariable titleId: Long, @PathVariable seasonNo: Int): Map<String, Any?>
 
@@ -87,6 +102,16 @@ data class LocalizationRequest(
     val langCode: String,
     val localTitle: String?,
     val overview: String?,
+)
+
+data class TmdbApplyRevertRequest(
+    val hadPoster: Boolean,
+    val posterPath: String?,
+    val hadImdb: Boolean,
+    val hadEnglish: Boolean,
+    val englishTitle: String?,
+    val englishOverview: String?,
+    val englishSource: String?,
 )
 
 data class EpisodeRequest(
